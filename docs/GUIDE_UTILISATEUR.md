@@ -289,7 +289,14 @@ L'écran **Sets** prépare l'ordre d'une soirée.
 
 **Essai d'enchaînement.** Sélectionnez deux morceaux puis **… › Essayer l'enchaînement** (le premier affiché enchaîne sur le second), ou utilisez ⇄ dans un set.
 
-**DJ edit.** Bouton **DJ edit** du panneau de détail : ajoute 8, 16, 32 ou 64 mesures à l'intro et / ou à l'outro en répétant une boucle de 4, 8 ou 16 mesures. Un nouveau fichier « … (DJ Edit).wav » est créé à côté de l'original ; **Ctrl+Z** l'envoie en quarantaine.
+**DJ edit.** Bouton **DJ edit** du panneau de détail (ou clic droit › DJ edit) :
+1. Choisissez **Boucle d'intro** ou **Boucle d'outro**, puis cliquez ou glissez sur la forme d'onde pour placer le passage à répéter : il se cale tout seul sur les mesures (les couleurs du bas montrent intro, drop, break…).
+2. **Écouter la boucle** la joue 8 fois de suite, avec les mêmes raccords que le fichier final : vous vérifiez que l'enchaînement est fluide.
+3. Option **Batterie seule** : la boucle ne garde que la batterie du passage (il faut le modèle de séparation ; 10 à 30 secondes de calcul la première fois).
+4. Choisissez combien de mesures ajouter (8 à 64), puis **Écouter le début / la fin du DJ edit** pour entendre le résultat avant de l'enregistrer.
+5. **Créer le DJ edit** : un nouveau fichier « … (DJ Edit).wav » est créé à côté de l'original ; **Ctrl+Z** l'envoie en quarantaine.
+
+**Clic droit.** Dans la bibliothèque, un clic droit sur un morceau (ou une sélection) ouvre les actions du quotidien : lire, rechercher en ligne, ajouter à une playlist, étiquettes, copier vers une clé USB, afficher dans l'Explorateur, similaires, enchaînement, Remaster, DJ edit, séparer, quarantaine. Les autres actions restent dans le menu **…**.
 
 **Séparer voix / instrumental.** Bouton **Séparer** : instrumental, acapella, les deux, ou les 4 pistes (batterie, basse, autres, voix). La première fois, l'application propose de télécharger le moteur et le modèle (environ 220 Mo, vérifiés) ; rien n'est envoyé sur internet, le calcul se fait sur l'ordinateur (1 à 3 minutes par morceau). Les résultats sont de nouveaux fichiers WAV à côté de l'original.
 

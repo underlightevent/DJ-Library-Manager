@@ -60,7 +60,9 @@ import { WatchView } from "./components/WatchView";
 import { PlaylistsView } from "./components/PlaylistsView";
 import { AddToPlaylistDialog, ConvertDialog } from "./components/Phase4Dialogs";
 import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialogs";
-import { DjEditDialog, SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
+import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
+import { DjEditDialog } from "./components/DjEditDialog";
+import { RowContextMenu } from "./components/RowContextMenu";
 import { stemsStatus, structureRun, transitionPlay, vocalsDetect } from "./core/prep";
 import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
@@ -383,6 +385,8 @@ export default function App() {
   // Phase 8 : outils de préparation.
   const [prepDialog, setPrepDialog] = useState<{ kind: "similar" | "djedit" | "stems"; row: TrackRow | null } | null>(null);
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
+  // Menu du clic droit sur les morceaux.
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number } | null>(null);
   const [datesIds, setDatesIds] = useState<number[] | null>(null);
   const [quarantineAsk, setQuarantineAsk] = useState<{ ids: number[]; inRekordbox: number } | null>(null);
   const [openPlaylist, setOpenPlaylist] = useState<Playlist | null>(null);
@@ -962,6 +966,7 @@ export default function App() {
               selection={selection}
               onSelectionChange={(s) => setSelection(s)}
               onActivate={(id) => void playTrack(id)}
+              onRowContextMenu={(x, y) => setRowMenu({ x, y })}
               onAddFolder={() => void addFolder()}
               density={density}
               keyNotation={keyNotation}
@@ -1205,6 +1210,23 @@ export default function App() {
       {playlistDialog && <AddToPlaylistDialog ids={playlistDialog} onClose={() => setPlaylistDialog(null)} onDone={(text) => toast.show(text)} />}
       {convertIds && <ConvertDialog ids={convertIds} onClose={() => setConvertIds(null)} onDone={(r) => reportDone(r, "convert.done")} />}
       {tagsRows && <TagsDialog rows={tagsRows} onClose={() => setTagsRows(null)} onToast={toast.show} />}
+      {rowMenu && (
+        <RowContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          onClose={() => setRowMenu(null)}
+          items={[
+            { id: "play", label: t("rowMenu.play"), disabled: selection.size !== 1, run: () => void playTrack([...selection][0]) },
+            { id: "search-online", label: t("topbar.searchOnline"), disabled: selection.size === 0, run: () => void searchOnline() },
+            "sep",
+            ...["playlist-add", "tags", "usb", "reveal"].map((id) => moreActions.find((a) => a.id === id)!),
+            "sep",
+            ...["similar", "transition", "remaster", "djedit", "stems"].map((id) => moreActions.find((a) => a.id === id)!),
+            "sep",
+            { ...moreActions.find((a) => a.id === "quarantine")!, danger: true },
+          ]}
+        />
+      )}
       {prepDialog?.kind === "similar" && prepDialog.row && (
         <SimilarDialog id={prepDialog.row.id} onClose={() => setPrepDialog(null)} onPlay={(id) => void playTrack(id)} onToast={toast.show} />
       )}

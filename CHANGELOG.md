@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.1 — Clic droit et DJ edit à zones choisies (à valider)
+
+- Clic droit sur les morceaux : les actions du quotidien (playlist, Explorateur, copie USB, similaires, Remaster, DJ edit, séparation, quarantaine…).
+- DJ edit : passage à répéter choisi sur la forme d'onde (calé sur les mesures), écoute en boucle de la zone, écoute du résultat avant création, option « batterie seule » grâce aux pistes séparées.
+
 ## 0.9.0 — Phase 8 : préparation avancée, édition et séparation (à valider)
 
 - Structure des morceaux : grille, sections (intro, montée, drop, break, outro), repères, silences ; affichés dans le détail et sur la forme d'onde ; export des repères vers Rekordbox (option).

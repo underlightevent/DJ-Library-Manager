@@ -3601,3 +3601,68 @@ body.is-dragging * {
 .sets-generate {
   margin: var(--space-2) 0;
 }
+
+/* Menu du clic droit sur les morceaux */
+.row-menu {
+  position: fixed;
+  min-width: 240px;
+  z-index: 60;
+}
+
+.menu-item.danger {
+  color: var(--color-error, #dc2626);
+}
+
+/* DJ edit : zones de boucle */
+.djedit-wave {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: var(--space-2) 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.djedit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.djedit-dot,
+.djedit-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.djedit-swatch.intro {
+  background: var(--color-accent);
+}
+
+.djedit-swatch.outro {
+  background: var(--section-break);
+}
+
+.djedit-part {
+  padding: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.djedit-part.active {
+  border-color: var(--color-accent);
+}
+
+.djedit-part-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 4px;
+}

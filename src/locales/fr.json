@@ -1736,6 +1736,31 @@
       "boucle": "La longueur ajoutée doit être un multiple de la boucle.",
       "court": "Morceau trop court pour cette boucle.",
       "stems_missing": "Le modèle de séparation n'est pas encore installé."
+    },
+    "djedit": {
+      "hint": "Choisissez sur la forme d'onde le passage à répéter avant l'intro et / ou après l'outro (il se cale tout seul sur les mesures), écoutez-le en boucle pour vérifier que l'enchaînement est fluide, puis écoutez le résultat avant de créer le fichier.",
+      "intro": "Boucle d'intro",
+      "outro": "Boucle d'outro",
+      "zone": "Zone à placer",
+      "clickHint": "Cliquez ou glissez sur la forme d'onde pour placer la zone choisie.",
+      "where": "mesures {{from}} à {{to}} ({{start}} → {{end}})",
+      "add": "Ajouter",
+      "drums": "Batterie seule (pistes séparées)",
+      "drumsNeedModel": "La batterie seule demande le modèle de séparation (Réglages › Préparation avancée › Séparation voix / instrumental).",
+      "preparingDrums": "Séparation de la batterie…",
+      "drumsSlow": "Séparer la batterie d'un passage prend 10 à 30 secondes la première fois (gardée ensuite pour l'export).",
+      "listenLoop": "Écouter la boucle",
+      "listenEdit": {
+        "intro": "Écouter le début du DJ edit",
+        "outro": "Écouter la fin du DJ edit"
+      },
+      "stop": "Arrêter l'écoute",
+      "loopLabel": "Boucle de DJ edit (8 répétitions)",
+      "previewLabel": "Aperçu du DJ edit (pas encore enregistré)"
     }
+  },
+  "rowMenu": {
+    "label": "Actions sur les morceaux",
+    "play": "Lire"
   }
 }

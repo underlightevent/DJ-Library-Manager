@@ -417,3 +417,11 @@ Lecture seule. Profils prudents d'après les manuels Pioneer DJ / AlphaTheta (an
 
 ### D-810 · Dossier de téléchargements surveillé
 Règle créée par l'utilisateur, désactivée par défaut (principe 9). Passage toutes les 20 s ; un fichier est pris quand sa taille n'a pas changé depuis le passage précédent et qu'il n'a pas été modifié depuis 15 s (téléchargement terminé). Copie vérifiée vers l'Inbox (jamais d'écrasement), puis l'original part dans la corbeille du système (récupérable), jamais effacé directement. Les archives .zip (Bandcamp) ne sont pas ouvertes (noté dans IDEES).
+
+## Version 0.9.1 — Clic droit et DJ edit à zones choisies
+
+### D-811 · Menu du clic droit
+Clic droit sur un morceau : les actions les plus utilisées (lire, rechercher en ligne, ajouter à une playlist, étiquettes, copier vers une clé USB, afficher dans l'Explorateur / le Finder, morceaux similaires, essayer l'enchaînement, Remaster, DJ edit, séparer, mettre en quarantaine en dernier, en rouge). Ce sont les mêmes actions que le menu « … », qui garde tout le reste. Un clic droit sur une ligne déjà sélectionnée garde la sélection (actions en lot) ; sur une autre ligne, il ne sélectionne qu'elle. Clavier : flèches et Échap.
+
+### D-812 · DJ edit : zones de boucle choisies, écoute en boucle, batterie seule
+La boucle d'intro et celle d'outro se placent n'importe où dans le morceau (clic ou glisser sur la forme d'onde), ramenées à la mesure la plus proche de la grille, et toujours entières dans la musique. « Écouter la boucle » joue la zone 8 fois avec exactement les mêmes raccords qu'à l'export (fondu de 256 trames), pour juger la fluidité. « Écouter le début / la fin du DJ edit » calcule le fichier complet dans le dossier de travail de l'application (jamais à côté de la musique) et le joue depuis le début ou 8 mesures avant la boucle d'outro. Option « batterie seule » : la piste batterie du passage est séparée avec le modèle Demucs, avec 4 s de contexte de chaque côté, puis remise à la fréquence et au nombre de canaux du morceau ; gardée en mémoire entre l'écoute et l'export. Essai réel sur un morceau de l'utilisateur (lu sans modification) : 18 s pour 8 mesures.

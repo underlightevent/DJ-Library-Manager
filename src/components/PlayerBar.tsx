@@ -161,7 +161,7 @@ export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRep
               {ext.version && <span className="muted"> ({ext.version})</span>}
             </div>
             <div className="player-artist muted">
-              {ext.service === "transition" ? t("prep.transitionLabel") : <>{ext.artists.join(", ")} · {t("player.preview", { service: t(`watch.sites.${ext.service}`, { defaultValue: ext.service }) })}</>}
+              {ext.service === "transition" ? t("prep.transitionLabel") : ext.service === "djeditLoop" ? t("prep.djedit.loopLabel") : ext.service === "djeditPreview" ? t("prep.djedit.previewLabel") : <>{ext.artists.join(", ")} · {t("player.preview", { service: t(`watch.sites.${ext.service}`, { defaultValue: ext.service }) })}</>}
             </div>
           </>
         ) : track ? (

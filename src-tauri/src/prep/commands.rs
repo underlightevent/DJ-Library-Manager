@@ -112,7 +112,10 @@ pub async fn djedit_export(state: State<'_, AppState>, id: i64, plan: super::dje
         let st = structure::ensure(&lib, &conn, id)?;
         let task = lib.tasks.start("tasks.djedit", None);
         let batch = crate::history::begin_batch(&conn, "history.djedit", None)?;
-        let res = super::derive::derive(&lib, &conn, id, "DJ Edit", "djedit", batch, |src, tmp| super::djedit::render(src, tmp, &st, &plan));
+        let dd = data_dir(&lib);
+        let res = super::derive::derive(&lib, &conn, id, "DJ Edit", "djedit", batch, |src, tmp| {
+            super::djedit::render(src, tmp, &st, &plan, |a, n| super::stems::drums_region(&dd, src, a, n, super::djedit::XFADE))
+        });
         crate::history::drop_if_empty(&conn, batch)?;
         task.finish();
         lib.notify_changed(true);
@@ -300,4 +303,86 @@ pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: S
         lib.notify_changed(true);
     });
     Ok(true)
+}
+
+fn edit_label(conn: &rusqlite::Connection, id: i64, key: &str) -> crate::audio::player::External {
+    crate::audio::player::External {
+        key: format!("{key}:{id}"),
+        title: short_title(conn, id),
+        version: None,
+        artists: vec![],
+        cover_url: None,
+        service: key.into(),
+    }
+}
+
+/// Écoute d'une boucle de DJ edit : la zone (`bars` mesures depuis `from_ms`, ramenée sur la
+/// grille), répétée 8 fois avec les mêmes raccords qu'à l'export ; batterie seule en option.
+#[tauri::command]
+pub async fn djedit_loop_preview(state: State<'_, AppState>, id: i64, from_ms: f64, bars: u32, drums: bool) -> Result<f64, AppError> {
+    let lib = state.library()?.clone();
+    let player = state.player.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let st = structure::ensure(&lib, &conn, id)?;
+        let src = lib.track_path(&conn, id)?.ok_or(AppError::Offline)?;
+        let io = |e: String| AppError::InvalidSetting(e);
+        let mut dec = crate::audio::decode::Decoder::open(&src).map_err(io)?;
+        let (rate, ch) = (dec.sample_rate, dec.channels.max(1));
+        let total = super::djedit::count_frames(&mut dec).map_err(io)?;
+        let plan = super::djedit::EditPlan { intro_bars: bars, loop_bars: bars, intro_from_ms: Some(from_ms), ..Default::default() };
+        let p = super::djedit::points(&st, rate, total, &plan).map_err(io)?;
+        let region = if drums {
+            if !super::stems::status(&data_dir(&lib)).installed {
+                return Err(AppError::InvalidSetting("stems_missing".into()));
+            }
+            super::stems::drums_region(&data_dir(&lib), &src, p.intro_from, p.lp, super::djedit::XFADE).map_err(io)?
+        } else {
+            super::djedit::read_frames(&mut dec, p.intro_from, p.lp as usize + super::djedit::XFADE).map_err(io)?
+        };
+        let audio = super::djedit::loop_audio(&region, ch as usize, 8);
+        player.load_memory(audio, rate, ch, edit_label(&conn, id, "djeditLoop"));
+        // Début réel de la boucle (ramené sur la grille), pour l'affichage.
+        Ok(p.intro_from as f64 * 1000.0 / rate as f64)
+    })
+    .await
+}
+
+static PREVIEW_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Écoute du DJ edit avant export : calculé dans le dossier de travail, joué depuis le début
+/// (`part` = « intro ») ou 8 mesures avant la boucle d'outro (« outro »).
+#[tauri::command]
+pub async fn djedit_preview(state: State<'_, AppState>, id: i64, plan: super::djedit::EditPlan, part: String) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    let player = state.player.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let st = structure::ensure(&lib, &conn, id)?;
+        let src = lib.track_path(&conn, id)?.ok_or(AppError::Offline)?;
+        let work = super::stems::dir(&data_dir(&lib)).join("work");
+        std::fs::create_dir_all(&work)?;
+        // Anciens aperçus : effacés s'ils ne sont plus ouverts (fichiers de travail).
+        if let Ok(rd) = std::fs::read_dir(&work) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with("djedit-apercu-") {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
+        }
+        let n = PREVIEW_N.fetch_add(1, Ordering::SeqCst);
+        let out = work.join(format!("djedit-apercu-{n}.wav"));
+        let dd = data_dir(&lib);
+        let ms = super::djedit::render(&src, &out, &st, &plan, |a, len| super::stems::drums_region(&dd, &src, a, len, super::djedit::XFADE))
+            .map_err(AppError::InvalidSetting)?;
+        player.load_external_file(out, ms as u64, edit_label(&conn, id, "djeditPreview"));
+        if part == "outro" {
+            // Position de la boucle d'outro dans le DJ edit : fin de la musique + intro ajoutée.
+            let added = plan.intro_bars as f64 * st.bar_ms();
+            let music_end = st.first_beat_ms + ((st.duration_ms - st.tail_silence_ms - st.first_beat_ms) / st.bar_ms()).floor() * st.bar_ms();
+            player.seek((music_end + added - 8.0 * st.bar_ms()).max(0.0) as u64);
+        }
+        Ok(())
+    })
+    .await
 }

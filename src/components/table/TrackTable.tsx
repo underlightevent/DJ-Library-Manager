@@ -20,6 +20,8 @@ interface Props {
   selection: Set<number>;
   onSelectionChange: (sel: Set<number>, focusId: number | null) => void;
   onActivate?: (id: number) => void;
+  /** Clic droit sur une ligne (la sélection est déjà à jour). */
+  onRowContextMenu?: (x: number, y: number) => void;
   density: "compact" | "comfortable";
   keyNotation: "camelot" | "musical";
 }
@@ -71,6 +73,7 @@ interface RowProps {
   ctx: RenderCtx;
   onDown: (e: MouseEvent, index: number) => void;
   onActivate: (id: number) => void;
+  onContext: (e: MouseEvent) => void;
 }
 
 /** Une ligne du tableau. Mémorisée : le défilement ne redessine pas les lignes inchangées. */
@@ -87,6 +90,7 @@ const Row = memo(function Row(p: RowProps) {
       style={{ transform: `translateY(${p.top}px)`, height: p.height, gridTemplateColumns: p.template, width: p.width }}
       onMouseDown={(e) => p.onDown(e, p.index)}
       onDoubleClick={() => p.onActivate(p.id)}
+      onContextMenu={p.onContext}
     >
       {row ? (
         p.visible.map(({ state, def }) => (
@@ -147,9 +151,13 @@ export function TrackTable(props: Props) {
 
   const ctx = useMemo(() => ({ t, locale: i18n.language, keyNotation }), [t, i18n.language, keyNotation]);
   // Gestionnaires stables : une ligne n'est redessinée que si son contenu change.
-  const handlers = useRef({ down: (_e: MouseEvent, _i: number) => {}, activate: (_id: number) => {} });
+  const handlers = useRef<{ down: (e: MouseEvent, i: number) => void; activate: (id: number) => void; context?: (x: number, y: number) => void }>({ down: () => {}, activate: () => {} });
   const rowDown = useCallback((e: MouseEvent, i: number) => handlers.current.down(e, i), []);
   const rowActivate = useCallback((id: number) => handlers.current.activate(id), []);
+  const rowContext = useCallback((e: MouseEvent) => {
+    e.preventDefault();
+    handlers.current.context?.(e.clientX, e.clientY);
+  }, []);
 
   // ---------- Tri ----------
   const DESC_FIRST = ["rating"];
@@ -231,6 +239,11 @@ export function TrackTable(props: Props) {
   const onRowClick = (e: MouseEvent, index: number) => {
     scrollRef.current?.focus({ preventScroll: true });
     const id = ids[index];
+    // Clic droit : garde la sélection si la ligne en fait partie, sinon sélectionne la ligne.
+    if (e.button === 2) {
+      if (!selection.has(id)) selectIndex(index, "single");
+      return;
+    }
     // Un clic sur une ligne déjà sélectionnée garde la sélection (pour pouvoir la faire glisser) ;
     // relâché sans glisser, il ne sélectionne plus que cette ligne.
     const keep = selection.has(id) && !e.shiftKey && !e.ctrlKey && !e.metaKey && selection.size > 1;
@@ -254,7 +267,7 @@ export function TrackTable(props: Props) {
     }
   };
 
-  handlers.current = { down: onRowClick, activate: (id) => props.onActivate?.(id) };
+  handlers.current = { down: onRowClick, activate: (id) => props.onActivate?.(id), context: props.onRowContextMenu };
 
   const onKeyDown = (e: KeyboardEvent) => {
     const current = focus.current ?? -1;
@@ -343,6 +356,7 @@ export function TrackTable(props: Props) {
                 ctx={ctx}
                 onDown={rowDown}
                 onActivate={rowActivate}
+                onContext={rowContext}
               />
             );
           })}

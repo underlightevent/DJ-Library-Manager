@@ -1,20 +1,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { ArrowRightLeft, Download, FolderOpen, Play, Scissors, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, Download, FolderOpen, Play, Sparkles, TriangleAlert } from "lucide-react";
 import { Modal } from "./Modal";
 import { isCoreError } from "../core/api";
 import { formatSize } from "../core/format";
 import { libraryRows, pickFolder, type TrackRow } from "../core/library";
 import {
   SECTION_COLORS,
-  djeditExport,
   setGenerate,
   similarTracks,
   stemsInstall,
   stemsSeparate,
   stemsStatus,
-  structureGet,
   transitionPlay,
   usbCheck,
   type Curve,
@@ -108,74 +106,6 @@ export function SimilarDialog({ id, onClose, onPlay, onToast }: { id: number; on
           );
         })}
       </div>
-    </Modal>
-  );
-}
-
-/** DJ edit : intro / outro allongées en répétant des mesures. */
-export function DjEditDialog({ row, onClose, onToast, onOpenTrack }: { row: TrackRow; onClose: () => void; onToast: Toast; onOpenTrack: (id: number) => void }) {
-  const { t } = useTranslation();
-  const [st, setSt] = useState<Structure | null | undefined>(undefined);
-  const [intro, setIntro] = useState(16);
-  const [outro, setOutro] = useState(0);
-  const [loop, setLoop] = useState(8);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    void structureGet(row.id).then(setSt).catch(() => setSt(null));
-  }, [row.id]);
-  const options = [0, 8, 16, 32, 64].filter((n) => n % loop === 0);
-  const extraMs = st ? (intro + outro) * (240_000 / st.bpm) : 0;
-  const run = async () => {
-    setBusy(true);
-    try {
-      const r = await djeditExport(row.id, { introBars: intro, outroBars: outro, loopBars: loop });
-      onToast(t("prep.djeditDone", { name: r.fileName }), { label: t("remaster.open"), run: () => onOpenTrack(r.trackId) });
-      onClose();
-    } catch (e) {
-      onToast(prepError(t, e), undefined, "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      title={t("prep.djeditTitle", { name: label(row) })}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || intro + outro === 0} onClick={() => void run()}>
-            <Scissors size={16} aria-hidden /> {busy ? t("prep.working") : t("prep.djeditRun")}
-          </button>
-        </>
-      }
-    >
-      <p className="hint">{t("prep.djeditHint")}</p>
-      {st && <SectionsBar st={st} />}
-      {st === null && <p className="hint small">{t("prep.structureWillRun")}</p>}
-      {st && st.confidence < 0.15 && <p className="text-warning small"><TriangleAlert size={14} aria-hidden /> {t("prep.gridUncertain")}</p>}
-      <div className="form-grid">
-        <label className="chip-select">
-          {t("prep.loopBars")}
-          <select value={loop} onChange={(e) => { const l = Number(e.target.value); setLoop(l); setIntro((v) => v - (v % l)); setOutro((v) => v - (v % l)); }}>
-            {[4, 8, 16].map((n) => <option key={n} value={n}>{t("prep.bars", { count: n })}</option>)}
-          </select>
-        </label>
-        <label className="chip-select">
-          {t("prep.introExtra")}
-          <select value={intro} onChange={(e) => setIntro(Number(e.target.value))}>
-            {options.map((n) => <option key={n} value={n}>{n ? `+ ${t("prep.bars", { count: n })}` : t("prep.none")}</option>)}
-          </select>
-        </label>
-        <label className="chip-select">
-          {t("prep.outroExtra")}
-          <select value={outro} onChange={(e) => setOutro(Number(e.target.value))}>
-            {options.map((n) => <option key={n} value={n}>{n ? `+ ${t("prep.bars", { count: n })}` : t("prep.none")}</option>)}
-          </select>
-        </label>
-      </div>
-      {st && intro + outro > 0 && <p className="small tabular">{t("prep.djeditLonger", { seconds: Math.round(extraMs / 1000) })}</p>}
-      <p className="hint small">{t("prep.newFileHint")}</p>
     </Modal>
   );
 }

@@ -1938,6 +1938,8 @@ pub fn run() {
             prep::commands::set_generate,
             prep::commands::transition_play,
             prep::commands::djedit_export,
+            prep::commands::djedit_loop_preview,
+            prep::commands::djedit_preview,
             prep::commands::usb_check,
             prep::commands::stems_status,
             prep::commands::stems_install,

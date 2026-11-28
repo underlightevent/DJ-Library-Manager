@@ -64,6 +64,12 @@ export interface EditPlan {
   introBars: number;
   outroBars: number;
   loopBars: number;
+  /** Début des boucles (ms) ; ramené à la mesure la plus proche par le cœur. */
+  introFromMs?: number | null;
+  outroFromMs?: number | null;
+  /** Boucle faite de la batterie seule (pistes séparées). */
+  introDrums?: boolean;
+  outroDrums?: boolean;
 }
 
 export interface EditResult {
@@ -157,6 +163,18 @@ export async function transitionPlay(a: number, b: number, bars: number): Promis
 export async function djeditExport(id: number, plan: EditPlan): Promise<EditResult> {
   if (!inTauri) return { trackId: id, fileName: "Morceau (DJ Edit).wav", durationMs: 420_000 };
   return invoke<EditResult>("djedit_export", { id, plan });
+}
+
+/** Écoute en boucle (8 fois) d'une zone de `bars` mesures ; renvoie son début réel (ms). */
+export async function djeditLoopPreview(id: number, fromMs: number, bars: number, drums: boolean): Promise<number> {
+  if (!inTauri) return fromMs;
+  return invoke<number>("djedit_loop_preview", { id, fromMs, bars, drums });
+}
+
+/** Écoute du DJ edit calculé, depuis le début (« intro ») ou avant la boucle d'outro. */
+export async function djeditPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<void> {
+  if (!inTauri) return;
+  return invoke<void>("djedit_preview", { id, plan, part });
 }
 
 let demoInstalled = false;

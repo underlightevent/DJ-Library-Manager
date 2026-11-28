@@ -444,6 +444,102 @@ pub fn vocal_ratio(data_dir: &Path, src: &Path) -> Result<f64, String> {
     Ok(if all > 0.0 { voc / all } else { 0.0 })
 }
 
+// =====================================================================
+// Batterie d'un passage (boucles de DJ edit)
+// =====================================================================
+
+/// Rééchantillonnage linéaire d'un canal de `from` vers `to` Hz.
+fn resample(v: &[f32], from: u32, to: u32, n: usize) -> Vec<f32> {
+    if from == to {
+        let mut o = v[..n.min(v.len())].to_vec();
+        o.resize(n, 0.0);
+        return o;
+    }
+    let step = from as f64 / to as f64;
+    (0..n)
+        .map(|i| {
+            let p = i as f64 * step;
+            let k = p as usize;
+            let f = (p - k as f64) as f32;
+            let a = v.get(k).copied().unwrap_or(0.0);
+            let b = v.get(k + 1).copied().unwrap_or(a);
+            a + (b - a) * f
+        })
+        .collect()
+}
+
+/// Une piste (indice de [`STEMS`]) de tout un passage en mémoire (44,1 kHz).
+fn separate_lr(sess: &Mutex<ort::session::Session>, l: &[f32], r: &[f32], stem: usize) -> Result<(Vec<f32>, Vec<f32>), String> {
+    let n = l.len();
+    let (mut ol, mut or) = (Vec::with_capacity(n), Vec::with_capacity(n));
+    let mut s = 0usize;
+    while s < n {
+        let w0 = s as isize - (HOP / 2) as isize;
+        let out = {
+            let mut g = sess.lock().map_err(|_| "modèle occupé".to_string())?;
+            infer(&mut g, &slice(l, w0), &slice(r, w0))?
+        };
+        let keep = HOP.min(n - s);
+        let off = HOP / 2;
+        ol.extend_from_slice(&out[(stem * 2) * T + off..(stem * 2) * T + off + keep]);
+        or.extend_from_slice(&out[(stem * 2 + 1) * T + off..(stem * 2 + 1) * T + off + keep]);
+        s += keep;
+    }
+    Ok((ol, or))
+}
+
+static DRUMS_CACHE: Mutex<Option<(String, Vec<f32>)>> = Mutex::new(None);
+
+/// Batterie seule du passage `start..start + n` (trames du morceau), suivie de `extra` trames,
+/// au format du morceau (fréquence et canaux). Calculée avec quelques secondes de contexte de
+/// chaque côté ; gardée en mémoire pour l'écoute puis l'export.
+pub fn drums_region(data_dir: &Path, src: &Path, start: u64, n: u64, extra: usize) -> Result<Vec<f32>, String> {
+    let key = format!("{}|{start}|{n}|{extra}", src.display());
+    if let Ok(g) = DRUMS_CACHE.lock() {
+        if let Some((k, v)) = g.as_ref() {
+            if *k == key {
+                return Ok(v.clone());
+            }
+        }
+    }
+    let sess = session(data_dir)?;
+    let mut dec = Decoder::open(src)?;
+    let (rate, ch) = (dec.sample_rate, dec.channels.max(1) as usize);
+    let ctx = (4.0 * rate as f64) as u64;
+    let from = start.saturating_sub(ctx);
+    let len = (n as usize + extra) + (start - from) as usize + ctx as usize;
+    let raw = super::djedit::read_frames(&mut dec, from, len)?;
+    let (mut l, mut r) = (Vec::with_capacity(len), Vec::with_capacity(len));
+    for f in raw.chunks(ch) {
+        l.push(f[0]);
+        r.push(if ch >= 2 { f[1] } else { f[0] });
+    }
+    let n44 = (len as f64 * SAMPLE_RATE as f64 / rate as f64).ceil() as usize;
+    let (l44, r44) = (resample(&l, rate, SAMPLE_RATE, n44), resample(&r, rate, SAMPLE_RATE, n44));
+    let (dl, dr) = separate_lr(sess, &l44, &r44, 0)?;
+    // Retour au format du morceau, puis découpe du passage.
+    let (bl, br) = (resample(&dl, SAMPLE_RATE, rate, len), resample(&dr, SAMPLE_RATE, rate, len));
+    let off = (start - from) as usize;
+    let want = n as usize + extra;
+    let mut out = Vec::with_capacity(want * ch);
+    for i in off..off + want {
+        let (a, b) = (bl.get(i).copied().unwrap_or(0.0), br.get(i).copied().unwrap_or(0.0));
+        if ch >= 2 {
+            out.push(a);
+            out.push(b);
+            for _ in 2..ch {
+                out.push(0.0);
+            }
+        } else {
+            out.push((a + b) * 0.5);
+        }
+    }
+    if let Ok(mut g) = DRUMS_CACHE.lock() {
+        *g = Some((key, out.clone()));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,6 +558,21 @@ mod tests {
         istft_add(&re, &im, &w, ifft.as_ref(), &mut y);
         let err = (5000..T - 5000).map(|i| (x[i] - y[i]).abs()).fold(0.0, f32::max);
         assert!(err < 1e-3, "{err}");
+    }
+
+    /// Batterie d'un passage de 8 mesures à 124 BPM (~15 s), sur un vrai morceau.
+    #[test]
+    #[ignore]
+    fn batterie_reelle() {
+        let (Ok(d), Ok(f)) = (std::env::var("DJLM_STEMS_DIR"), std::env::var("DJLM_DIAG_FILE")) else { return };
+        let t0 = std::time::Instant::now();
+        let n = (15.5 * 44_100.0) as u64;
+        let v = drums_region(Path::new(&d), Path::new(&f), 60 * 44_100, n, 256).unwrap();
+        let mut dec = Decoder::open(Path::new(&f)).unwrap();
+        let orig = crate::prep::djedit::read_frames(&mut dec, 60 * 44_100, n as usize + 256).unwrap();
+        let e = |x: &[f32]| x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>();
+        println!("STEMS batterie {:.1} s ; {} trames ; batterie {:.1} dB sous le mélange", t0.elapsed().as_secs_f64(), v.len() / 2, 10.0 * (e(&v) / e(&orig)).log10());
+        assert_eq!(v.len(), orig.len());
     }
 
     /// Téléchargement réel (pas lancé d'habitude) : DJLM_STEMS_DIR.

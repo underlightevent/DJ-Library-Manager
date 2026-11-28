@@ -1736,6 +1736,31 @@
       "boucle": "The added length must be a multiple of the loop.",
       "court": "Track too short for this loop.",
       "stems_missing": "The separation model is not installed yet."
+    },
+    "djedit": {
+      "hint": "Choose on the waveform the passage repeated before the intro and / or after the outro (it snaps to bars), listen to it looping to check the join is smooth, then listen to the result before creating the file.",
+      "intro": "Intro loop",
+      "outro": "Outro loop",
+      "zone": "Zone to place",
+      "clickHint": "Click or drag on the waveform to place the chosen zone.",
+      "where": "bars {{from}} to {{to}} ({{start}} → {{end}})",
+      "add": "Add",
+      "drums": "Drums only (separated stems)",
+      "drumsNeedModel": "Drums only needs the separation model (Settings › Advanced preparation › Vocals / instrumental separation).",
+      "preparingDrums": "Separating the drums…",
+      "drumsSlow": "Separating the drums of a passage takes 10 to 30 seconds the first time (kept for the export).",
+      "listenLoop": "Listen to the loop",
+      "listenEdit": {
+        "intro": "Listen to the start of the DJ edit",
+        "outro": "Listen to the end of the DJ edit"
+      },
+      "stop": "Stop listening",
+      "loopLabel": "DJ edit loop (8 repeats)",
+      "previewLabel": "DJ edit preview (not saved yet)"
     }
+  },
+  "rowMenu": {
+    "label": "Track actions",
+    "play": "Play"
   }
 }
