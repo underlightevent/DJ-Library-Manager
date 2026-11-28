@@ -93,6 +93,12 @@ impl Library {
         }
     }
 
+    /// Nouveaux morceaux fabriqués (DJ edit, séparation, Remaster) : l'interface les sélectionne.
+    pub fn notify_created(&self, ids: &[i64]) {
+        self.notify_changed(true);
+        self.emit("tracks:created", ids.to_vec());
+    }
+
     /// Prévient l'interface que la liste des morceaux a changé (au plus ~3 fois par seconde).
     pub fn notify_changed(&self, force: bool) {
         let now = self.started.elapsed().as_millis() as u64;

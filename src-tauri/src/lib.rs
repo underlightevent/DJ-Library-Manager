@@ -1660,7 +1660,10 @@ async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster
             Err(e) => task.fail(e.to_string()),
         }
         let _ = history::drop_if_empty(&conn, batch);
-        lib.notify_changed(true);
+        match &r {
+            Ok(x) => lib.notify_created(&[x.track_id]),
+            Err(_) => lib.notify_changed(true),
+        }
         r
     })
     .await
@@ -1938,7 +1941,7 @@ pub fn run() {
             prep::commands::set_generate,
             prep::commands::transition_play,
             prep::commands::djedit_export,
-            prep::commands::djedit_loop_preview,
+            prep::commands::djedit_part_preview,
             prep::commands::djedit_preview,
             prep::commands::usb_check,
             prep::commands::stems_status,

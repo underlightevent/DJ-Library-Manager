@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.2 — DJ edit précis (à valider)
+
+- Sélection des passages par mesure ou libre (au millième), zoom jusqu'à ×128, numéros de mesure, réglage fin début / fin.
+- Batterie prise sur un autre passage, ajoutée par-dessus la boucle (volume réglable) ou seule ; répétitions de ×1 à ×16 ; écoute de chaque ajout tel qu'il sera inséré.
+- Les fichiers créés (DJ edit, séparation) sont sélectionnés et montrés dans la bibliothèque.
+
 ## 0.9.1 — Clic droit et DJ edit à zones choisies (à valider)
 
 - Clic droit sur les morceaux : les actions du quotidien (playlist, Explorateur, copie USB, similaires, Remaster, DJ edit, séparation, quarantaine…).

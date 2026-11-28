@@ -1,13 +1,13 @@
-//! DJ edit (phase 8) : intro et / ou outro allongées en répétant une boucle de mesures,
-//! calée sur la grille du morceau. La boucle est prise où l'utilisateur la choisit (par défaut
-//! le début de l'intro et la fin de l'outro), dans le son complet ou dans la batterie seule
-//! (pistes séparées). Le résultat est un nouveau WAV 24 bits « … (DJ Edit).wav » ; l'original
-//! n'est jamais modifié.
+//! DJ edit (phase 8) : intro et / ou outro allongées en répétant un passage choisi par
+//! l'utilisateur (sélection libre ou calée sur les mesures), avec en option une boucle de
+//! batterie prise sur un autre passage (pistes séparées), seule ou ajoutée par-dessus. Le
+//! résultat est un nouveau WAV 24 bits « … (DJ Edit).wav » ; l'original n'est jamais modifié.
 //!
-//! Le morceau est décrit comme une suite de plages :
-//! [début → 1er temps] [boucle d'intro × N] [1er temps → fin de la musique gardée]
-//! [boucle d'outro × N] [suite → fin]. Aux raccords qui ne se suivent pas, un fondu enchaîné
-//! très court (≈ 6 ms, à puissance constante) évite tout clic.
+//! Le morceau devient : [début → 1er temps] [ajout d'intro] [1er temps → fin de la musique]
+//! [ajout d'outro] [suite → fin]. Chaque ajout est calculé en mémoire : la boucle principale
+//! répétée N fois, la batterie répétée sur la même durée et mélangée avec son propre volume.
+//! Aux raccords qui ne se suivent pas, un fondu enchaîné très court (≈ 6 ms, à puissance
+//! constante) évite tout clic.
 
 use std::path::Path;
 
@@ -19,109 +19,75 @@ use crate::remaster::engine::Wav24;
 
 /// Longueur du fondu aux raccords (trames).
 pub const XFADE: usize = 256;
+/// Passage le plus court accepté (secondes).
+const MIN_ZONE_S: f64 = 0.25;
 
+/// Passage du morceau (millisecondes, précision libre).
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Zone {
+    pub start_ms: f64,
+    pub end_ms: f64,
+}
+
+/// Ajout au début ou à la fin du morceau.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
-pub struct EditPlan {
-    /// Mesures ajoutées avant l'intro (0 = rien).
-    pub intro_bars: u32,
-    /// Mesures ajoutées après l'outro (0 = rien).
-    pub outro_bars: u32,
-    /// Longueur de la boucle répétée (4, 8 ou 16 mesures).
-    pub loop_bars: u32,
-    /// Début de la boucle d'intro (ms, ramené à la mesure la plus proche) ; par défaut le
-    /// premier temps du morceau.
-    pub intro_from_ms: Option<f64>,
-    /// Début de la boucle d'outro ; par défaut les dernières mesures du morceau.
-    pub outro_from_ms: Option<f64>,
-    /// Boucle faite de la batterie seule (pistes séparées).
-    pub intro_drums: bool,
-    pub outro_drums: bool,
+pub struct PartPlan {
+    /// Nombre de répétitions (0 = pas d'ajout).
+    pub reps: u32,
+    /// Boucle principale (son complet).
+    pub main: Option<Zone>,
+    /// Boucle de batterie (pistes séparées), seule ou par-dessus la boucle principale.
+    pub drums: Option<Zone>,
+    /// Volume de la batterie ajoutée (dB).
+    pub drums_gain_db: f64,
 }
 
-impl Default for EditPlan {
+impl Default for PartPlan {
     fn default() -> Self {
-        EditPlan { intro_bars: 0, outro_bars: 0, loop_bars: 8, intro_from_ms: None, outro_from_ms: None, intro_drums: false, outro_drums: false }
+        PartPlan { reps: 0, main: None, drums: None, drums_gain_db: 0.0 }
     }
 }
 
-/// Repères d'un DJ edit, en trames du morceau.
-#[derive(Debug, Clone, Copy)]
-pub struct Points {
-    pub first: u64,
-    /// Fin de la dernière mesure complète de la musique.
-    pub end: u64,
-    /// Longueur de la boucle.
-    pub lp: u64,
-    pub intro_from: u64,
-    pub outro_from: u64,
-    pub bar: f64,
+impl PartPlan {
+    pub fn active(&self) -> bool {
+        self.reps > 0 && (self.main.is_some() || self.drums.is_some())
+    }
 }
 
-/// Calcule les repères (boucles ramenées sur la grille, dans le morceau).
-pub fn points(st: &Structure, rate: u32, total: u64, plan: &EditPlan) -> Result<Points, String> {
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct EditPlan {
+    pub intro: PartPlan,
+    pub outro: PartPlan,
+}
+
+/// Passage en trames, vérifié dans le morceau.
+pub fn zone_frames(z: &Zone, rate: u32, total: u64) -> Result<(u64, u64), String> {
     let r = rate as f64 / 1000.0;
-    let bar = st.bar_ms() * r;
-    let lb = plan.loop_bars.clamp(1, 32) as f64;
-    let first = (st.first_beat_ms * r).round() as u64;
-    let lp = (lb * bar).round() as u64;
-    if plan.intro_bars % plan.loop_bars.max(1) != 0 || plan.outro_bars % plan.loop_bars.max(1) != 0 {
-        return Err("boucle".into());
-    }
-    let music_end = (((st.duration_ms - st.tail_silence_ms) * r) as u64).min(total);
-    let full_bars = ((music_end.saturating_sub(first)) as f64 / bar).floor();
-    let end = first + (full_bars * bar).round() as u64;
-    if first + lp > end {
+    let a = (z.start_ms.max(0.0) * r).round() as u64;
+    let b = ((z.end_ms * r).round() as u64).min(total);
+    if b <= a || ((b - a) as f64) < MIN_ZONE_S * rate as f64 {
         return Err("court".into());
     }
-    // Début d'une boucle : mesure la plus proche, et la boucle entière dans la musique.
-    let snap = |ms: Option<f64>, default: u64| -> u64 {
-        match ms {
-            Some(ms) => {
-                let k = ((ms * r - first as f64) / bar).round().max(0.0);
-                let a = first + (k * bar).round() as u64;
-                a.min(end - lp)
-            }
-            None => default,
-        }
-    };
-    Ok(Points { first, end, lp, intro_from: snap(plan.intro_from_ms, first), outro_from: snap(plan.outro_from_ms, end - lp), bar })
+    Ok((a, b))
 }
 
-/// Origine d'une plage : le morceau, ou une boucle de batterie gardée en mémoire.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Src {
-    Track,
-    IntroDrums,
-    OutroDrums,
-}
-
-/// Plages à mettre bout à bout : (origine, début, fin) en trames de cette origine.
-pub fn ranges(p: &Points, total: u64, plan: &EditPlan) -> Vec<(Src, u64, u64)> {
-    let mut out = Vec::new();
-    let mut push = |s: Src, a: u64, b: u64| {
-        if b > a {
-            out.push((s, a, b));
-        }
-    };
-    push(Src::Track, 0, p.first);
-    for _ in 0..(plan.intro_bars / plan.loop_bars.max(1)) {
-        if plan.intro_drums {
-            push(Src::IntroDrums, 0, p.lp);
-        } else {
-            push(Src::Track, p.intro_from, p.intro_from + p.lp);
+/// Points d'insertion : premier temps (ajout d'intro) et fin de la musique (ajout d'outro),
+/// celle-ci calée sur la dernière mesure complète quand la grille est nette.
+pub fn anchors(st: &Structure, rate: u32, total: u64) -> (u64, u64) {
+    let r = rate as f64 / 1000.0;
+    let first = ((st.first_beat_ms * r).round() as u64).min(total);
+    let music_end = (((st.duration_ms - st.tail_silence_ms) * r) as u64).clamp(first, total);
+    if st.confidence >= 0.15 {
+        let bar = st.bar_ms() * r;
+        let full = ((music_end - first) as f64 / bar).floor();
+        if full >= 1.0 {
+            return (first, first + (full * bar).round() as u64);
         }
     }
-    push(Src::Track, p.first, p.end);
-    for _ in 0..(plan.outro_bars / plan.loop_bars.max(1)) {
-        if plan.outro_drums {
-            push(Src::OutroDrums, 0, p.lp);
-        } else {
-            push(Src::Track, p.outro_from, p.outro_from + p.lp);
-        }
-    }
-    push(Src::Track, p.end, total.max(p.end));
-    out
+    (first, music_end)
 }
 
 /// Nombre exact de trames du fichier.
@@ -165,30 +131,98 @@ fn crossfade(tail: &[f32], block: &mut [f32], pos: usize, ch: usize) {
     }
 }
 
-/// Assemble les plages et les donne à `sink` (blocs entrelacés). `drums` : boucles de
-/// batterie (longueur de boucle + XFADE trames), au format du morceau.
-pub fn assemble(
-    dec: &mut Decoder,
-    plan_r: &[(Src, u64, u64)],
-    intro_drums: Option<&[f32]>,
-    outro_drums: Option<&[f32]>,
-    mut sink: impl FnMut(&[f32]) -> Result<(), String>,
-) -> Result<u64, String> {
+/// Passage répété pour couvrir `frames` trames (raccords en fondu), suivi de XFADE trames de
+/// suite. `region` : le passage suivi de XFADE trames de suite.
+pub fn repeat_to(region: &[f32], ch: usize, frames: usize) -> Vec<f32> {
+    let lp = (region.len() / ch).saturating_sub(XFADE).max(1);
+    let mut out = Vec::with_capacity((frames + XFADE) * ch);
+    let mut r = 0;
+    while out.len() < frames * ch {
+        let mut block = region[..lp * ch].to_vec();
+        if r > 0 {
+            crossfade(&region[lp * ch..], &mut block, 0, ch);
+        }
+        let room = frames * ch - out.len();
+        out.extend_from_slice(&block[..block.len().min(room)]);
+        r += 1;
+    }
+    // Suite après la dernière trame : celle du passage (si la dernière répétition est complète).
+    let done_in_rep = frames - (r - 1) * lp;
+    let tail_from = done_in_rep.min(lp + XFADE);
+    for k in 0..XFADE {
+        for c in 0..ch {
+            out.push(region.get((tail_from + k) * ch + c).copied().unwrap_or(0.0));
+        }
+    }
+    out
+}
+
+/// Écoute en boucle : le passage répété `times` fois avec les mêmes raccords qu'à l'export.
+pub fn loop_audio(region: &[f32], ch: usize, times: usize) -> Vec<f32> {
+    let lp = region.len() / ch - XFADE;
+    let mut v = repeat_to(region, ch, lp * times);
+    v.truncate(lp * times * ch);
+    v
+}
+
+/// Limite douce (au-delà de 0,9 seulement) : le mélange boucle + batterie ne sature pas.
+fn soft(x: f32) -> f32 {
+    let a = x.abs();
+    if a <= 0.9 {
+        x
+    } else {
+        x.signum() * (0.9 + 0.1 * ((a - 0.9) / 0.1).tanh())
+    }
+}
+
+/// Ajout calculé en mémoire (trames entrelacées, XFADE trames de suite à la fin).
+/// `main` / `drums` : passages suivis de XFADE trames de suite.
+pub fn build_extension(main: Option<&[f32]>, drums: Option<&[f32]>, reps: u32, gain_db: f64, ch: usize) -> Vec<f32> {
+    let g = 10f32.powf(gain_db as f32 / 20.0);
+    let reps = reps.max(1) as usize;
+    match (main, drums) {
+        (Some(m), None) => repeat_to(m, ch, (m.len() / ch - XFADE) * reps),
+        (None, Some(d)) => repeat_to(d, ch, (d.len() / ch - XFADE) * reps).into_iter().map(|x| soft(x * g)).collect(),
+        (Some(m), Some(d)) => {
+            let frames = (m.len() / ch - XFADE) * reps;
+            let mut base = repeat_to(m, ch, frames);
+            let layer = repeat_to(d, ch, frames);
+            for (b, l) in base.iter_mut().zip(layer.iter()) {
+                *b = soft(*b + *l * g);
+            }
+            base
+        }
+        (None, None) => vec![0.0; XFADE * ch],
+    }
+}
+
+/// Morceaux de l'edit : plage du morceau, ou ajout en mémoire (indice).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Piece {
+    Track(u64, u64),
+    Mem(usize),
+}
+
+/// Assemble les morceaux et les donne à `sink` (blocs entrelacés). Renvoie les trames écrites.
+fn assemble(dec: &mut Decoder, pieces: &[Piece], mems: &[Vec<f32>], mut sink: impl FnMut(&[f32]) -> Result<(), String>) -> Result<u64, String> {
     let ch = dec.channels.max(1) as usize;
     let rate = dec.sample_rate as f64;
     let mut tail: Option<Vec<f32>> = None;
     let mut written = 0u64;
     let mut buf = Vec::new();
-    for (i, (src, a, b)) in plan_r.iter().copied().enumerate() {
-        let next = plan_r.get(i + 1);
-        let jump = next.map(|n| n.0 != src || n.1 != b).unwrap_or(false);
-        let len = (b - a) as usize;
-        let want = len + if jump { XFADE } else { 0 };
+    for (i, piece) in pieces.iter().copied().enumerate() {
+        // Raccord discontinu avec la suite : on garde XFADE trames de suite pour le fondu.
+        let jump = match (piece, pieces.get(i + 1)) {
+            (Piece::Track(_, b), Some(Piece::Track(a2, _))) => *a2 != b,
+            (_, Some(_)) => true,
+            (_, None) => false,
+        };
         let mut seg_tail: Vec<f32> = Vec::new();
-        match src {
-            Src::IntroDrums | Src::OutroDrums => {
-                let mem = if src == Src::IntroDrums { intro_drums } else { outro_drums }.ok_or("batterie absente")?;
-                let mut block: Vec<f32> = (0..want * ch).map(|k| mem.get(a as usize * ch + k).copied().unwrap_or(0.0)).collect();
+        match piece {
+            Piece::Mem(k) => {
+                let mem = &mems[k];
+                let len = mem.len() / ch - XFADE;
+                let mut block = mem.clone();
                 if let Some(t) = &tail {
                     crossfade(t, &mut block, 0, ch);
                 }
@@ -196,7 +230,9 @@ pub fn assemble(
                 seg_tail.extend_from_slice(&block[len * ch..]);
                 written += len as u64;
             }
-            Src::Track => {
+            Piece::Track(a, b) => {
+                let len = (b - a) as usize;
+                let want = len + if jump { XFADE } else { 0 };
                 dec.seek_exact(a as f64 * 1000.0 / rate)?;
                 let mut pos = 0usize;
                 while pos < want {
@@ -218,7 +254,6 @@ pub fn assemble(
                     }
                     pos += take;
                 }
-                // Plage plus courte que prévu (fin de fichier) : complétée de silence.
                 let short = len.saturating_sub(pos.min(len));
                 if short > 0 {
                     sink(&vec![0.0; short * ch])?;
@@ -231,41 +266,75 @@ pub fn assemble(
     Ok(written)
 }
 
-/// Écrit le DJ edit de `src` dans `dst` (WAV 24 bits). `drums(début, longueur)` fournit la
-/// boucle de batterie (en trames du morceau) quand elle est demandée. Renvoie la durée (ms).
-pub fn render(
-    src: &Path,
-    dst: &Path,
-    st: &Structure,
-    plan: &EditPlan,
-    mut drums: impl FnMut(u64, u64) -> Result<Vec<f32>, String>,
-) -> Result<f64, String> {
+/// Source des passages : son du morceau, ou batterie (pistes séparées).
+pub trait ZoneAudio {
+    /// `n` trames à partir de `a`, suivies de XFADE trames de suite, au format du morceau.
+    fn get(&mut self, a: u64, n: u64, drums: bool) -> Result<Vec<f32>, String>;
+}
+
+/// Ajout d'une partie (intro ou outro), en mémoire.
+pub fn part_audio(part: &PartPlan, rate: u32, total: u64, ch: usize, za: &mut dyn ZoneAudio) -> Result<Vec<f32>, String> {
+    let main = match &part.main {
+        Some(z) => {
+            let (a, b) = zone_frames(z, rate, total)?;
+            Some(za.get(a, b - a, false)?)
+        }
+        None => None,
+    };
+    let drums = match &part.drums {
+        Some(z) => {
+            let (a, b) = zone_frames(z, rate, total)?;
+            Some(za.get(a, b - a, true)?)
+        }
+        None => None,
+    };
+    Ok(build_extension(main.as_deref(), drums.as_deref(), part.reps, part.drums_gain_db, ch))
+}
+
+/// Écrit le DJ edit de `src` dans `dst` (WAV 24 bits). Renvoie (durée en ms, position en ms
+/// de l'ajout d'outro dans le résultat).
+pub fn render(src: &Path, dst: &Path, st: &Structure, plan: &EditPlan, za: &mut dyn ZoneAudio) -> Result<(f64, f64), String> {
     let mut dec = Decoder::open(src)?;
     let (rate, ch) = (dec.sample_rate, dec.channels.max(1));
     let total = count_frames(&mut dec)?;
-    let p = points(st, rate, total, plan)?;
-    let plan_r = ranges(&p, total, plan);
-    let id = if plan.intro_drums && plan.intro_bars > 0 { Some(drums(p.intro_from, p.lp)?) } else { None };
-    let od = if plan.outro_drums && plan.outro_bars > 0 { Some(drums(p.outro_from, p.lp)?) } else { None };
+    let (first, end) = anchors(st, rate, total);
+    let mut mems = Vec::new();
+    let mut pieces = vec![Piece::Track(0, first)];
+    let mut intro_len = 0u64;
+    if plan.intro.active() {
+        let m = part_audio(&plan.intro, rate, total, ch as usize, za)?;
+        intro_len = (m.len() / ch as usize - XFADE) as u64;
+        mems.push(m);
+        pieces.push(Piece::Mem(mems.len() - 1));
+    }
+    pieces.push(Piece::Track(first, end));
+    if plan.outro.active() {
+        mems.push(part_audio(&plan.outro, rate, total, ch as usize, za)?);
+        pieces.push(Piece::Mem(mems.len() - 1));
+    }
+    pieces.push(Piece::Track(end, total.max(end)));
+    pieces.retain(|p| !matches!(p, Piece::Track(a, b) if b <= a));
     let mut w = Wav24::create(dst, rate, ch).map_err(|e| e.to_string())?;
-    let written = assemble(&mut dec, &plan_r, id.as_deref(), od.as_deref(), |b| w.write(b).map_err(|e| e.to_string()))?;
+    let written = assemble(&mut dec, &pieces, &mems, |b| w.write(b).map_err(|e| e.to_string()))?;
     w.finish().map_err(|e| e.to_string())?;
-    Ok(written as f64 * 1000.0 / rate as f64)
+    let ms = |f: u64| f as f64 * 1000.0 / rate as f64;
+    Ok((ms(written), ms(end + intro_len)))
 }
 
-/// Boucle pour l'écoute : la zone répétée `times` fois, avec les mêmes raccords qu'à l'export.
-/// `region` : trames de la boucle suivies de XFADE trames de suite.
-pub fn loop_audio(region: &[f32], ch: usize, times: usize) -> Vec<f32> {
-    let lp = region.len() / ch - XFADE;
-    let mut out = Vec::with_capacity(lp * ch * times);
-    for r in 0..times {
-        let mut block = region[..lp * ch].to_vec();
-        if r > 0 {
-            crossfade(&region[lp * ch..], &mut block, 0, ch);
+/// Passages lus dans le fichier ; la batterie est demandée à `drums`.
+pub struct FileZones<'a, F: FnMut(u64, u64) -> Result<Vec<f32>, String> + ?Sized> {
+    pub dec: Decoder,
+    pub drums: &'a mut F,
+}
+
+impl<F: FnMut(u64, u64) -> Result<Vec<f32>, String> + ?Sized> ZoneAudio for FileZones<'_, F> {
+    fn get(&mut self, a: u64, n: u64, drums: bool) -> Result<Vec<f32>, String> {
+        if drums {
+            (self.drums)(a, n)
+        } else {
+            read_frames(&mut self.dec, a, n as usize + XFADE)
         }
-        out.extend_from_slice(&block);
     }
-    out
 }
 
 #[cfg(test)]
@@ -281,63 +350,76 @@ mod tests {
         all
     }
 
-    #[test]
-    fn intro_et_outro_allongees_sans_raccord_audible() {
+    fn setup() -> (tempfile::TempDir, std::path::PathBuf, Vec<i16>, Structure) {
         let dir = tempfile::tempdir().unwrap();
         let samples = crate::prep::structure::tests::club_track();
         let src = crate::testdata::write(dir.path(), "club.wav", &crate::testdata::wav_from_samples(&samples));
         let st = crate::prep::structure::analyze(&src, Some(128.0)).unwrap();
-        let plan = EditPlan { intro_bars: 16, outro_bars: 8, loop_bars: 8, ..Default::default() };
+        (dir, src, samples, st)
+    }
+
+    fn zones(src: &Path) -> FileZones<'static, impl FnMut(u64, u64) -> Result<Vec<f32>, String>> {
+        let f = Box::leak(Box::new(|_: u64, _: u64| -> Result<Vec<f32>, String> { unreachable!() }));
+        FileZones { dec: Decoder::open(src).unwrap(), drums: f }
+    }
+
+    #[test]
+    fn intro_et_outro_allongees_sans_raccord_audible() {
+        let (dir, src, samples, st) = setup();
+        let bar = st.bar_ms();
+        let f = st.first_beat_ms;
+        let total_ms = samples.len() as f64 / 2.0 / 44.1;
+        let plan = EditPlan {
+            intro: PartPlan { reps: 2, main: Some(Zone { start_ms: f, end_ms: f + 8.0 * bar }), ..Default::default() },
+            outro: PartPlan { reps: 1, main: Some(Zone { start_ms: f + 56.0 * bar, end_ms: f + 64.0 * bar - 300.0 }), ..Default::default() },
+        };
         let dst = dir.path().join("edit.wav");
-        let ms = render(&src, &dst, &st, &plan, |_, _| unreachable!()).unwrap();
-        // Durée : l'original + 24 mesures.
-        let orig_ms = samples.len() as f64 / 2.0 / 44.1;
-        assert!((ms - (orig_ms + 24.0 * st.bar_ms())).abs() < 1.0, "{ms} {orig_ms}");
+        let (ms, _) = render(&src, &dst, &st, &plan, &mut zones(&src)).unwrap();
+        let added = 16.0 * bar + (8.0 * bar - 300.0);
+        assert!((ms - (total_ms + added)).abs() < 1.0, "{ms} {}", total_ms + added);
         // Pas de saut brutal (clic) plus grand que ceux du son d'origine.
         let all = decode_left(&dst);
         let orig: Vec<f32> = samples.iter().step_by(2).map(|v| *v as f32 / 32768.0).collect();
         let max_step = |v: &[f32]| v.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
         assert!(max_step(&all) <= max_step(&orig) * 1.05 + 1e-3, "{} {}", max_step(&all), max_step(&orig));
-        // Après les boucles d'intro, le morceau reprend exactement.
-        let first = (st.first_beat_ms * 44.1).round() as usize;
-        let lp = (8.0 * st.bar_ms() * 44.1).round() as usize;
+        // Après l'ajout d'intro, le morceau reprend exactement.
+        let first = (f * 44.1).round() as usize;
+        let lp = (8.0 * bar * 44.1).round() as usize;
         assert!((all[first + 2 * lp + 1000] - orig[first + 1000]).abs() < 1e-3);
-        // L'original n'a pas bougé.
         assert_eq!(std::fs::read(&src).unwrap(), crate::testdata::wav_from_samples(&samples));
     }
 
     #[test]
-    fn boucle_choisie_ramenee_sur_la_grille_et_batterie() {
-        let dir = tempfile::tempdir().unwrap();
-        let samples = crate::prep::structure::tests::club_track();
-        let src = crate::testdata::write(dir.path(), "club.wav", &crate::testdata::wav_from_samples(&samples));
-        let st = crate::prep::structure::analyze(&src, Some(128.0)).unwrap();
+    fn passage_libre_et_batterie_superposee() {
+        let (dir, src, samples, st) = setup();
         let bar = st.bar_ms();
-        // Boucle d'intro prise dans le premier drop (mesure 16), demandée un peu à côté.
-        let plan = EditPlan { intro_bars: 8, loop_bars: 8, intro_from_ms: Some(st.first_beat_ms + 16.3 * bar), ..Default::default() };
-        let mut d = Decoder::open(&src).unwrap();
-        let total = count_frames(&mut d).unwrap();
-        let p = points(&st, 44_100, total, &plan).unwrap();
-        assert_eq!(p.intro_from, p.first + (16.0 * p.bar).round() as u64, "mesure la plus proche");
+        let f = st.first_beat_ms;
+        // Passage libre (pas calé sur une mesure) pris dans le drop.
+        let main = Zone { start_ms: f + 16.0 * bar + 123.4, end_ms: f + 18.0 * bar + 50.0 };
+        let plan = EditPlan { intro: PartPlan { reps: 1, main: Some(main), ..Default::default() }, ..Default::default() };
         let dst = dir.path().join("edit.wav");
-        render(&src, &dst, &st, &plan, |_, _| unreachable!()).unwrap();
+        render(&src, &dst, &st, &plan, &mut zones(&src)).unwrap();
         let all = decode_left(&dst);
         let orig: Vec<f32> = samples.iter().step_by(2).map(|v| *v as f32 / 32768.0).collect();
-        // Au milieu de la boucle ajoutée : le son du drop.
-        let k = p.first as usize + 3000;
-        assert!((all[k] - orig[p.intro_from as usize + 3000]).abs() < 1e-3);
-        // Batterie fournie (ici un signal reconnaissable) : c'est elle qui est répétée.
-        let plan = EditPlan { intro_drums: true, ..plan };
-        let dst2 = dir.path().join("edit2.wav");
+        let first = (f * 44.1).round() as usize;
+        let a = (main.start_ms * 44.1).round() as usize;
+        assert!((all[first + 3000] - orig[a + 3000]).abs() < 1e-3, "le passage exact est repris");
+        // Batterie d'un autre passage, ajoutée par-dessus (−6 dB) : boucle + batterie.
+        let drums_zone = Zone { start_ms: f + 40.0 * bar, end_ms: f + 41.0 * bar };
+        let plan = EditPlan { intro: PartPlan { reps: 1, main: Some(main), drums: Some(drums_zone), drums_gain_db: -6.0 }, ..Default::default() };
         let mut asked = None;
-        render(&src, &dst2, &st, &plan, |a, n| {
+        let mut drums = |a: u64, n: u64| -> Result<Vec<f32>, String> {
             asked = Some((a, n));
-            Ok(vec![0.25; (n as usize + XFADE) * 2])
-        })
-        .unwrap();
-        assert_eq!(asked, Some((p.intro_from, p.lp)));
+            Ok(vec![0.2; (n as usize + XFADE) * 2])
+        };
+        let mut z = FileZones { dec: Decoder::open(&src).unwrap(), drums: &mut drums };
+        let dst2 = dir.path().join("edit2.wav");
+        render(&src, &dst2, &st, &plan, &mut z).unwrap();
+        let (da, _) = zone_frames(&drums_zone, 44_100, u64::MAX).unwrap();
+        assert_eq!(asked.map(|x| x.0), Some(da));
         let all2 = decode_left(&dst2);
-        assert!((all2[p.first as usize + 5000] - 0.25).abs() < 1e-3);
+        let want = orig[a + 3000] + 0.2 * 10f32.powf(-6.0 / 20.0);
+        assert!((all2[first + 3000] - soft(want)).abs() < 2e-3, "{} {}", all2[first + 3000], want);
     }
 
     #[test]
@@ -347,5 +429,7 @@ mod tests {
         assert_eq!(out.len(), 1000 * 2 * 3);
         let step = out.chunks(2).map(|f| f[0]).collect::<Vec<_>>().windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
         assert!(step < 0.05, "{step}");
+        // Passage trop court refusé.
+        assert!(zone_frames(&Zone { start_ms: 1000.0, end_ms: 1100.0 }, 44_100, 1_000_000).is_err());
     }
 }

@@ -20,6 +20,8 @@ interface Props {
   selection: Set<number>;
   onSelectionChange: (sel: Set<number>, focusId: number | null) => void;
   onActivate?: (id: number) => void;
+  /** Morceau à montrer (défilement jusqu'à lui), par exemple un fichier qui vient d'être créé. */
+  revealId?: number | null;
   /** Clic droit sur une ligne (la sélection est déjà à jour). */
   onRowContextMenu?: (x: number, y: number) => void;
   density: "compact" | "comfortable";
@@ -154,6 +156,12 @@ export function TrackTable(props: Props) {
   const handlers = useRef<{ down: (e: MouseEvent, i: number) => void; activate: (id: number) => void; context?: (x: number, y: number) => void }>({ down: () => {}, activate: () => {} });
   const rowDown = useCallback((e: MouseEvent, i: number) => handlers.current.down(e, i), []);
   const rowActivate = useCallback((id: number) => handlers.current.activate(id), []);
+  const revealId = props.revealId;
+  useEffect(() => {
+    if (revealId == null) return;
+    const i = ids.indexOf(revealId);
+    if (i >= 0) virtualizer.scrollToIndex(i, { align: "center" });
+  }, [revealId, ids]); // eslint-disable-line react-hooks/exhaustive-deps
   const rowContext = useCallback((e: MouseEvent) => {
     e.preventDefault();
     handlers.current.context?.(e.clientX, e.clientY);

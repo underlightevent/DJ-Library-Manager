@@ -385,6 +385,35 @@ export default function App() {
   // Phase 8 : outils de préparation.
   const [prepDialog, setPrepDialog] = useState<{ kind: "similar" | "djedit" | "stems"; row: TrackRow | null } | null>(null);
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
+  // Fichiers créés (DJ edit, séparation) : sélectionnés et montrés dans la bibliothèque.
+  const [revealId, setRevealId] = useState<number | null>(null);
+  const idsRef = useRef<number[]>([]);
+  idsRef.current = lib.ids;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const selectCreated = useCallback(
+    (ids: number[]) => {
+      if (ids.length === 0) return;
+      setSelection(new Set(ids));
+      setView("library");
+      setRevealId(ids[0]);
+      // Masqués par un filtre ou une recherche : on propose de tout afficher.
+      window.setTimeout(() => {
+        if (!ids.some((id) => idsRef.current.includes(id))) {
+          toast.show(t("prep.createdHidden", { count: ids.length }), { label: t("prep.showAll"), run: () => setQuery(emptyQuery) });
+        }
+      }, 1500);
+    },
+    [toast, t],
+  );
+  useEffect(
+    () =>
+      onEvent<number[]>("tracks:created", (ids) => {
+        // Dans Remaster, on reste sur l'écran (le message propose « Voir »).
+        if (viewRef.current !== "remaster") selectCreated(ids);
+      }),
+    [selectCreated],
+  );
   // Menu du clic droit sur les morceaux.
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number } | null>(null);
   const [datesIds, setDatesIds] = useState<number[] | null>(null);
@@ -967,6 +996,7 @@ export default function App() {
               onSelectionChange={(s) => setSelection(s)}
               onActivate={(id) => void playTrack(id)}
               onRowContextMenu={(x, y) => setRowMenu({ x, y })}
+              revealId={revealId}
               onAddFolder={() => void addFolder()}
               density={density}
               keyNotation={keyNotation}
@@ -1235,10 +1265,7 @@ export default function App() {
           row={prepDialog.row}
           onClose={() => setPrepDialog(null)}
           onToast={toast.show}
-          onOpenTrack={(tid) => {
-            setSelection(new Set([tid]));
-            setView("library");
-          }}
+          onCreated={(tid) => selectCreated([tid])}
         />
       )}
       {prepDialog?.kind === "stems" && <StemsDialog row={prepDialog.row} onClose={() => setPrepDialog(null)} onToast={toast.show} />}

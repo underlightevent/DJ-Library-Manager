@@ -290,11 +290,13 @@ L'écran **Sets** prépare l'ordre d'une soirée.
 **Essai d'enchaînement.** Sélectionnez deux morceaux puis **… › Essayer l'enchaînement** (le premier affiché enchaîne sur le second), ou utilisez ⇄ dans un set.
 
 **DJ edit.** Bouton **DJ edit** du panneau de détail (ou clic droit › DJ edit) :
-1. Choisissez **Boucle d'intro** ou **Boucle d'outro**, puis cliquez ou glissez sur la forme d'onde pour placer le passage à répéter : il se cale tout seul sur les mesures (les couleurs du bas montrent intro, drop, break…).
-2. **Écouter la boucle** la joue 8 fois de suite, avec les mêmes raccords que le fichier final : vous vérifiez que l'enchaînement est fluide.
-3. Option **Batterie seule** : la boucle ne garde que la batterie du passage (il faut le modèle de séparation ; 10 à 30 secondes de calcul la première fois).
-4. Choisissez combien de mesures ajouter (8 à 64), puis **Écouter le début / la fin du DJ edit** pour entendre le résultat avant de l'enregistrer.
-5. **Créer le DJ edit** : un nouveau fichier « … (DJ Edit).wav » est créé à côté de l'original ; **Ctrl+Z** l'envoie en quarantaine.
+1. Choisissez le mode de sélection : **Par mesure** (calé sur la grille) ou **Libre** (au millième de seconde).
+2. Choisissez le passage à modifier (**Modifier** à côté de « Boucle d'intro », « Batterie d'intro », « Boucle d'outro » ou « Batterie d'outro »), puis glissez sur la forme d'onde pour le sélectionner. Zoom : boutons loupe ou **Ctrl + molette** ; molette ou barre du dessous pour défiler ; le bouton ⤢ zoome sur le passage. Ajustez au besoin avec les champs **Début** / **Fin** ou les boutons d'une mesure.
+3. **Batterie** (option, il faut le modèle de séparation) : cochez « Batterie d'intro » ou « Batterie d'outro » et sélectionnez un **autre passage** (par exemple le drop) ; sa batterie est répétée et ajoutée par-dessus la boucle, avec son propre volume. Sans boucle principale, la batterie est seule.
+4. Choisissez le nombre de **répétitions**, puis **Écouter l'ajout** (tel qu'il sera inséré) et **Écouter le début / la fin du DJ edit** (le résultat complet, avant enregistrement).
+5. **Créer le DJ edit** : un nouveau fichier « … (DJ Edit).wav » est créé à côté de l'original, **sélectionné dans la bibliothèque** ; **Ctrl+Z** l'envoie en quarantaine.
+
+Après une séparation (instrumental, acapella, 4 pistes), les nouveaux fichiers sont eux aussi sélectionnés dans la bibliothèque.
 
 **Clic droit.** Dans la bibliothèque, un clic droit sur un morceau (ou une sélection) ouvre les actions du quotidien : lire, rechercher en ligne, ajouter à une playlist, étiquettes, copier vers une clé USB, afficher dans l'Explorateur, similaires, enchaînement, Remaster, DJ edit, séparer, quarantaine. Les autres actions restent dans le menu **…**.
 

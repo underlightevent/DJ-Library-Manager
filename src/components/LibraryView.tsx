@@ -50,6 +50,7 @@ interface Props {
   onAddFolder: () => void;
   onActivate: (id: number) => void;
   onRowContextMenu: (x: number, y: number) => void;
+  revealId: number | null;
   density: "compact" | "comfortable";
   keyNotation: "camelot" | "musical";
 }
@@ -211,6 +212,7 @@ export function LibraryView(p: Props) {
           onSelectionChange={p.onSelectionChange}
           onActivate={p.onActivate}
           onRowContextMenu={p.onRowContextMenu}
+          revealId={p.revealId}
           density={p.density}
           keyNotation={p.keyNotation}
         />

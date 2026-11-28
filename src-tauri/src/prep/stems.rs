@@ -488,7 +488,7 @@ fn separate_lr(sess: &Mutex<ort::session::Session>, l: &[f32], r: &[f32], stem: 
     Ok((ol, or))
 }
 
-static DRUMS_CACHE: Mutex<Option<(String, Vec<f32>)>> = Mutex::new(None);
+static DRUMS_CACHE: Mutex<Vec<(String, Vec<f32>)>> = Mutex::new(Vec::new());
 
 /// Batterie seule du passage `start..start + n` (trames du morceau), suivie de `extra` trames,
 /// au format du morceau (fréquence et canaux). Calculée avec quelques secondes de contexte de
@@ -496,10 +496,8 @@ static DRUMS_CACHE: Mutex<Option<(String, Vec<f32>)>> = Mutex::new(None);
 pub fn drums_region(data_dir: &Path, src: &Path, start: u64, n: u64, extra: usize) -> Result<Vec<f32>, String> {
     let key = format!("{}|{start}|{n}|{extra}", src.display());
     if let Ok(g) = DRUMS_CACHE.lock() {
-        if let Some((k, v)) = g.as_ref() {
-            if *k == key {
-                return Ok(v.clone());
-            }
+        if let Some((_, v)) = g.iter().find(|(k, _)| *k == key) {
+            return Ok(v.clone());
         }
     }
     let sess = session(data_dir)?;
@@ -535,7 +533,11 @@ pub fn drums_region(data_dir: &Path, src: &Path, start: u64, n: u64, extra: usiz
         }
     }
     if let Ok(mut g) = DRUMS_CACHE.lock() {
-        *g = Some((key, out.clone()));
+        g.push((key, out.clone()));
+        let n = g.len();
+        if n > 6 {
+            g.drain(..n - 6);
+        }
     }
     Ok(out)
 }

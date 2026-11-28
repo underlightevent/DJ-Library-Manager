@@ -3666,3 +3666,36 @@ body.is-dragging * {
   gap: var(--space-2);
   margin-bottom: 4px;
 }
+
+/* DJ edit : zoom et zones */
+:root {
+  --zone-pink: #db2777;
+}
+
+.djedit-scroll {
+  width: 100%;
+  margin: 0 0 4px;
+  accent-color: var(--color-accent);
+}
+
+.djedit-fine .rm-num {
+  width: 90px;
+}
+
+.djedit-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: var(--space-3);
+}
+
+.djedit-zone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.djedit-zone.active {
+  background: var(--color-surface-hover);
+}

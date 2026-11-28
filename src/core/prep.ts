@@ -60,16 +60,24 @@ export interface TransitionPlan {
   bars: number;
 }
 
+/** Passage du morceau (ms, précision libre). */
+export interface Zone {
+  startMs: number;
+  endMs: number;
+}
+
+/** Ajout au début ou à la fin : boucle principale et / ou batterie d'un autre passage. */
+export interface PartPlan {
+  /** Nombre de répétitions (0 = pas d'ajout). */
+  reps: number;
+  main: Zone | null;
+  drums: Zone | null;
+  drumsGainDb: number;
+}
+
 export interface EditPlan {
-  introBars: number;
-  outroBars: number;
-  loopBars: number;
-  /** Début des boucles (ms) ; ramené à la mesure la plus proche par le cœur. */
-  introFromMs?: number | null;
-  outroFromMs?: number | null;
-  /** Boucle faite de la batterie seule (pistes séparées). */
-  introDrums?: boolean;
-  outroDrums?: boolean;
+  intro: PartPlan;
+  outro: PartPlan;
 }
 
 export interface EditResult {
@@ -165,10 +173,10 @@ export async function djeditExport(id: number, plan: EditPlan): Promise<EditResu
   return invoke<EditResult>("djedit_export", { id, plan });
 }
 
-/** Écoute en boucle (8 fois) d'une zone de `bars` mesures ; renvoie son début réel (ms). */
-export async function djeditLoopPreview(id: number, fromMs: number, bars: number, drums: boolean): Promise<number> {
-  if (!inTauri) return fromMs;
-  return invoke<number>("djedit_loop_preview", { id, fromMs, bars, drums });
+/** Écoute d'un ajout (intro ou outro) tel qu'il sera inséré, répété au moins 4 fois. */
+export async function djeditPartPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<void> {
+  if (!inTauri) return;
+  return invoke<void>("djedit_part_preview", { id, plan, part });
 }
 
 /** Écoute du DJ edit calculé, depuis le début (« intro ») ou avant la boucle d'outro. */

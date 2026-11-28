@@ -114,11 +114,17 @@ pub async fn djedit_export(state: State<'_, AppState>, id: i64, plan: super::dje
         let batch = crate::history::begin_batch(&conn, "history.djedit", None)?;
         let dd = data_dir(&lib);
         let res = super::derive::derive(&lib, &conn, id, "DJ Edit", "djedit", batch, |src, tmp| {
-            super::djedit::render(src, tmp, &st, &plan, |a, n| super::stems::drums_region(&dd, src, a, n, super::djedit::XFADE))
+            let mut drums = |a: u64, n: u64| super::stems::drums_region(&dd, src, a, n, super::djedit::XFADE);
+            let mut z = super::djedit::FileZones { dec: crate::audio::decode::Decoder::open(src)?, drums: &mut drums };
+            super::djedit::render(src, tmp, &st, &plan, &mut z).map(|r| r.0)
         });
         crate::history::drop_if_empty(&conn, batch)?;
         task.finish();
-        lib.notify_changed(true);
+        if let Ok((d, _)) = &res {
+            lib.notify_created(&[d.track_id]);
+        } else {
+            lib.notify_changed(true);
+        }
         let (d, ms) = res.map_err(|e| match e {
             AppError::Io(io) if io.to_string() == "boucle" || io.to_string() == "court" => AppError::InvalidSetting(io.to_string()),
             other => other,
@@ -226,16 +232,19 @@ pub async fn stems_separate(state: State<'_, AppState>, id: i64, kind: String) -
                 AppError::Io(std::io::Error::other(e))
             })?;
             let batch = crate::history::begin_batch(&conn, "history.stems", None)?;
+            let mut created = Vec::new();
             for (i, (_, label)) in want.iter().enumerate() {
                 let part = outs[i].clone();
-                super::derive::derive(&lib, &conn, id, label, "stems", batch, move |_, dst| {
+                let (d, _) = super::derive::derive(&lib, &conn, id, label, "stems", batch, move |_, dst| {
                     // Le fichier temporaire peut être sur un autre disque : copie puis effacement.
                     std::fs::copy(&part, dst).map_err(|e| e.to_string())?;
                     let _ = std::fs::remove_file(&part);
                     Ok(())
                 })?;
+                created.push(d.track_id);
             }
             crate::history::drop_if_empty(&conn, batch)?;
+            lib.notify_created(&created);
             Ok(())
         })();
         match res {
@@ -316,34 +325,45 @@ fn edit_label(conn: &rusqlite::Connection, id: i64, key: &str) -> crate::audio::
     }
 }
 
-/// Écoute d'une boucle de DJ edit : la zone (`bars` mesures depuis `from_ms`, ramenée sur la
-/// grille), répétée 8 fois avec les mêmes raccords qu'à l'export ; batterie seule en option.
+/// Passages lus dans le morceau, batterie séparée à la demande (avec contrôle du modèle).
+fn zones<'a>(
+    lib: &crate::library::Library,
+    src: &'a std::path::Path,
+    drums: &'a mut dyn FnMut(u64, u64) -> Result<Vec<f32>, String>,
+) -> Result<super::djedit::FileZones<'a, dyn FnMut(u64, u64) -> Result<Vec<f32>, String> + 'a>, AppError> {
+    let _ = lib;
+    Ok(super::djedit::FileZones { dec: crate::audio::decode::Decoder::open(src).map_err(AppError::InvalidSetting)?, drums })
+}
+
+/// Écoute d'un ajout (intro ou outro) tel qu'il sera inséré : boucle principale répétée et
+/// batterie ajoutée, au moins 4 répétitions pour juger la fluidité des raccords.
 #[tauri::command]
-pub async fn djedit_loop_preview(state: State<'_, AppState>, id: i64, from_ms: f64, bars: u32, drums: bool) -> Result<f64, AppError> {
+pub async fn djedit_part_preview(state: State<'_, AppState>, id: i64, plan: super::djedit::EditPlan, part: String) -> Result<(), AppError> {
     let lib = state.library()?.clone();
     let player = state.player.clone();
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
-        let st = structure::ensure(&lib, &conn, id)?;
         let src = lib.track_path(&conn, id)?.ok_or(AppError::Offline)?;
-        let io = |e: String| AppError::InvalidSetting(e);
-        let mut dec = crate::audio::decode::Decoder::open(&src).map_err(io)?;
-        let (rate, ch) = (dec.sample_rate, dec.channels.max(1));
-        let total = super::djedit::count_frames(&mut dec).map_err(io)?;
-        let plan = super::djedit::EditPlan { intro_bars: bars, loop_bars: bars, intro_from_ms: Some(from_ms), ..Default::default() };
-        let p = super::djedit::points(&st, rate, total, &plan).map_err(io)?;
-        let region = if drums {
-            if !super::stems::status(&data_dir(&lib)).installed {
-                return Err(AppError::InvalidSetting("stems_missing".into()));
-            }
-            super::stems::drums_region(&data_dir(&lib), &src, p.intro_from, p.lp, super::djedit::XFADE).map_err(io)?
-        } else {
-            super::djedit::read_frames(&mut dec, p.intro_from, p.lp as usize + super::djedit::XFADE).map_err(io)?
+        let mut p = if part == "outro" { plan.outro } else { plan.intro };
+        if p.main.is_none() && p.drums.is_none() {
+            return Ok(());
+        }
+        if p.drums.is_some() && !super::stems::status(&data_dir(&lib)).installed {
+            return Err(AppError::InvalidSetting("stems_missing".into()));
+        }
+        p.reps = p.reps.max(4);
+        let dd = data_dir(&lib);
+        let mut drums = |a: u64, n: u64| super::stems::drums_region(&dd, &src, a, n, super::djedit::XFADE);
+        let mut z = zones(&lib, &src, &mut drums)?;
+        let (rate, ch, total) = {
+            let mut d = crate::audio::decode::Decoder::open(&src).map_err(AppError::InvalidSetting)?;
+            let t = super::djedit::count_frames(&mut d).map_err(AppError::InvalidSetting)?;
+            (d.sample_rate, d.channels.max(1), t)
         };
-        let audio = super::djedit::loop_audio(&region, ch as usize, 8);
+        let mut audio = super::djedit::part_audio(&p, rate, total, ch as usize, &mut z).map_err(AppError::InvalidSetting)?;
+        audio.truncate(audio.len() - super::djedit::XFADE * ch as usize);
         player.load_memory(audio, rate, ch, edit_label(&conn, id, "djeditLoop"));
-        // Début réel de la boucle (ramené sur la grille), pour l'affichage.
-        Ok(p.intro_from as f64 * 1000.0 / rate as f64)
+        Ok(())
     })
     .await
 }
@@ -372,15 +392,17 @@ pub async fn djedit_preview(state: State<'_, AppState>, id: i64, plan: super::dj
         }
         let n = PREVIEW_N.fetch_add(1, Ordering::SeqCst);
         let out = work.join(format!("djedit-apercu-{n}.wav"));
+        if (plan.intro.drums.is_some() || plan.outro.drums.is_some()) && !super::stems::status(&data_dir(&lib)).installed {
+            return Err(AppError::InvalidSetting("stems_missing".into()));
+        }
         let dd = data_dir(&lib);
-        let ms = super::djedit::render(&src, &out, &st, &plan, |a, len| super::stems::drums_region(&dd, &src, a, len, super::djedit::XFADE))
-            .map_err(AppError::InvalidSetting)?;
+        let mut drums = |a: u64, n: u64| super::stems::drums_region(&dd, &src, a, n, super::djedit::XFADE);
+        let mut z = zones(&lib, &src, &mut drums)?;
+        let (ms, outro_at) = super::djedit::render(&src, &out, &st, &plan, &mut z).map_err(AppError::InvalidSetting)?;
         player.load_external_file(out, ms as u64, edit_label(&conn, id, "djeditPreview"));
         if part == "outro" {
-            // Position de la boucle d'outro dans le DJ edit : fin de la musique + intro ajoutée.
-            let added = plan.intro_bars as f64 * st.bar_ms();
-            let music_end = st.first_beat_ms + ((st.duration_ms - st.tail_silence_ms - st.first_beat_ms) / st.bar_ms()).floor() * st.bar_ms();
-            player.seek((music_end + added - 8.0 * st.bar_ms()).max(0.0) as u64);
+            // 8 mesures avant l'ajout d'outro (au moins 15 s).
+            player.seek((outro_at - (8.0 * st.bar_ms()).max(15_000.0)).max(0.0) as u64);
         }
         Ok(())
     })
