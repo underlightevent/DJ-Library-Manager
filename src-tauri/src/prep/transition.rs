@@ -15,8 +15,8 @@ use serde::Serialize;
 use super::structure::Structure;
 use crate::audio::decode::Decoder;
 
-/// Écart de tempo maximal accepté (±8 %, comme une platine).
-pub const MAX_PITCH: f64 = 0.08;
+/// Écart de tempo maximal accepté (±16 %, la plage large des platines).
+pub const MAX_PITCH: f64 = 0.16;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,7 +51,8 @@ pub fn plan(a_path: PathBuf, a: &Structure, b_path: PathBuf, b: &Structure, bars
     }
     let speed = a.bpm / bpm_b;
     if (speed - 1.0).abs() > MAX_PITCH {
-        return Err("tempo".into());
+        // Code « tempo » suivi des deux tempos, pour un message clair.
+        return Err(format!("tempo {:.1} {:.1}", a.bpm, b.bpm));
     }
     let bar = a.bar_ms();
     let mix_ms = bars as f64 * bar;
@@ -265,7 +266,7 @@ mod tests {
         assert_eq!(out.len() as f64, (p.total_ms * 44.1).round() * 2.0);
         assert!(out.iter().all(|x| x.abs() <= 1.0));
         // Tempo trop éloigné : refusé.
-        sb.bpm = 100.0;
+        sb.bpm = 90.0;
         assert!(plan(a, &sa, b, &sb, 16).is_err());
     }
 }

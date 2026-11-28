@@ -29,8 +29,11 @@ type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "
 export const prepError = (t: TFunction, e: unknown) => {
   if (isCoreError(e)) {
     // Erreurs connues de la phase 8 (détail court venant du cœur).
-    const d = e.detail ?? "";
-    if (["tempo", "boucle", "court", "stems_missing"].includes(d)) return t(`prep.errors.${d}`);
+    // Le détail arrive sous la forme « réglage … : code [valeurs] ».
+    const d = (e.detail ?? "").split(" : ").pop() ?? "";
+    const [code, ...vals] = d.split(" ");
+    if (code === "tempo") return t("prep.errors.tempo", { a: vals[0] ?? "?", b: vals[1] ?? "?" });
+    if (["boucle", "court", "stems_missing"].includes(code)) return t(`prep.errors.${code}`);
     return t(`errors.${e.code}`, { defaultValue: e.detail });
   }
   return t("errors.internal");

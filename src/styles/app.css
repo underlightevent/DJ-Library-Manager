@@ -3699,3 +3699,107 @@ body.is-dragging * {
 .djedit-zone.active {
   background: var(--color-surface-hover);
 }
+
+/* DJ edit : étapes, onglets, lecture */
+.djedit-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 14px;
+}
+
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.djedit-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.djedit-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.djedit-tab .djedit-swatch {
+  margin-bottom: 2px;
+}
+
+.djedit-tab.active {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.djedit-tab.empty {
+  opacity: 0.75;
+}
+
+.djedit-zoom {
+  min-width: 36px;
+  text-align: center;
+}
+
+.djedit-transport {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.djedit-transport > .btn {
+  align-self: flex-start;
+}
+
+.djedit-transport kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.djedit-fields,
+.djedit-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.djedit-fields .rm-num {
+  width: 90px;
+}
+
+.djedit-summary {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.djedit-summary li {
+  margin: 2px 0;
+}

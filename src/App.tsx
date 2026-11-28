@@ -848,7 +848,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
-      if (dialog) return;
+      // Fenêtre ouverte : les raccourcis du lecteur ne s'appliquent pas (la fenêtre a les siens).
+      if (dialog || document.querySelector(".modal")) return;
       if (e.key === " " && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         togglePlay();

@@ -433,3 +433,14 @@ Chaque ajout (intro, outro) a deux passages indépendants : une boucle principal
 
 ### D-814 · Fichiers créés sélectionnés
 Après un DJ edit ou une séparation, les nouveaux fichiers sont sélectionnés, la bibliothèque s'affiche et défile jusqu'à eux (signal `tracks:created` du cœur, aussi pour la séparation lancée en tâche de fond). S'ils sont masqués par une recherche ou un filtre, un message propose « Tout afficher ». Exception : le Remaster garde son écran ouvert (sinon il passerait au nouveau fichier) et son message propose « Voir ».
+
+## Version 0.9.3 — Enchaînement corrigé, DJ edit plus clair
+
+### D-815 · Message de l'essai d'enchaînement
+Le refus « tempos trop éloignés » s'affichait comme « Ce réglage n'a pas pu être enregistré » : le cœur envoie le détail sous la forme « réglage … : tempo », que l'écran ne reconnaissait pas. L'écran lit maintenant le dernier élément du détail, pour toutes les erreurs de la phase 8. L'écart de tempo accepté passe de ±8 % à ±16 % (plage large des platines) ; au-delà, le message donne les deux tempos.
+
+### D-816 · Boucle sans fin et touche Espace
+L'écoute d'un passage de DJ edit est une vraie boucle, jouée jusqu'à l'arrêt, avec le même fondu aux raccords que le fichier final (source dédiée dans le lecteur, testée sans clic). Un repère de lecture avance sur la forme d'onde. Quand le passage est ajusté pendant l'écoute, la boucle reprend avec le nouveau passage. Fenêtre ouverte : les raccourcis du lecteur (Espace, flèches) ne s'appliquent plus au morceau en arrière-plan ; dans le DJ edit, Espace lance / arrête la boucle du passage choisi.
+
+### D-817 · Fenêtre DJ edit en trois étapes
+1. Passages : quatre onglets (boucle et batterie, intro et outro) qui disent s'ils sont utilisés ; sélection par mesure ou libre ; poignées sur les bords pour ajuster début et fin, déplacement en glissant l'intérieur, simple clic pour déplacer le passage, double-clic pour l'écouter ; boutons explicites « Déplacer » et « Longueur » (une mesure, ou 10 ms en mode libre) ; « Ne pas utiliser ». 2. Ajouts : résumé de ce qui sera inséré, répétitions, volume de la batterie, écoute de l'ajout complet en boucle. 3. Vérification : écoute du début / de la fin du DJ edit calculé, puis création.

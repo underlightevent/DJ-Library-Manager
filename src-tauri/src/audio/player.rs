@@ -189,6 +189,77 @@ pub enum Src {
     Transition(Box<crate::prep::transition::Plan>),
     /// Son déjà calculé (écoute d'une boucle de DJ edit) : échantillons, fréquence, canaux.
     Memory(Vec<f32>, u32, u16),
+    /// Boucle sans fin (passage suivi de quelques trames de suite pour le raccord).
+    Loop(Vec<f32>, u32, u16),
+}
+
+/// Lecture en boucle d'un passage, avec le même fondu enchaîné aux raccords qu'à l'export,
+/// jusqu'à l'arrêt.
+pub struct LoopSource {
+    data: Vec<f32>,
+    ch: usize,
+    rate: u32,
+    /// Longueur de la boucle (trames).
+    len: usize,
+    xfade: usize,
+    /// Trame courante dans la boucle, numéro du tour.
+    k: usize,
+    lap: u64,
+    c: usize,
+}
+
+impl LoopSource {
+    pub fn new(data: Vec<f32>, rate: u32, ch: u16, xfade: usize) -> LoopSource {
+        let ch = ch.max(1) as usize;
+        let len = (data.len() / ch).saturating_sub(xfade).max(1);
+        LoopSource { data, ch, rate, len, xfade, k: 0, lap: 0, c: 0 }
+    }
+}
+
+impl Iterator for LoopSource {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        let i = self.k * self.ch + self.c;
+        let mut v = self.data.get(i).copied().unwrap_or(0.0);
+        // Début d'un nouveau tour : la suite du passage s'efface sous son début.
+        if self.lap > 0 && self.k < self.xfade {
+            let x = (self.k as f32 + 0.5) / self.xfade as f32 * std::f32::consts::FRAC_PI_2;
+            let old = self.data.get((self.len + self.k) * self.ch + self.c).copied().unwrap_or(0.0);
+            v = old * x.cos() + v * x.sin();
+        }
+        self.c += 1;
+        if self.c == self.ch {
+            self.c = 0;
+            self.k += 1;
+            if self.k >= self.len {
+                self.k = 0;
+                self.lap += 1;
+            }
+        }
+        Some(v)
+    }
+}
+
+impl Source for LoopSource {
+    fn current_span_len(&self) -> Option<usize> {
+        None
+    }
+    fn channels(&self) -> ChannelCount {
+        NonZero::new(self.ch as u16).unwrap_or(NonZero::<u16>::MIN)
+    }
+    fn sample_rate(&self) -> SampleRate {
+        NonZero::new(self.rate).unwrap_or(NonZero::<u32>::MIN)
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
+    fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+        let f = (pos.as_secs_f64() * self.rate as f64) as usize;
+        self.k = f % self.len;
+        self.lap = (f / self.len) as u64;
+        self.c = 0;
+        Ok(())
+    }
 }
 
 enum Cmd {
@@ -232,6 +303,10 @@ impl PlayerHandle {
     /// Son calculé en mémoire (écoute d'une boucle).
     pub fn load_memory(&self, data: Vec<f32>, rate: u32, channels: u16, external: External) {
         let _ = self.tx.send(Cmd::Load { track_id: None, src: Src::Memory(data, rate, channels), duration_ms: 0, autoplay: true, external: Some(external), live: None });
+    }
+    /// Boucle sans fin (écoute d'un passage de DJ edit) ; `data` : passage + raccord.
+    pub fn load_loop(&self, data: Vec<f32>, rate: u32, channels: u16, external: External) {
+        let _ = self.tx.send(Cmd::Load { track_id: None, src: Src::Loop(data, rate, channels), duration_ms: 0, autoplay: true, external: Some(external), live: None });
     }
     /// Fichier d'écoute qui n'est pas un morceau de la bibliothèque (aperçu de DJ edit).
     pub fn load_external_file(&self, path: PathBuf, duration_ms: u64, external: External) {
@@ -305,6 +380,21 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                     }
                     let p = player.as_ref().expect("lecteur prêt");
                     p.clear();
+                    if let Src::Loop(data, rate, ch) = src {
+                        let len_ms = ((data.len() / ch.max(1) as usize).saturating_sub(crate::prep::djedit::XFADE)) as u64 * 1000 / rate.max(1) as u64;
+                        p.append(LoopSource::new(data, rate, ch, crate::prep::djedit::XFADE));
+                        p.play();
+                        emit(&set(&|s| {
+                            s.track_id = None;
+                            s.external = external.clone();
+                            s.playing = true;
+                            s.position_ms = 0;
+                            s.duration_ms = len_ms;
+                            s.ended = false;
+                            s.error = None;
+                        }));
+                        continue;
+                    }
                     if let Src::Memory(data, rate, ch) = src {
                         let dur = (data.len() as u64 / ch.max(1) as u64) * 1000 / rate.max(1) as u64;
                         p.append(rodio::buffer::SamplesBuffer::new(
@@ -348,7 +438,7 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                         continue;
                     }
                     let (opened, what) = match src {
-                        Src::Transition(_) | Src::Memory(..) => unreachable!(),
+                        Src::Transition(_) | Src::Memory(..) | Src::Loop(..) => unreachable!(),
                         Src::Path(path) => (Decoder::open(&path), path.display().to_string()),
                         Src::Bytes(bytes, ext) => (Decoder::open_bytes(bytes, &ext), "extrait".to_string()),
                     };
@@ -448,5 +538,21 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
             }
             Err(RecvTimeoutError::Disconnected) => return,
         }
+    }
+}
+
+#[cfg(test)]
+mod loop_tests {
+    use super::*;
+
+    #[test]
+    fn boucle_sans_fin_et_sans_clic() {
+        let x = crate::prep::djedit::XFADE;
+        let data: Vec<f32> = (0..(2000 + x)).flat_map(|i| { let v = (i as f32 * 0.003).sin(); [v, v] }).collect();
+        let src = LoopSource::new(data, 44_100, 2, x);
+        let out: Vec<f32> = src.take(2000 * 2 * 5).collect();
+        assert_eq!(out.len(), 20_000, "elle ne s'arrête pas d'elle-même");
+        let step = out.chunks(2).map(|f| f[0]).collect::<Vec<_>>().windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        assert!(step < 0.05, "{step}");
     }
 }

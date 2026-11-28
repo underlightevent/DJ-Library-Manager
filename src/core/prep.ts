@@ -173,10 +173,12 @@ export async function djeditExport(id: number, plan: EditPlan): Promise<EditResu
   return invoke<EditResult>("djedit_export", { id, plan });
 }
 
-/** Écoute d'un ajout (intro ou outro) tel qu'il sera inséré, répété au moins 4 fois. */
-export async function djeditPartPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<void> {
-  if (!inTauri) return;
-  return invoke<void>("djedit_part_preview", { id, plan, part });
+/** Écoute en boucle (jusqu'à l'arrêt) d'un ajout ou d'un passage ; renvoie [début, longueur] en ms. */
+export async function djeditPartPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<[number, number]> {
+  const p = part === "outro" ? plan.outro : plan.intro;
+  const z = p.main ?? p.drums;
+  if (!inTauri) return [z?.startMs ?? 0, z ? z.endMs - z.startMs : 0];
+  return invoke<[number, number]>("djedit_part_preview", { id, plan, part });
 }
 
 /** Écoute du DJ edit calculé, depuis le début (« intro ») ou avant la boucle d'outro. */

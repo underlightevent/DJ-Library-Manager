@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.3 — Enchaînement corrigé, DJ edit plus clair (à valider)
+
+- Essai d'enchaînement : message clair quand les tempos sont trop éloignés (au lieu de « Ce réglage n'a pas pu être enregistré ») ; écart accepté porté à ±16 %.
+- DJ edit en trois étapes : onglets des passages, poignées pour ajuster début et fin, boutons explicites, boucle sans fin avec repère de lecture (Espace), reprise automatique quand on ajuste.
+- Fenêtre ouverte : Espace et les flèches n'agissent plus sur le morceau en arrière-plan.
+
 ## 0.9.2 — DJ edit précis (à valider)
 
 - Sélection des passages par mesure ou libre (au millième), zoom jusqu'à ×128, numéros de mesure, réglage fin début / fin.

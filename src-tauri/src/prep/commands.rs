@@ -335,23 +335,22 @@ fn zones<'a>(
     Ok(super::djedit::FileZones { dec: crate::audio::decode::Decoder::open(src).map_err(AppError::InvalidSetting)?, drums })
 }
 
-/// Écoute d'un ajout (intro ou outro) tel qu'il sera inséré : boucle principale répétée et
-/// batterie ajoutée, au moins 4 répétitions pour juger la fluidité des raccords.
+/// Écoute en boucle, jusqu'à l'arrêt, d'un ajout (intro ou outro) tel qu'il sera inséré :
+/// boucle principale et batterie ajoutée (ou un seul passage, si l'interface n'en envoie qu'un).
+/// Renvoie le début et la longueur (ms) de la boucle, pour afficher le repère de lecture.
 #[tauri::command]
-pub async fn djedit_part_preview(state: State<'_, AppState>, id: i64, plan: super::djedit::EditPlan, part: String) -> Result<(), AppError> {
+pub async fn djedit_part_preview(state: State<'_, AppState>, id: i64, plan: super::djedit::EditPlan, part: String) -> Result<(f64, f64), AppError> {
     let lib = state.library()?.clone();
     let player = state.player.clone();
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
         let src = lib.track_path(&conn, id)?.ok_or(AppError::Offline)?;
         let mut p = if part == "outro" { plan.outro } else { plan.intro };
-        if p.main.is_none() && p.drums.is_none() {
-            return Ok(());
-        }
+        let Some(first_zone) = p.main.or(p.drums) else { return Ok((0.0, 0.0)) };
         if p.drums.is_some() && !super::stems::status(&data_dir(&lib)).installed {
             return Err(AppError::InvalidSetting("stems_missing".into()));
         }
-        p.reps = p.reps.max(4);
+        p.reps = 1;
         let dd = data_dir(&lib);
         let mut drums = |a: u64, n: u64| super::stems::drums_region(&dd, &src, a, n, super::djedit::XFADE);
         let mut z = zones(&lib, &src, &mut drums)?;
@@ -360,10 +359,10 @@ pub async fn djedit_part_preview(state: State<'_, AppState>, id: i64, plan: supe
             let t = super::djedit::count_frames(&mut d).map_err(AppError::InvalidSetting)?;
             (d.sample_rate, d.channels.max(1), t)
         };
-        let mut audio = super::djedit::part_audio(&p, rate, total, ch as usize, &mut z).map_err(AppError::InvalidSetting)?;
-        audio.truncate(audio.len() - super::djedit::XFADE * ch as usize);
-        player.load_memory(audio, rate, ch, edit_label(&conn, id, "djeditLoop"));
-        Ok(())
+        let audio = super::djedit::part_audio(&p, rate, total, ch as usize, &mut z).map_err(AppError::InvalidSetting)?;
+        let len_ms = ((audio.len() / ch as usize).saturating_sub(super::djedit::XFADE)) as f64 * 1000.0 / rate as f64;
+        player.load_loop(audio, rate, ch, edit_label(&conn, id, "djeditLoop"));
+        Ok((first_zone.start_ms, len_ms))
     })
     .await
 }
