@@ -277,6 +277,7 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
     }
     let mounts = lib.mounts();
     let mut done = 0;
+    let mut found: Vec<(i64, f64)> = Vec::new();
     for (i, (id, vol, rel, size, mtime)) in todo.iter().enumerate() {
         if task.map(|t| t.is_cancelled()).unwrap_or(false) {
             break;
@@ -293,10 +294,18 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
                 params![id, size, mtime, a.bpm, a.key, a.energy],
             )?;
             done += 1;
+            // Pas de BPM dans le tag : celui de l'analyse est écrit automatiquement.
+            let tag_bpm: f64 = conn.query_row("SELECT coalesce(bpm, 0) FROM tracks WHERE id = ?1", [id], |r| r.get(0)).unwrap_or(0.0);
+            if let (true, Some(b)) = (tag_bpm <= 0.0, a.bpm) {
+                found.push((*id, b));
+            }
         }
         if let Some(t) = task {
             t.progress(i as u64 + 1);
         }
+    }
+    if let Err(e) = crate::prep::structure::write_missing_bpm(lib, conn, found, None) {
+        log::warn!("BPM automatique : {e}");
     }
     lib.notify_changed(true);
     Ok(done)

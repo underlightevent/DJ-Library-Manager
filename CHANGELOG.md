@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.4 — Repères du DJ edit, batterie en cache, BPM (à valider)
+
+- DJ edit : repères « Reprise de la musique » et « Début de l'outro » ; longueur des passages en mesures (d'après le tempo), fin ajustable.
+- Batterie séparée une fois pour tout le morceau, en tâche de fond : écoutes instantanées ; effacée à la fermeture.
+- BPM écrit automatiquement après l'analyse quand il manque ; nouvel outil BPM (taper en rythme sur un gros bouton) avec enregistrement sur le morceau en lecture.
+
 ## 0.9.3 — Enchaînement corrigé, DJ edit plus clair (à valider)
 
 - Essai d'enchaînement : message clair quand les tempos sont trop éloignés (au lieu de « Ce réglage n'a pas pu être enregistré ») ; écart accepté porté à ±16 %.

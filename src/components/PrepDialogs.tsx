@@ -33,7 +33,7 @@ export const prepError = (t: TFunction, e: unknown) => {
     const d = (e.detail ?? "").split(" : ").pop() ?? "";
     const [code, ...vals] = d.split(" ");
     if (code === "tempo") return t("prep.errors.tempo", { a: vals[0] ?? "?", b: vals[1] ?? "?" });
-    if (["boucle", "court", "stems_missing"].includes(code)) return t(`prep.errors.${code}`);
+    if (["boucle", "court", "points", "stems_missing"].includes(code)) return t(`prep.errors.${code}`);
     return t(`errors.${e.code}`, { defaultValue: e.detail });
   }
   return t("errors.internal");

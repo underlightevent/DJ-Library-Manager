@@ -272,7 +272,8 @@
     "usbCheck": "Contrôle de la clé USB",
     "stemsInstall": "Téléchargement du modèle de séparation (Mo)",
     "stems": "Séparation des pistes",
-    "vocals": "Détection des voix"
+    "vocals": "Détection des voix",
+    "drumsCache": "Préparation de la batterie (DJ edit)"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -386,7 +387,8 @@
     "remaster": "le Remaster",
     "djedit": "le DJ edit",
     "stems": "la séparation des pistes",
-    "convert": "la conversion"
+    "convert": "la conversion",
+    "bpmAuto": "le BPM trouvé par l'analyse"
   },
   "edit": {
     "saved_one": "Morceau modifié",
@@ -459,7 +461,8 @@
     "djedit": "DJ edit (allonger intro / outro)…",
     "stems": "Séparer voix / instrumental…",
     "vocals": "Détecter les voix",
-    "usbCheck": "Contrôler une clé USB…"
+    "usbCheck": "Contrôler une clé USB…",
+    "bpmTap": "Taper le BPM du morceau en lecture…"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -1735,7 +1738,8 @@
       "tempo": "Enchaînement impossible : les tempos sont trop éloignés ({{a}} et {{b}} BPM, plus de 16 % d'écart). Choisissez un morceau de tempo plus proche.",
       "boucle": "La longueur ajoutée doit être un multiple de la boucle.",
       "court": "Morceau trop court pour cette boucle.",
-      "stems_missing": "Le modèle de séparation n'est pas encore installé."
+      "stems_missing": "Le modèle de séparation n'est pas encore installé.",
+      "points": "La reprise de la musique doit se trouver avant le début de l'outro."
     },
     "djedit": {
       "intro": "Ajout d'intro",
@@ -1754,7 +1758,9 @@
         "introMain": "Boucle d'intro",
         "introDrums": "Batterie d'intro",
         "outroMain": "Boucle d'outro",
-        "outroDrums": "Batterie d'outro"
+        "outroDrums": "Batterie d'outro",
+        "resume": "Reprise de la musique",
+        "outroAt": "Début de l'outro"
       },
       "barsAt_one": "{{count}} mesure dès la mesure {{at}}",
       "barsAt_other": "{{count}} mesures dès la mesure {{at}}",
@@ -1810,7 +1816,35 @@
         "outro": "Calcule le DJ edit et le joue un peu avant l'ajout d'outro."
       },
       "nothingAdded": "Rien n'est encore ajouté : choisissez un nombre de répétitions.",
-      "fit": "Zoomer pour voir tout le passage choisi"
+      "fit": "Zoomer pour voir tout le passage choisi",
+      "default": {
+        "resume": "par défaut : premier temps",
+        "outroAt": "par défaut : fin de la dernière mesure"
+      },
+      "tabHint": {
+        "introMain": "Passage répété pour allonger l'intro",
+        "introDrums": "Batterie d'un autre passage, ajoutée à l'intro",
+        "resume": "Point du morceau où la musique reprend après l'intro ajoutée",
+        "outroMain": "Passage répété pour allonger l'outro",
+        "outroDrums": "Batterie d'un autre passage, ajoutée à l'outro",
+        "outroAt": "Point du morceau où commence l'outro ajoutée (la suite de l'original est retirée)"
+      },
+      "pointHint": {
+        "resume": "après l'intro ajoutée, la musique reprend ici ; ce qui précède dans l'original est retiré. Cliquez ou glissez sur la forme d'onde pour le placer.",
+        "outroAt": "l'outro ajoutée commence ici ; la suite de l'original est retirée et le morceau finit sur un court fondu. Cliquez ou glissez sur la forme d'onde pour le placer."
+      },
+      "position": "Position",
+      "resetPoint": "Valeur par défaut",
+      "barN": "mesure {{n}}",
+      "barsLen": "Longueur (mesures)",
+      "barsLenHint": "Calculée avec le tempo du morceau ({{bpm}} BPM) depuis le début du passage ; la fin reste ajustable.",
+      "drumsCache": {
+        "idle": "Batterie : pas encore préparée.",
+        "preparing": "Préparation de la batterie de tout le morceau (1 à 3 minutes, en tâche de fond)… Vous pouvez continuer ; les écoutes seront ensuite instantanées.",
+        "ready": "Batterie prête : écoutes instantanées. Elle sera effacée à la fermeture de la fenêtre.",
+        "failed": "La préparation de la batterie a échoué."
+      },
+      "retry": "Réessayer"
     },
     "createdHidden_one": "Le nouveau fichier est sélectionné, mais masqué par la recherche ou les filtres en cours.",
     "createdHidden_other": "Les {{count}} nouveaux fichiers sont sélectionnés, mais masqués par la recherche ou les filtres en cours.",
@@ -1819,5 +1853,21 @@
   "rowMenu": {
     "label": "Actions sur les morceaux",
     "play": "Lire"
+  },
+  "bpmTap": {
+    "title": "Outil BPM",
+    "open": "Taper le BPM du morceau en lecture",
+    "track": "Morceau en lecture :",
+    "current": "BPM actuel : {{bpm}}",
+    "noBpm": "pas encore de BPM",
+    "noTrack": "Lancez d'abord un morceau dans le lecteur : le BPM sera enregistré sur ce morceau.",
+    "tap": "TAP",
+    "count_one": "{{count}} tap",
+    "count_other": "{{count}} taps",
+    "steady": "régularité {{value}} %",
+    "round": "Arrondir à l'unité",
+    "reset": "Recommencer",
+    "save": "Enregistrer le BPM",
+    "hint": "Tapez en rythme sur le bouton (ou avec Espace, Entrée ou T) en écoutant le morceau : le BPM s'affiche dès le deuxième tap et s'affine à chaque tap (moyenne des 16 derniers). Une pause de plus de 2,5 s recommence. ÷ 2 et × 2 corrigent si vous tapez à la moitié ou au double. Enregistrer écrit le BPM dans le morceau en lecture (verrouillé, annulable avec Ctrl+Z)."
   }
 }

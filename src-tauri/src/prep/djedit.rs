@@ -61,6 +61,31 @@ impl PartPlan {
 pub struct EditPlan {
     pub intro: PartPlan,
     pub outro: PartPlan,
+    /// Où la musique reprend après l'ajout d'intro (ms) ; par défaut le premier temps.
+    /// Ce qui précède dans l'original est alors retiré.
+    pub resume_ms: Option<f64>,
+    /// Où commence l'ajout d'outro (ms) ; par défaut la fin de la dernière mesure. La suite de
+    /// l'original est alors retirée et le morceau se termine par un court fondu.
+    pub outro_at_ms: Option<f64>,
+}
+
+/// Durée du fondu de fin quand le morceau est coupé (trames à 44,1 kHz ≈ 30 ms).
+const END_FADE_MS: f64 = 30.0;
+
+/// Fondu vers le silence sur les `n` dernières trames de `v` (avant `skip` trames de suite).
+fn fade_end(v: &mut [f32], ch: usize, n: usize, skip: usize) {
+    let frames = v.len() / ch;
+    let end = frames.saturating_sub(skip);
+    let start = end.saturating_sub(n);
+    for i in start..end {
+        let g = (end - i) as f32 / n.max(1) as f32;
+        for c in 0..ch {
+            v[i * ch + c] *= g;
+        }
+    }
+    for x in v[end * ch..].iter_mut() {
+        *x = 0.0;
+    }
 }
 
 /// Passage en trames, vérifié dans le morceau.
@@ -297,9 +322,22 @@ pub fn render(src: &Path, dst: &Path, st: &Structure, plan: &EditPlan, za: &mut 
     let mut dec = Decoder::open(src)?;
     let (rate, ch) = (dec.sample_rate, dec.channels.max(1));
     let total = count_frames(&mut dec)?;
-    let (first, end) = anchors(st, rate, total);
+    let (mut first, mut end) = anchors(st, rate, total);
+    let r = rate as f64 / 1000.0;
+    // Points choisis par l'utilisateur.
+    let resume = plan.resume_ms.map(|ms| ((ms.max(0.0) * r).round() as u64).min(total));
+    let cut = plan.outro_at_ms.map(|ms| ((ms.max(0.0) * r).round() as u64).min(total));
+    if let Some(a) = resume {
+        first = a;
+    }
+    if let Some(b) = cut {
+        end = b;
+    }
+    if end <= first + (rate as u64 / 4) {
+        return Err("points".into());
+    }
     let mut mems = Vec::new();
-    let mut pieces = vec![Piece::Track(0, first)];
+    let mut pieces = if resume.is_some() { Vec::new() } else { vec![Piece::Track(0, first)] };
     let mut intro_len = 0u64;
     if plan.intro.active() {
         let m = part_audio(&plan.intro, rate, total, ch as usize, za)?;
@@ -312,13 +350,34 @@ pub fn render(src: &Path, dst: &Path, st: &Structure, plan: &EditPlan, za: &mut 
         mems.push(part_audio(&plan.outro, rate, total, ch as usize, za)?);
         pieces.push(Piece::Mem(mems.len() - 1));
     }
-    pieces.push(Piece::Track(end, total.max(end)));
+    if cut.is_none() {
+        pieces.push(Piece::Track(end, total.max(end)));
+    }
     pieces.retain(|p| !matches!(p, Piece::Track(a, b) if b <= a));
+    // Morceau coupé : court fondu sur la fin, pour ne pas finir sur un clic.
+    if cut.is_some() {
+        let n = (END_FADE_MS * r) as usize;
+        let chs = ch as usize;
+        match pieces.last().copied() {
+            Some(Piece::Mem(k)) => fade_end(&mut mems[k], chs, n, XFADE),
+            Some(Piece::Track(a, b)) if (b - a) as usize > n => {
+                let mut tail = read_frames(&mut dec, b - n as u64, n + XFADE)?;
+                fade_end(&mut tail, chs, n, XFADE);
+                pieces.pop();
+                pieces.push(Piece::Track(a, b - n as u64));
+                mems.push(tail);
+                pieces.push(Piece::Mem(mems.len() - 1));
+            }
+            _ => {}
+        }
+    }
     let mut w = Wav24::create(dst, rate, ch).map_err(|e| e.to_string())?;
     let written = assemble(&mut dec, &pieces, &mems, |b| w.write(b).map_err(|e| e.to_string()))?;
     w.finish().map_err(|e| e.to_string())?;
     let ms = |f: u64| f as f64 * 1000.0 / rate as f64;
-    Ok((ms(written), ms(end + intro_len)))
+    // Position de l'ajout d'outro dans le résultat.
+    let lead = if resume.is_some() { 0 } else { first };
+    Ok((ms(written), ms(lead + intro_len + (end - first))))
 }
 
 /// Passages lus dans le fichier ; la batterie est demandée à `drums`.
@@ -372,6 +431,7 @@ mod tests {
         let plan = EditPlan {
             intro: PartPlan { reps: 2, main: Some(Zone { start_ms: f, end_ms: f + 8.0 * bar }), ..Default::default() },
             outro: PartPlan { reps: 1, main: Some(Zone { start_ms: f + 56.0 * bar, end_ms: f + 64.0 * bar - 300.0 }), ..Default::default() },
+            ..Default::default()
         };
         let dst = dir.path().join("edit.wav");
         let (ms, _) = render(&src, &dst, &st, &plan, &mut zones(&src)).unwrap();
@@ -420,6 +480,36 @@ mod tests {
         let all2 = decode_left(&dst2);
         let want = orig[a + 3000] + 0.2 * 10f32.powf(-6.0 / 20.0);
         assert!((all2[first + 3000] - soft(want)).abs() < 2e-3, "{} {}", all2[first + 3000], want);
+    }
+
+    #[test]
+    fn reprise_et_debut_d_outro_choisis() {
+        let (dir, src, samples, st) = setup();
+        let bar = st.bar_ms();
+        let f = st.first_beat_ms;
+        let main = Zone { start_ms: f, end_ms: f + 4.0 * bar };
+        // Reprise au début du drop (mesure 16), outro coupé à la mesure 48 et bouclé.
+        let plan = EditPlan {
+            intro: PartPlan { reps: 1, main: Some(main), ..Default::default() },
+            outro: PartPlan { reps: 1, main: Some(Zone { start_ms: f + 44.0 * bar, end_ms: f + 48.0 * bar }), ..Default::default() },
+            resume_ms: Some(f + 16.0 * bar),
+            outro_at_ms: Some(f + 48.0 * bar),
+        };
+        let dst = dir.path().join("edit.wav");
+        let (ms, outro_at) = render(&src, &dst, &st, &plan, &mut zones(&src)).unwrap();
+        // 4 mesures d'intro + mesures 16 à 48 + 4 mesures d'outro.
+        assert!((ms - 40.0 * bar).abs() < 1.0, "{ms} {}", 40.0 * bar);
+        assert!((outro_at - 36.0 * bar).abs() < 1.0);
+        let all = decode_left(&dst);
+        let orig: Vec<f32> = samples.iter().step_by(2).map(|v| *v as f32 / 32768.0).collect();
+        let lp = (4.0 * bar * 44.1).round() as usize;
+        let resume = ((f + 16.0 * bar) * 44.1).round() as usize;
+        assert!((all[lp + 2000] - orig[resume + 2000]).abs() < 1e-3, "la musique reprend au drop");
+        // Fin en fondu : le dernier échantillon est (presque) silencieux.
+        assert!(all.last().unwrap().abs() < 1e-3);
+        // Reprise après la coupe : refusé.
+        let bad = EditPlan { resume_ms: Some(f + 50.0 * bar), outro_at_ms: Some(f + 48.0 * bar), ..Default::default() };
+        assert!(render(&src, &dir.path().join("x.wav"), &st, &bad, &mut zones(&src)).is_err());
     }
 
     #[test]

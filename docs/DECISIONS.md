@@ -444,3 +444,14 @@ L'écoute d'un passage de DJ edit est une vraie boucle, jouée jusqu'à l'arrêt
 
 ### D-817 · Fenêtre DJ edit en trois étapes
 1. Passages : quatre onglets (boucle et batterie, intro et outro) qui disent s'ils sont utilisés ; sélection par mesure ou libre ; poignées sur les bords pour ajuster début et fin, déplacement en glissant l'intérieur, simple clic pour déplacer le passage, double-clic pour l'écouter ; boutons explicites « Déplacer » et « Longueur » (une mesure, ou 10 ms en mode libre) ; « Ne pas utiliser ». 2. Ajouts : résumé de ce qui sera inséré, répétitions, volume de la batterie, écoute de l'ajout complet en boucle. 3. Vérification : écoute du début / de la fin du DJ edit calculé, puis création.
+
+## Version 0.9.4 — Repères du DJ edit, batterie en cache, BPM
+
+### D-818 · Reprise de la musique et début de l'outro
+Deux repères réglables dans le DJ edit : « Reprise de la musique » (où le morceau reprend après l'ajout d'intro ; ce qui précède dans l'original est retiré) et « Début de l'outro » (où commence l'ajout d'outro ; la suite de l'original est retirée et le morceau finit par un fondu de 30 ms pour éviter un clic). Par défaut : premier temps et fin de la dernière mesure, comme avant. La reprise doit précéder le début de l'outro (sinon message clair). Longueur d'un passage réglable en mesures (calculée avec le tempo du morceau, par pas de 1 ou de 0,25 mesure en sélection libre), la fin restant ajustable.
+
+### D-819 · Batterie séparée en cache
+Dès qu'un passage de batterie est utilisé dans le DJ edit, la batterie de tout le morceau est séparée en tâche de fond dans le dossier de travail de l'application (1 à 3 minutes) ; ensuite chaque écoute ou export lit directement le passage voulu (instantané). Le fichier est effacé à la fermeture de la fenêtre (export fait ou annulé), et les fichiers oubliés (application fermée en cours) sont effacés à la préparation suivante. En attendant, une écoute sépare seulement le passage (comme avant).
+
+### D-820 · BPM automatique et outil BPM
+Après une analyse (structure ou BPM / tonalité), le BPM trouvé est écrit automatiquement dans les morceaux qui n'en ont pas (demande de l'utilisateur ; jamais de remplacement, champ verrouillé respecté, annulable en un lot « le BPM trouvé par l'analyse »). Pour l'analyse de structure, seulement quand la grille est nette (netteté ≥ 0,35) : sur les morceaux de l'utilisateur, les erreurs de moitié / double avaient une netteté inférieure à 0,15. Sinon, l'« Outil BPM » (bouton BPM du lecteur, ou menu …) : gros bouton à taper en rythme (ou Espace, Entrée, T), BPM en direct (moyenne des 16 derniers intervalles, remise à zéro après 2,5 s de pause), régularité affichée, ÷ 2 / × 2, arrondi ; « Enregistrer le BPM » l'écrit dans le morceau en lecture (modification manuelle : champ verrouillé, annulable).

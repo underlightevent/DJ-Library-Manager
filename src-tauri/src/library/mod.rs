@@ -87,7 +87,7 @@ impl Library {
         self.mounts.read().map(|m| m.clone()).unwrap_or_default()
     }
 
-    fn emit<S: Serialize + Clone>(&self, event: &str, payload: S) {
+    pub(crate) fn emit<S: Serialize + Clone>(&self, event: &str, payload: S) {
         if let Some(app) = &self.app {
             let _ = app.emit(event, payload);
         }

@@ -428,6 +428,30 @@ fn pending(conn: &Connection, ids: Option<&[i64]>) -> Result<Vec<(i64, i64, Stri
     })
 }
 
+/// Netteté minimale de la grille pour écrire un BPM trouvé par l'analyse.
+pub const BPM_AUTO_CONFIDENCE: f64 = 0.35;
+
+/// Écrit le BPM trouvé dans les morceaux qui n'en ont pas (jamais de remplacement, champs
+/// verrouillés respectés, annulable en un lot). Les résultats d'analyse restent à jour.
+pub fn write_missing_bpm(lib: &Library, conn: &Connection, items: Vec<(i64, f64)>, task: Option<&TaskHandle>) -> Result<usize, AppError> {
+    let items: Vec<(i64, crate::tags::write::Changes)> = items
+        .into_iter()
+        .filter(|(_, b)| (60.0..=200.0).contains(b))
+        .map(|(id, b)| (id, crate::tags::write::Changes { bpm: Some(Some((b * 100.0).round() / 100.0)), ..Default::default() }))
+        .collect();
+    if items.is_empty() {
+        return Ok(0);
+    }
+    let ids: Vec<i64> = items.iter().map(|i| i.0).collect();
+    let r = lib.edit_each(items, crate::library::edit::Source::Automatic, "history.bpmAuto", task)?;
+    // Le son n'a pas changé : les analyses gardent leur validité malgré la nouvelle date.
+    for id in ids {
+        conn.execute("UPDATE structure SET size = (SELECT size FROM tracks WHERE id = ?1), mtime = (SELECT mtime FROM tracks WHERE id = ?1) WHERE track_id = ?1", [id])?;
+        conn.execute("UPDATE analysis SET size = (SELECT size FROM tracks WHERE id = ?1), mtime = (SELECT mtime FROM tracks WHERE id = ?1) WHERE track_id = ?1", [id])?;
+    }
+    Ok(r.ok)
+}
+
 /// Analyse de structure en tâche de fond (sélection, ou tous les morceaux sans résultat).
 pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&TaskHandle>) -> Result<usize, AppError> {
     let todo = pending(conn, ids)?;
@@ -436,6 +460,7 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
     }
     let mounts = lib.mounts();
     let mut done = 0;
+    let mut found: Vec<(i64, f64)> = Vec::new();
     for (i, (id, vol, rel, size, mtime, bpm)) in todo.iter().enumerate() {
         if task.map(|t| t.is_cancelled()).unwrap_or(false) {
             break;
@@ -445,6 +470,9 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
                 Ok(s) => {
                     save(conn, *id, *size, *mtime, &s)?;
                     done += 1;
+                    if bpm.unwrap_or(0.0) <= 0.0 && s.confidence >= BPM_AUTO_CONFIDENCE {
+                        found.push((*id, s.bpm));
+                    }
                 }
                 Err(e) => log::info!("Structure impossible ({rel}) : {e}"),
             }
@@ -455,6 +483,10 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
                 lib.notify_changed(false);
             }
         }
+    }
+    // BPM trouvé et sûr : écrit dans les morceaux qui n'en avaient pas.
+    if let Err(e) = write_missing_bpm(lib, conn, found, None) {
+        log::warn!("BPM automatique : {e}");
     }
     lib.notify_changed(true);
     Ok(done)
@@ -528,6 +560,24 @@ pub mod tests {
         // Le tempo du tag sert de point de départ.
         let st2 = analyze(&p, Some(128.0)).unwrap();
         assert!((st2.bpm - 128.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn bpm_ecrit_quand_il_manque() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(&music).unwrap();
+        let p = crate::testdata::write(&music, "club.wav", &crate::testdata::wav_from_samples(&club_track()));
+        let (lib, ids) = crate::library::edit::tests_support::library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        run(&lib, &conn, Some(&ids), None).unwrap();
+        let tags = crate::tags::read::read_file(&p, &[]).unwrap().tags;
+        let b = tags.bpm.expect("BPM écrit");
+        assert!((b - 128.0).abs() < 0.2, "{b}");
+        // Une nouvelle analyse ne réécrit rien (le BPM existe désormais).
+        let before = std::fs::read(&p).unwrap();
+        run(&lib, &conn, Some(&ids), None).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), before);
     }
 
     /// Diagnostic (lecture seule) : DJLM_DIAG_DIR=dossier, DJLM_DIAG_STEP=un fichier sur N.

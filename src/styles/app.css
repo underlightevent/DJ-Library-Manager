@@ -3723,7 +3723,7 @@ body.is-dragging * {
 
 .djedit-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
@@ -3802,4 +3802,58 @@ body.is-dragging * {
 
 .djedit-summary li {
   margin: 2px 0;
+}
+
+/* Outil BPM */
+.bpm-open {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+.bpm-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.bpm-value {
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bpm-unit {
+  margin-left: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.bpm-button {
+  width: 190px;
+  height: 190px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+  transition: transform 0.06s ease;
+}
+
+.bpm-button.flash {
+  transform: scale(0.94);
+  filter: brightness(1.2);
+}
+
+.bpm-tools {
+  justify-content: center;
 }

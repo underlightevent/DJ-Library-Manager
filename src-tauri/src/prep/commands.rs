@@ -407,3 +407,59 @@ pub async fn djedit_preview(state: State<'_, AppState>, id: i64, plan: super::dj
     })
     .await
 }
+
+/// Prépare en tâche de fond la batterie de tout le morceau (écoutes instantanées dans le DJ
+/// edit) ; l'interface est prévenue par `drums:ready` (identifiant du morceau).
+#[tauri::command]
+pub async fn djedit_drums_prepare(state: State<'_, AppState>, id: i64) -> Result<bool, AppError> {
+    let lib = state.library()?.clone();
+    if !super::stems::status(&data_dir(&lib)).installed {
+        return Err(AppError::InvalidSetting("stems_missing".into()));
+    }
+    let src = {
+        let conn = db::open_worker(lib.db_path())?;
+        lib.track_path(&conn, id)?.ok_or(AppError::Offline)?
+    };
+    if super::stems::drums_ready(&src) {
+        lib.emit("drums:ready", id);
+        return Ok(true);
+    }
+    if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
+        return Ok(false);
+    }
+    std::thread::spawn(move || {
+        let dd = data_dir(&lib);
+        super::stems::clean_work(&dd);
+        let task = lib.tasks.start("tasks.drumsCache", None);
+        let res = super::stems::prepare_drums(&dd, &src, || task.is_cancelled(), |d, t| {
+            task.set_total(t);
+            task.progress(d);
+        });
+        STEMS_RUNNING.store(false, Ordering::SeqCst);
+        match res {
+            Ok(()) => {
+                task.finish();
+                lib.emit("drums:ready", id);
+            }
+            Err(e) => {
+                task.fail(e.clone());
+                lib.emit("drums:failed", id);
+            }
+        }
+    });
+    Ok(true)
+}
+
+/// Efface la batterie préparée (fenêtre du DJ edit fermée).
+#[tauri::command]
+pub async fn djedit_drums_release(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        if let Some(src) = lib.track_path(&conn, id)? {
+            super::stems::release_drums(&src);
+        }
+        Ok(())
+    })
+    .await
+}

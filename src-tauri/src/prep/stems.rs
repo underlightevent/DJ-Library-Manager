@@ -489,6 +489,93 @@ fn separate_lr(sess: &Mutex<ort::session::Session>, l: &[f32], r: &[f32], stem: 
 }
 
 static DRUMS_CACHE: Mutex<Vec<(String, Vec<f32>)>> = Mutex::new(Vec::new());
+/// Batteries de morceaux entiers préparées pour le DJ edit : (morceau, fichier de travail).
+static DRUMS_FILES: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
+
+/// Passage lu dans la batterie préparée (44,1 kHz stéréo), au format du morceau.
+fn region_from_cache(cache: &Path, src: &Path, start: u64, n: u64, extra: usize) -> Result<Vec<f32>, String> {
+    let (rate, ch) = {
+        let d = Decoder::open(src)?;
+        (d.sample_rate, d.channels.max(1) as usize)
+    };
+    let mut dec = Decoder::open(cache)?;
+    let want = n as usize + extra;
+    let to44 = |f: u64| (f as f64 * SAMPLE_RATE as f64 / rate as f64).round() as u64;
+    let n44 = (want as f64 * SAMPLE_RATE as f64 / rate as f64).ceil() as usize + 2;
+    let raw = super::djedit::read_frames(&mut dec, to44(start), n44)?;
+    let (l, r): (Vec<f32>, Vec<f32>) = raw.chunks(2).map(|f| (f[0], f[1])).unzip();
+    let (bl, br) = (resample(&l, SAMPLE_RATE, rate, want), resample(&r, SAMPLE_RATE, rate, want));
+    let mut out = Vec::with_capacity(want * ch);
+    for i in 0..want {
+        if ch >= 2 {
+            out.push(bl[i]);
+            out.push(br[i]);
+            for _ in 2..ch {
+                out.push(0.0);
+            }
+        } else {
+            out.push((bl[i] + br[i]) * 0.5);
+        }
+    }
+    Ok(out)
+}
+
+/// La batterie de ce morceau est-elle prête ?
+pub fn drums_ready(src: &Path) -> bool {
+    DRUMS_FILES.lock().map(|m| m.iter().any(|(s, c)| s.as_path() == src && c.exists())).unwrap_or(false)
+}
+
+/// Sépare la batterie de tout le morceau dans le dossier de travail (pour des écoutes
+/// instantanées dans le DJ edit). Effacée par [`release_drums`].
+pub fn prepare_drums(data_dir: &Path, src: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(u64, u64)) -> Result<(), String> {
+    if drums_ready(src) {
+        return Ok(());
+    }
+    let work = dir(data_dir).join("work");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let name = format!("drums-{}.wav", &hex(&Sha256::digest(src.to_string_lossy().as_bytes()))[..16]);
+    let out = work.join(name);
+    let res = separate(data_dir, src, &[0], std::slice::from_ref(&out), cancelled, progress);
+    if let Err(e) = res {
+        let _ = std::fs::remove_file(&out);
+        return Err(e);
+    }
+    if let Ok(mut m) = DRUMS_FILES.lock() {
+        m.push((src.to_path_buf(), out));
+    }
+    Ok(())
+}
+
+/// Efface la batterie préparée de ce morceau (fenêtre fermée, export fait ou annulé).
+pub fn release_drums(src: &Path) {
+    if let Ok(mut m) = DRUMS_FILES.lock() {
+        m.retain(|(s, c)| {
+            if s.as_path() == src {
+                let _ = std::fs::remove_file(c);
+                false
+            } else {
+                true
+            }
+        });
+    }
+    let prefix = format!("{}|", src.display());
+    if let Ok(mut g) = DRUMS_CACHE.lock() {
+        g.retain(|(k, _)| !k.starts_with(&prefix));
+    }
+}
+
+/// Fichiers de batterie oubliés (application fermée pendant un DJ edit) : effacés.
+pub fn clean_work(data_dir: &Path) {
+    let keep: Vec<PathBuf> = DRUMS_FILES.lock().map(|m| m.iter().map(|(_, c)| c.clone()).collect()).unwrap_or_default();
+    if let Ok(rd) = std::fs::read_dir(dir(data_dir).join("work")) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if e.file_name().to_string_lossy().starts_with("drums-") && !keep.contains(&p) {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+    }
+}
 
 /// Batterie seule du passage `start..start + n` (trames du morceau), suivie de `extra` trames,
 /// au format du morceau (fréquence et canaux). Calculée avec quelques secondes de contexte de
@@ -499,6 +586,11 @@ pub fn drums_region(data_dir: &Path, src: &Path, start: u64, n: u64, extra: usiz
         if let Some((_, v)) = g.iter().find(|(k, _)| *k == key) {
             return Ok(v.clone());
         }
+    }
+    // Batterie de tout le morceau déjà préparée : lecture directe (instantanée).
+    let cached = DRUMS_FILES.lock().ok().and_then(|m| m.iter().find(|(s, _)| s.as_path() == src).map(|(_, c)| c.clone()));
+    if let Some(cache) = cached.filter(|c| c.exists()) {
+        return region_from_cache(&cache, src, start, n, extra);
     }
     let sess = session(data_dir)?;
     let mut dec = Decoder::open(src)?;
@@ -545,6 +637,26 @@ pub fn drums_region(data_dir: &Path, src: &Path, start: u64, n: u64, extra: usiz
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batterie_preparee_lue_au_bon_endroit_puis_effacee() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = crate::testdata::write(dir.path(), "t.wav", &crate::testdata::wav_bytes(1));
+        // Batterie « préparée » : une rampe reconnaissable (44,1 kHz stéréo).
+        let cache = dir.path().join("drums-test.wav");
+        let mut w = Wav24::create(&cache, SAMPLE_RATE, 2).unwrap();
+        let ramp: Vec<f32> = (0..20_000).flat_map(|i| { let v = i as f32 / 40_000.0; [v, v] }).collect();
+        w.write(&ramp).unwrap();
+        w.finish().unwrap();
+        DRUMS_FILES.lock().unwrap().push((src.clone(), cache.clone()));
+        assert!(drums_ready(&src));
+        let v = drums_region(dir.path(), &src, 5_000, 1_000, 256).unwrap();
+        assert_eq!(v.len(), (1_000 + 256) * 2);
+        assert!((v[0] - 5_000.0 / 40_000.0).abs() < 1e-4, "{}", v[0]);
+        assert!((v[2 * 999] - 5_999.0 / 40_000.0).abs() < 1e-4);
+        release_drums(&src);
+        assert!(!cache.exists() && !drums_ready(&src));
+    }
 
     #[test]
     fn tfct_aller_retour() {

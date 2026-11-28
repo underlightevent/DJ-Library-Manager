@@ -1942,6 +1942,8 @@ pub fn run() {
             prep::commands::transition_play,
             prep::commands::djedit_export,
             prep::commands::djedit_part_preview,
+            prep::commands::djedit_drums_prepare,
+            prep::commands::djedit_drums_release,
             prep::commands::djedit_preview,
             prep::commands::usb_check,
             prep::commands::stems_status,

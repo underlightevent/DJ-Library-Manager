@@ -272,7 +272,8 @@
     "usbCheck": "USB drive check",
     "stemsInstall": "Downloading the separation model (MB)",
     "stems": "Stem separation",
-    "vocals": "Vocal detection"
+    "vocals": "Vocal detection",
+    "drumsCache": "Preparing the drums (DJ edit)"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -386,7 +387,8 @@
     "remaster": "the remaster",
     "djedit": "the DJ edit",
     "stems": "the stem separation",
-    "convert": "the conversion"
+    "convert": "the conversion",
+    "bpmAuto": "the BPM found by analysis"
   },
   "edit": {
     "saved_one": "Track updated",
@@ -459,7 +461,8 @@
     "djedit": "DJ edit (extend intro / outro)…",
     "stems": "Split vocals / instrumental…",
     "vocals": "Detect vocals",
-    "usbCheck": "Check a USB drive…"
+    "usbCheck": "Check a USB drive…",
+    "bpmTap": "Tap the BPM of the playing track…"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -1735,7 +1738,8 @@
       "tempo": "Mix not possible: the tempos are too far apart ({{a}} and {{b}} BPM, over 16 %). Choose a track with a closer tempo.",
       "boucle": "The added length must be a multiple of the loop.",
       "court": "Track too short for this loop.",
-      "stems_missing": "The separation model is not installed yet."
+      "stems_missing": "The separation model is not installed yet.",
+      "points": "The music resume point must be before the outro start."
     },
     "djedit": {
       "intro": "Intro addition",
@@ -1754,7 +1758,9 @@
         "introMain": "Intro loop",
         "introDrums": "Intro drums",
         "outroMain": "Outro loop",
-        "outroDrums": "Outro drums"
+        "outroDrums": "Outro drums",
+        "resume": "Music resumes",
+        "outroAt": "Outro start"
       },
       "barsAt_one": "{{count}} bar from bar {{at}}",
       "barsAt_other": "{{count}} bars from bar {{at}}",
@@ -1810,7 +1816,35 @@
         "outro": "Builds the DJ edit and plays it just before the outro addition."
       },
       "nothingAdded": "Nothing added yet: choose a number of repeats.",
-      "fit": "Zoom to show the whole chosen passage"
+      "fit": "Zoom to show the whole chosen passage",
+      "default": {
+        "resume": "default: first beat",
+        "outroAt": "default: end of the last bar"
+      },
+      "tabHint": {
+        "introMain": "Passage repeated to extend the intro",
+        "introDrums": "Drums from another passage, added to the intro",
+        "resume": "Point where the music resumes after the added intro",
+        "outroMain": "Passage repeated to extend the outro",
+        "outroDrums": "Drums from another passage, added to the outro",
+        "outroAt": "Point where the added outro starts (the rest of the original is removed)"
+      },
+      "pointHint": {
+        "resume": "after the added intro, the music resumes here; what comes before in the original is removed. Click or drag on the waveform to place it.",
+        "outroAt": "the added outro starts here; the rest of the original is removed and the track ends with a short fade. Click or drag on the waveform to place it."
+      },
+      "position": "Position",
+      "resetPoint": "Default value",
+      "barN": "bar {{n}}",
+      "barsLen": "Length (bars)",
+      "barsLenHint": "Computed from the track tempo ({{bpm}} BPM) from the passage start; the end stays adjustable.",
+      "drumsCache": {
+        "idle": "Drums: not prepared yet.",
+        "preparing": "Preparing the drums of the whole track (1 to 3 minutes, in the background)… You can carry on; listening will then be instant.",
+        "ready": "Drums ready: instant listening. They will be deleted when the window closes.",
+        "failed": "Preparing the drums failed."
+      },
+      "retry": "Retry"
     },
     "createdHidden_one": "The new file is selected, but hidden by the current search or filters.",
     "createdHidden_other": "The {{count}} new files are selected, but hidden by the current search or filters.",
@@ -1819,5 +1853,21 @@
   "rowMenu": {
     "label": "Track actions",
     "play": "Play"
+  },
+  "bpmTap": {
+    "title": "BPM tool",
+    "open": "Tap the BPM of the playing track",
+    "track": "Playing:",
+    "current": "current BPM: {{bpm}}",
+    "noBpm": "no BPM yet",
+    "noTrack": "Start a track in the player first: the BPM will be saved to that track.",
+    "tap": "TAP",
+    "count_one": "{{count}} tap",
+    "count_other": "{{count}} taps",
+    "steady": "steadiness {{value}} %",
+    "round": "Round to whole number",
+    "reset": "Start over",
+    "save": "Save the BPM",
+    "hint": "Tap in rhythm on the button (or with Space, Enter or T) while listening: the BPM shows from the second tap and refines with each tap (average of the last 16). A pause over 2.5 s starts over. ÷ 2 and × 2 fix tapping at half or double. Save writes the BPM to the playing track (locked, undo with Ctrl+Z)."
   }
 }

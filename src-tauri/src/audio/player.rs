@@ -187,8 +187,6 @@ pub enum Src {
     Bytes(Vec<u8>, String),
     /// Essai d'un enchaînement entre deux morceaux (phase 8).
     Transition(Box<crate::prep::transition::Plan>),
-    /// Son déjà calculé (écoute d'une boucle de DJ edit) : échantillons, fréquence, canaux.
-    Memory(Vec<f32>, u32, u16),
     /// Boucle sans fin (passage suivi de quelques trames de suite pour le raccord).
     Loop(Vec<f32>, u32, u16),
 }
@@ -300,10 +298,6 @@ impl PlayerHandle {
     pub fn load_transition(&self, plan: crate::prep::transition::Plan, external: External) {
         let _ = self.tx.send(Cmd::Load { track_id: None, src: Src::Transition(Box::new(plan)), duration_ms: 0, autoplay: true, external: Some(external), live: None });
     }
-    /// Son calculé en mémoire (écoute d'une boucle).
-    pub fn load_memory(&self, data: Vec<f32>, rate: u32, channels: u16, external: External) {
-        let _ = self.tx.send(Cmd::Load { track_id: None, src: Src::Memory(data, rate, channels), duration_ms: 0, autoplay: true, external: Some(external), live: None });
-    }
     /// Boucle sans fin (écoute d'un passage de DJ edit) ; `data` : passage + raccord.
     pub fn load_loop(&self, data: Vec<f32>, rate: u32, channels: u16, external: External) {
         let _ = self.tx.send(Cmd::Load { track_id: None, src: Src::Loop(data, rate, channels), duration_ms: 0, autoplay: true, external: Some(external), live: None });
@@ -395,25 +389,6 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                         }));
                         continue;
                     }
-                    if let Src::Memory(data, rate, ch) = src {
-                        let dur = (data.len() as u64 / ch.max(1) as u64) * 1000 / rate.max(1) as u64;
-                        p.append(rodio::buffer::SamplesBuffer::new(
-                            NonZero::new(ch).unwrap_or(NonZero::<u16>::MIN),
-                            NonZero::new(rate).unwrap_or(NonZero::<u32>::MIN),
-                            data,
-                        ));
-                        p.play();
-                        emit(&set(&|s| {
-                            s.track_id = None;
-                            s.external = external.clone();
-                            s.playing = true;
-                            s.position_ms = 0;
-                            s.duration_ms = dur;
-                            s.ended = false;
-                            s.error = None;
-                        }));
-                        continue;
-                    }
                     if let Src::Transition(plan) = src {
                         let dur = plan.total_ms as u64;
                         match crate::prep::transition::MixSource::new(*plan) {
@@ -438,7 +413,7 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                         continue;
                     }
                     let (opened, what) = match src {
-                        Src::Transition(_) | Src::Memory(..) | Src::Loop(..) => unreachable!(),
+                        Src::Transition(_) | Src::Loop(..) => unreachable!(),
                         Src::Path(path) => (Decoder::open(&path), path.display().to_string()),
                         Src::Bytes(bytes, ext) => (Decoder::open_bytes(bytes, &ext), "extrait".to_string()),
                     };

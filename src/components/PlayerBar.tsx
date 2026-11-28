@@ -26,6 +26,8 @@ interface Props {
   onRepeat: () => void;
   onShuffle: () => void;
   onAutoNext: () => void;
+  /** Outil BPM (taper en rythme) pour le morceau en lecture. */
+  onBpmTap: () => void;
   onSeek: (ms: number) => void;
   onVolume: (v: number) => void;
 }
@@ -130,7 +132,7 @@ function Waveform({ trackId, seekable, position, duration, onSeek }: { trackId: 
   );
 }
 
-export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onSeek, onVolume }: Props) {
+export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onBpmTap, onSeek, onVolume }: Props) {
   const { t } = useTranslation();
   const [cover, setCover] = useState<string | null>(null);
   const [showVolume, setShowVolume] = useState(false);
@@ -188,6 +190,9 @@ export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRep
         </button>
       </div>
       <div className="player-modes">
+        <button className="btn btn-small bpm-open" onClick={onBpmTap} disabled={state.trackId == null} title={t("bpmTap.open")}>
+          BPM
+        </button>
         <button className={`icon-btn${modes.shuffle ? " active" : ""}`} onClick={onShuffle} aria-pressed={modes.shuffle} aria-label={t("player.shuffle")} title={t(modes.shuffle ? "player.shuffleOn" : "player.shuffleOff")}>
           <Shuffle size={17} aria-hidden />
         </button>

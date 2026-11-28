@@ -63,6 +63,7 @@ import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialo
 import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
+import { BpmTapDialog } from "./components/BpmTapDialog";
 import { stemsStatus, structureRun, transitionPlay, vocalsDetect } from "./core/prep";
 import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
@@ -385,6 +386,7 @@ export default function App() {
   // Phase 8 : outils de préparation.
   const [prepDialog, setPrepDialog] = useState<{ kind: "similar" | "djedit" | "stems"; row: TrackRow | null } | null>(null);
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
+  const [bpmTapOpen, setBpmTapOpen] = useState(false);
   // Fichiers créés (DJ edit, séparation) : sélectionnés et montrés dans la bibliothèque.
   const [revealId, setRevealId] = useState<number | null>(null);
   const idsRef = useRef<number[]>([]);
@@ -614,6 +616,7 @@ export default function App() {
       },
     },
     { id: "usbcheck", label: t("actions.usbCheck"), run: () => setUsbCheckOpen(true) },
+    { id: "bpmtap", label: t("actions.bpmTap"), run: () => setBpmTapOpen(true) },
   ];
 
   // ---------- Dossiers ----------
@@ -1232,6 +1235,7 @@ export default function App() {
           setMode("player_shuffle", modes.shuffle ? "false" : "true");
         }}
         onAutoNext={() => setMode("player_autonext", modes.autoNext ? "false" : "true")}
+        onBpmTap={() => setBpmTapOpen(true)}
         onSeek={(ms) => playerCommand("seek", ms)}
         onVolume={(v) => playerCommand("volume", v)}
       />
@@ -1271,6 +1275,15 @@ export default function App() {
       )}
       {prepDialog?.kind === "stems" && <StemsDialog row={prepDialog.row} onClose={() => setPrepDialog(null)} onToast={toast.show} />}
       {usbCheckOpen && <UsbCheckDialog onClose={() => setUsbCheckOpen(false)} />}
+      {bpmTapOpen && (
+        <BpmTapDialog
+          track={playingRow}
+          onClose={() => setBpmTapOpen(false)}
+          onSave={async (bpm) => {
+            if (player.trackId != null) await applyEdit([player.trackId], { bpm });
+          }}
+        />
+      )}
       {usbIds && <UsbCopyDialog ids={usbIds} defaultName={t("usb.defaultName")} onClose={() => setUsbIds(null)} onToast={toast.show} />}
       {datesIds && <DatesDialog ids={datesIds} onClose={() => setDatesIds(null)} onDone={(r) => reportDone(r, "dates.repaired")} />}
       {quarantineAsk && (

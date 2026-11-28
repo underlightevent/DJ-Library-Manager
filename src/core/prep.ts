@@ -78,6 +78,10 @@ export interface PartPlan {
 export interface EditPlan {
   intro: PartPlan;
   outro: PartPlan;
+  /** Où la musique reprend après l'ajout d'intro (ms) ; null = premier temps. */
+  resumeMs?: number | null;
+  /** Où commence l'ajout d'outro (ms) ; null = fin de la dernière mesure. */
+  outroAtMs?: number | null;
 }
 
 export interface EditResult {
@@ -185,6 +189,18 @@ export async function djeditPartPreview(id: number, plan: EditPlan, part: "intro
 export async function djeditPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<void> {
   if (!inTauri) return;
   return invoke<void>("djedit_preview", { id, plan, part });
+}
+
+/** Prépare en tâche de fond la batterie de tout le morceau (événement « drums:ready »). */
+export async function djeditDrumsPrepare(id: number): Promise<boolean> {
+  if (!inTauri) return true;
+  return invoke<boolean>("djedit_drums_prepare", { id });
+}
+
+/** Efface la batterie préparée (fenêtre fermée). */
+export async function djeditDrumsRelease(id: number): Promise<void> {
+  if (!inTauri) return;
+  return invoke<void>("djedit_drums_release", { id });
 }
 
 let demoInstalled = false;
