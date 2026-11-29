@@ -552,3 +552,14 @@ Logo fourni par l'utilisateur (casque et onde aux couleurs violet → bleu → o
 
 ### D-844 · Icône de l'application
 L'icône fournie ensuite par l'utilisateur (marque géométrique noire, deux carrés imbriqués) remplace celle tirée du logo au casque (D-843) : icône de l'application et de l'installateur sur un carré arrondi blanc (visible sur une barre des tâches claire ou sombre), et marque seule dans la barre latérale (passée en blanc en thème sombre). Le logo au casque reste le logo complet : écran d'accueil, Notice, README.
+
+## Version 0.9.14 — Dossiers cloud et bibliothèque partagée (phase 9)
+
+### D-845 · Passer par les applications officielles des services
+Choix validé par l'utilisateur : la musique reste dans le cloud et l'application y accède par le dossier que crée l'application officielle du service (Google Drive pour ordinateur, OneDrive, Dropbox, iCloud Drive) ou par un NAS monté comme un disque. Une connexion directe aux comptes aurait demandé un compte développeur chez chaque fournisseur (et la vérification de Google). Avantages : tous les services d'un coup, lecture en continu assurée par le service, aucun mot de passe dans l'application.
+
+### D-846 · Indexation sans téléchargement
+Fichier « en ligne seulement » reconnu par ses attributs (Windows : OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS ; macOS : SF_DATALESS) : jamais ouvert pendant l'indexation, enregistré avec son nom (statut `cloud`, badge « Cloud »), puis complété par la bibliothèque partagée. Empreintes audio non calculées dans les dossiers cloud (elles liraient tout le fichier). Un service qui n'utilise pas ces attributs (Google Drive en mode diffusion, NAS) est lu normalement : seules les parties utiles du fichier sont lues pour les tags. **Non vérifié avec de vrais fichiers en ligne seulement** (OneDrive de l'ordinateur de développement : fichiers tous présents) ; vérifié par tests automatiques.
+
+### D-847 · Bibliothèque partagée par fichiers, un par ordinateur
+Une base SQLite dans un dossier synchronisé s'abîme si deux ordinateurs l'utilisent ; chaque ordinateur écrit donc seulement son fichier `.djlm/partage-<ordinateur>.json` (identifiant d'ordinateur créé une fois) et lit ceux des autres : aucun conflit d'écriture. Morceaux désignés par l'identifiant du dossier partagé (`.djlm/racine.json`) et leur chemin dans ce dossier : le dossier peut être à des endroits différents selon l'ordinateur. Fusion : morceau repris s'il n'a pas pu être lu ici (ou déjà repris et plus récent), pour le même fichier (taille, date à 2 s près) ; étiquettes ajoutées, jamais retirées (limite connue) ; playlists et sets identifiés (nouvel identifiant, date de modification tenue par la base) : le plus récent l'emporte, suppressions retenues ; analyses et paroles reprises si absentes ici. Écriture seulement quand le contenu a changé (empreinte), synchronisation chaque minute. Morceaux des playlists hors dossiers cloud : ni partagés, ni retirés. Migration 17.

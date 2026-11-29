@@ -187,7 +187,9 @@
     "desync": "The two tag blocks of this WAV (RIFF INFO and ID3) disagree",
     "desyncShort": "Tags disagree",
     "noCover": "No artwork",
-    "lowBitrate": "Bitrate below 320 kbit/s"
+    "lowBitrate": "Bitrate below 320 kbit/s",
+    "cloud": "In the cloud: file not downloaded, information not shared yet by another computer (the title comes from the file name).",
+    "cloudShort": "Cloud"
   },
   "detail": {
     "title": "Details",
@@ -2189,5 +2191,43 @@
       "engine": "Engine DJ playlist written ({{count}} track(s)): drag it into Engine DJ.",
       "m3u": "M3U8 playlist written ({{count}} track(s))."
     }
+  },
+  "cloud": {
+    "addButton": "Add a cloud folder…",
+    "addHint": "Music in Google Drive, OneDrive, Dropbox, iCloud or a NAS, without downloading it, and a library shared with your other computers",
+    "title": "Add a cloud folder",
+    "intro": "Choose the music folder as shown by your service's app (Google Drive for desktop, OneDrive, Dropbox, iCloud Drive) or your NAS connected as a drive. Preferably set this folder to “online-only files”: tracks stay in the cloud, the app does not download them to scan them, and playback streams.",
+    "pick": "Music folder in the cloud",
+    "choose": "Choose the folder…",
+    "change": "Change…",
+    "provider": "Service",
+    "add": "Add the cloud folder",
+    "added": "Cloud folder added: scanning, without downloading.",
+    "providers": {
+      "gdrive": "Google Drive",
+      "onedrive": "OneDrive",
+      "dropbox": "Dropbox",
+      "icloud": "iCloud Drive",
+      "nas": "NAS / network drive",
+      "other": "Other service"
+    },
+    "tips": {
+      "gdrive": "Google Drive for desktop: choose “Stream files” in its preferences; the folder is in the Google Drive drive (often G:\\My Drive).",
+      "onedrive": "OneDrive: turn on “Files On-Demand”, then right-click the music folder › “Free up space” to keep it online-only.",
+      "dropbox": "Dropbox: right-click the music folder › “Make online-only”.",
+      "icloud": "iCloud Drive: turn on “Optimize storage”; tracks stay in iCloud until played.",
+      "nas": "NAS: connect the shared folder as a network drive (or by the \\\\nas\\music address). Nothing is copied to the computer.",
+      "other": "Any folder synced by a cloud app works the same way."
+    },
+    "shareHint": "The library is shared with your other computers that added the same folder: a small hidden “.djlm” folder is created in the music folder (no audio file is changed).",
+    "sharedTitle": "Shared library",
+    "lastSync": "Last sync: {{when}}",
+    "never": "never",
+    "others": "other computers: {{list}}",
+    "alone": "no other computer yet",
+    "syncNow": "Sync now",
+    "synced": "Taken from other computers: {{tracks}} track(s), {{playlists}} playlist(s) or set(s), {{tags}} tag(s), {{analyses}} analysis(es).",
+    "upToDate": "Shared library up to date.",
+    "sharedHint": "Shared automatically every minute: track information, tags, playlists and sets, transition settings, analyses and lyrics. File tags travel with the files themselves."
   }
 }

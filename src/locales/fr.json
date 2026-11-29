@@ -187,7 +187,9 @@
     "desync": "Les deux blocs de tags de ce WAV (RIFF INFO et ID3) ne disent pas la même chose",
     "desyncShort": "Tags désaccordés",
     "noCover": "Pas de pochette",
-    "lowBitrate": "Débit inférieur à 320 kbit/s"
+    "lowBitrate": "Débit inférieur à 320 kbit/s",
+    "cloud": "Dans le cloud : fichier non téléchargé, informations pas encore partagées par un autre ordinateur (le titre vient du nom du fichier).",
+    "cloudShort": "Cloud"
   },
   "detail": {
     "title": "Détail",
@@ -2189,5 +2191,43 @@
       "engine": "Playlist Engine DJ écrite ({{count}} morceau(x)) : glissez-la dans Engine DJ.",
       "m3u": "Playlist M3U8 écrite ({{count}} morceau(x))."
     }
+  },
+  "cloud": {
+    "addButton": "Ajouter un dossier cloud…",
+    "addHint": "Musique dans Google Drive, OneDrive, Dropbox, iCloud ou un NAS, sans la télécharger, et bibliothèque partagée avec vos autres ordinateurs",
+    "title": "Ajouter un dossier cloud",
+    "intro": "Choisissez le dossier de musique tel qu'il apparaît par l'application de votre service (Google Drive pour ordinateur, OneDrive, Dropbox, iCloud Drive) ou votre NAS connecté comme un disque. Réglez de préférence ce dossier en « fichiers en ligne seulement » : les morceaux restent dans le cloud, l'application ne les télécharge pas pour les parcourir, et l'écoute se fait en continu.",
+    "pick": "Dossier de musique dans le cloud",
+    "choose": "Choisir le dossier…",
+    "change": "Changer…",
+    "provider": "Service",
+    "add": "Ajouter le dossier cloud",
+    "added": "Dossier cloud ajouté : parcours en cours, sans téléchargement.",
+    "providers": {
+      "gdrive": "Google Drive",
+      "onedrive": "OneDrive",
+      "dropbox": "Dropbox",
+      "icloud": "iCloud Drive",
+      "nas": "NAS / disque réseau",
+      "other": "Autre service"
+    },
+    "tips": {
+      "gdrive": "Google Drive pour ordinateur : choisissez « Diffuser les fichiers » (lecture en continu) dans ses préférences ; le dossier est dans le lecteur Google Drive (souvent G:\\Mon Drive).",
+      "onedrive": "OneDrive : activez « Fichiers à la demande », puis clic droit sur le dossier de musique › « Libérer de l'espace » pour le garder en ligne seulement.",
+      "dropbox": "Dropbox : clic droit sur le dossier de musique › « Rendre accessible en ligne uniquement ».",
+      "icloud": "iCloud Drive : activez « Optimiser le stockage » ; les morceaux restent dans iCloud tant qu'ils ne sont pas écoutés.",
+      "nas": "NAS : connectez le dossier partagé comme un lecteur réseau (ou par l'adresse \\\\nas\\musique). Rien n'est copié sur l'ordinateur.",
+      "other": "Tout dossier synchronisé par une application de cloud fonctionne de la même façon."
+    },
+    "shareHint": "La bibliothèque est partagée avec vos autres ordinateurs qui ont ajouté le même dossier : un petit dossier caché « .djlm » est créé dans le dossier de musique (aucun fichier audio n'est modifié).",
+    "sharedTitle": "Bibliothèque partagée",
+    "lastSync": "Dernière synchronisation : {{when}}",
+    "never": "jamais",
+    "others": "autres ordinateurs : {{list}}",
+    "alone": "aucun autre ordinateur pour l'instant",
+    "syncNow": "Synchroniser maintenant",
+    "synced": "Repris des autres ordinateurs : {{tracks}} morceau(x), {{playlists}} playlist(s) ou set(s), {{tags}} étiquette(s), {{analyses}} analyse(s).",
+    "upToDate": "Bibliothèque partagée à jour.",
+    "sharedHint": "Partagés automatiquement chaque minute : informations des morceaux, étiquettes, playlists et sets, réglages d'enchaînement, analyses et paroles. Les tags voyagent avec les fichiers eux-mêmes."
   }
 }

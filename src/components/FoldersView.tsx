@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Folder, FolderPlus, HardDrive, RefreshCw, Trash2, Unplug } from "lucide-react";
+import { Cloud, Folder, FolderPlus, HardDrive, RefreshCw, Trash2, Unplug } from "lucide-react";
+import { CloudFolderDialog, SharedStatus } from "./CloudFolders";
 import { libraryRemoveRoot, libraryRescan, type RootInfo } from "../core/library";
 
 interface Props {
   roots: RootInfo[];
   onAddFolder: () => void;
   onChanged: () => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 }
 
 /** Dossiers de la bibliothèque. L'arborescence complète et les déplacements arrivent au lot E. */
 export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
   const { t, i18n } = useTranslation();
   const [confirm, setConfirm] = useState<RootInfo | null>(null);
+  const [cloudOpen, setCloudOpen] = useState(false);
   const nf = new Intl.NumberFormat(i18n.language);
 
   const remove = async (r: RootInfo) => {
@@ -36,6 +38,10 @@ export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
           <FolderPlus size={16} aria-hidden />
           {t("views.library.action")}
         </button>
+        <button className="btn" onClick={() => setCloudOpen(true)} title={t("cloud.addHint")}>
+          <Cloud size={16} aria-hidden />
+          {t("cloud.addButton")}
+        </button>
         <button className="btn" onClick={() => void libraryRescan()}>
           <RefreshCw size={16} aria-hidden />
           {t("folders.rescan")}
@@ -44,14 +50,14 @@ export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
       <ul className="folder-list">
         {roots.map((r) => (
           <li key={r.id} className={`folder-item ${r.online ? "" : "offline"}`}>
-            <Folder size={20} aria-hidden />
+            {r.cloud ? <Cloud size={20} aria-hidden /> : <Folder size={20} aria-hidden />}
             <div className="folder-main">
               <div className="folder-path" title={r.path ?? r.relPath}>
                 {r.path ?? `${r.volumeLabel}/${r.relPath}`}
               </div>
               <div className="folder-meta">
                 {r.online ? <HardDrive size={12} aria-hidden /> : <Unplug size={12} aria-hidden />}
-                {r.online ? r.volumeLabel : t("library.diskOffline", { disk: r.volumeLabel })}
+                {r.cloud ? t(`cloud.providers.${r.cloud}`) : r.online ? r.volumeLabel : t("library.diskOffline", { disk: r.volumeLabel })}
                 {" · "}
                 {t("library.count", { count: r.trackCount, formatted: nf.format(r.trackCount) })}
               </div>
@@ -62,6 +68,9 @@ export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
           </li>
         ))}
       </ul>
+
+      <SharedStatus onToast={onToast} />
+      {cloudOpen && <CloudFolderDialog onClose={() => setCloudOpen(false)} onAdded={onChanged} onToast={onToast} />}
 
       {confirm && (
         <>

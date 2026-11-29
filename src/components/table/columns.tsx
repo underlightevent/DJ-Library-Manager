@@ -80,6 +80,7 @@ function Badges({ row, ctx }: { row: TrackRow; ctx: RenderCtx }) {
   const out: ReactNode[] = [];
   if (!row.online) out.push(<span key="off" className="badge" title={t("badges.offline", { disk: row.volumeLabel })}><Unplug size={12} aria-hidden />{t("badges.offlineShort")}</span>);
   if (row.status === "missing") out.push(<span key="m" className="badge badge-error" title={t("badges.missing")}>{t("badges.missingShort")}</span>);
+  if (row.status === "cloud") out.push(<span key="c" className="badge" title={t("badges.cloud")}>{t("badges.cloudShort")}</span>);
   if (row.status === "unreadable") out.push(<span key="u" className="badge badge-error" title={row.error ?? t("badges.unreadable")}><AlertTriangle size={12} aria-hidden />{t("badges.unreadableShort")}</span>);
   if (row.locked.length > 0) out.push(<span key="l" className="badge" title={t("badges.locked", { fields: row.locked.map((f) => t(`fields.${f}`, { defaultValue: f })).join(", ") })}><Lock size={12} aria-hidden /></span>);
   if (row.inRekordbox) out.push(<span key="rb" className="badge badge-rekordbox" title={row.reload ? t("rekordbox.badgeReload") : t("rekordbox.badge")}>RB{row.reload ? " ↻" : ""}</span>);

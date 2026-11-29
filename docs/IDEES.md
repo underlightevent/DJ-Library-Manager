@@ -32,3 +32,4 @@ Idées notées en chemin, à discuter avant de les réaliser.
 - Genres : ramener aussi les genres proposés par les recherches en ligne à l'écriture du catalogue (ou les signaler quand ils n'y sont pas).
 - Sets : écoute de tout le set enchaîné (toutes les transitions à la suite) ; coupure des basses pendant le mélange (« bass swap ») ; export des réglages d'enchaînement vers les repères des logiciels DJ.
 - Engine DJ : export direct dans sa base (aujourd'hui : M3U8), si un format d'import officiel existe.
+- Cloud : retrait d'étiquettes partagé (aujourd'hui seulement les ajouts) ; libérer l'espace d'un morceau après écoute (le remettre « en ligne seulement ») ; connexion directe aux comptes (sans application du service).

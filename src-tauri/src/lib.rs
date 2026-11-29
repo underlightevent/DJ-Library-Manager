@@ -137,6 +137,31 @@ async fn library_add_root(state: State<'_, AppState>, path: String, kind: Option
     state.library()?.add_root(std::path::Path::new(&path), kind.as_deref().unwrap_or("library"))
 }
 
+/// Service cloud probable d'un dossier (pour préremplir le choix).
+#[tauri::command]
+fn cloud_detect(path: String) -> String {
+    library::cloud::detect_provider(std::path::Path::new(&path)).to_string()
+}
+
+#[tauri::command]
+async fn library_add_cloud_root(state: State<'_, AppState>, path: String, provider: String) -> Result<i64, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || lib.add_cloud_root(std::path::Path::new(&path), &provider)).await
+}
+
+/// État de la bibliothèque partagée ; `now` : synchronise d'abord.
+#[tauri::command]
+async fn cloud_sync(state: State<'_, AppState>, now: bool) -> Result<library::cloud::SyncStatus, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        if now {
+            return Ok(lib.sync_shared());
+        }
+        Ok(lib.sync_status.lock().map(|s| s.clone()).unwrap_or_default())
+    })
+    .await
+}
+
 #[tauri::command]
 async fn library_remove_root(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
     state.library()?.remove_root(id)
@@ -1862,6 +1887,7 @@ pub fn run() {
                     lib.restart_watcher();
                     lib.spawn_scan(None);
                     lib.start_monitor();
+                    lib.start_shared_sync();
                     prep::downloads::spawn(lib.clone());
                 });
             }
@@ -1993,6 +2019,9 @@ pub fn run() {
             prep::commands::stems_separate,
             prep::commands::vocals_detect,
             prep::commands::lyrics_search,
+            cloud_detect,
+            library_add_cloud_root,
+            cloud_sync,
             prep::commands::mix_play,
             prep::commands::mix_plan,
             prep::commands::mix_get,

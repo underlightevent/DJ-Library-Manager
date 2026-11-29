@@ -3,6 +3,7 @@
 
 pub mod edit;
 pub mod genres;
+pub mod cloud;
 pub mod folders;
 pub mod index;
 pub mod quarantine;
@@ -47,6 +48,8 @@ pub struct RootInfo {
     pub online: bool,
     pub kind: String,
     pub track_count: i64,
+    /// Service cloud du dossier (« onedrive », « gdrive »…), absent pour un dossier local.
+    pub cloud: Option<String>,
 }
 
 pub struct Library {
@@ -59,6 +62,9 @@ pub struct Library {
     hashing: AtomicBool,
     last_changed_emit: AtomicU64,
     started: Instant,
+    /// Dernière synchronisation de la bibliothèque partagée.
+    pub(crate) sync_status: Mutex<cloud::SyncStatus>,
+    sync_lock: Mutex<()>,
 }
 
 impl Library {
@@ -73,6 +79,8 @@ impl Library {
             hashing: AtomicBool::new(false),
             last_changed_emit: AtomicU64::new(0),
             started: Instant::now(),
+            sync_status: Mutex::new(cloud::SyncStatus::default()),
+            sync_lock: Mutex::new(()),
         })
     }
 
@@ -166,7 +174,7 @@ impl Library {
         let mounts = self.mounts();
         let mut stmt = conn.prepare(
             "SELECT r.id, r.volume_id, v.label, r.rel_path, r.kind,
-                    (SELECT count(*) FROM tracks t WHERE t.root_id = r.id AND t.status NOT IN ('missing', 'quarantined'))
+                    (SELECT count(*) FROM tracks t WHERE t.root_id = r.id AND t.status NOT IN ('missing', 'quarantined')), r.cloud
              FROM roots r JOIN volumes v ON v.id = r.volume_id ORDER BY r.id",
         )?;
         let rows = stmt
@@ -183,6 +191,7 @@ impl Library {
                     rel_path: rel,
                     kind: r.get(4)?,
                     track_count: r.get(5)?,
+                    cloud: r.get(6)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -219,6 +228,63 @@ impl Library {
         self.spawn_scan(Some(vec![id]));
         self.restart_watcher();
         Ok(id)
+    }
+
+    /// Ajoute un dossier cloud (dossier de l'application du service, en mode « fichiers en
+    /// ligne seulement ») : marqué comme tel, rattaché à la bibliothèque partagée, indexé sans
+    /// téléchargement.
+    pub fn add_cloud_root(self: &Arc<Self>, path: &Path, provider: &str) -> Result<i64, AppError> {
+        let provider = if cloud::PROVIDERS.contains(&provider) { provider } else { cloud::detect_provider(path) };
+        let share = cloud::ensure_share(path)?;
+        // Indexation lancée après le marquage (sinon les fichiers en ligne seraient ouverts).
+        let (vol, rel) = volumes::locate(path)?;
+        let conn = self.conn()?;
+        let vol_id = index::upsert_volume(&conn, &vol)?;
+        let id = index::add_root(&conn, vol_id, &rel, "library")?;
+        conn.execute("UPDATE roots SET cloud = ?2, share_uid = ?3 WHERE id = ?1", params![id, provider, share])?;
+        log::info!("Dossier cloud ajouté : {} ({provider})", path.display());
+        self.refresh_mounts()?;
+        self.spawn_scan(Some(vec![id]));
+        self.restart_watcher();
+        let me = self.clone();
+        std::thread::spawn(move || me.sync_shared());
+        Ok(id)
+    }
+
+    /// Synchronise la bibliothèque partagée (dossiers cloud) : reprend ce que les autres
+    /// ordinateurs ont partagé, puis écrit ce que celui-ci partage.
+    pub fn sync_shared(self: &Arc<Self>) -> cloud::SyncStatus {
+        let _g = self.sync_lock.lock();
+        let res = self.conn().and_then(|mut c| cloud::sync_once(&mut c, &self.mounts()));
+        let st = match res {
+            Ok(st) => st,
+            Err(e) => {
+                log::warn!("Bibliothèque partagée : {e}");
+                cloud::SyncStatus { error: Some(e.to_string()), last_sync: cloud::now(), ..Default::default() }
+            }
+        };
+        let changed = st.merged != cloud::Merged::default();
+        if let Ok(mut s) = self.sync_status.lock() {
+            *s = st.clone();
+        }
+        if changed {
+            log::info!("Bibliothèque partagée : repris {:?}", st.merged);
+            self.notify_changed(true);
+        }
+        self.emit("shared:status", &st);
+        st
+    }
+
+    /// Synchronisation régulière (toutes les minutes) tant qu'il y a des dossiers cloud.
+    pub fn start_shared_sync(self: &Arc<Self>) {
+        let me = self.clone();
+        std::thread::spawn(move || loop {
+            let has_cloud = me.conn().and_then(|c| Ok(c.query_row("SELECT COUNT(*) FROM roots WHERE cloud IS NOT NULL", [], |r| r.get::<_, i64>(0))?)).unwrap_or(0) > 0;
+            if has_cloud {
+                me.sync_shared();
+            }
+            std::thread::sleep(Duration::from_secs(60));
+        });
     }
 
     /// Retire un dossier de la bibliothèque (les fichiers ne sont pas touchés).

@@ -392,6 +392,37 @@ const MIGRATIONS: &[&str] = &[
         path TEXT PRIMARY KEY,
         sha  TEXT NOT NULL
     );",
+    // 17 — Dossiers cloud et bibliothèque partagée entre ordinateurs (phase 9) : service du
+    // dossier, identifiant partagé ; playlists identifiées et datées ; suppressions retenues ;
+    // dernier fichier repris de chaque autre ordinateur ; morceaux repris (date).
+    "ALTER TABLE roots ADD COLUMN cloud TEXT;
+    ALTER TABLE roots ADD COLUMN share_uid TEXT;
+    ALTER TABLE tracks ADD COLUMN shared_at INTEGER;
+    ALTER TABLE playlists ADD COLUMN uid TEXT;
+    ALTER TABLE playlists ADD COLUMN updated_at INTEGER;
+    UPDATE playlists SET uid = lower(hex(randomblob(12))), updated_at = created_at;
+    CREATE UNIQUE INDEX playlists_uid ON playlists(uid);
+    CREATE TRIGGER playlists_uid_new AFTER INSERT ON playlists WHEN NEW.uid IS NULL
+        BEGIN UPDATE playlists SET uid = lower(hex(randomblob(12))), updated_at = unixepoch() WHERE id = NEW.id; END;
+    CREATE TRIGGER playlists_changed AFTER UPDATE OF name, kind, rules ON playlists
+        BEGIN UPDATE playlists SET updated_at = unixepoch() WHERE id = NEW.id; END;
+    CREATE TRIGGER playlist_tracks_add AFTER INSERT ON playlist_tracks
+        BEGIN UPDATE playlists SET updated_at = unixepoch() WHERE id = NEW.playlist_id; END;
+    CREATE TRIGGER playlist_tracks_del AFTER DELETE ON playlist_tracks
+        BEGIN UPDATE playlists SET updated_at = unixepoch() WHERE id = OLD.playlist_id; END;
+    CREATE TRIGGER playlist_tracks_move AFTER UPDATE ON playlist_tracks
+        BEGIN UPDATE playlists SET updated_at = unixepoch() WHERE id = NEW.playlist_id; END;
+    CREATE TABLE shared_deleted (
+        uid        TEXT PRIMARY KEY,
+        deleted_at INTEGER NOT NULL
+    );
+    CREATE TRIGGER playlists_gone BEFORE DELETE ON playlists WHEN OLD.uid IS NOT NULL
+        BEGIN INSERT OR REPLACE INTO shared_deleted (uid, deleted_at) VALUES (OLD.uid, unixepoch()); END;
+    CREATE TABLE shared_imports (
+        computer   TEXT PRIMARY KEY,
+        name       TEXT,
+        written_at INTEGER NOT NULL
+    );",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

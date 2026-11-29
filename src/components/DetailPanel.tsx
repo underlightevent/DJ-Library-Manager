@@ -498,6 +498,7 @@ export function DetailPanel(p: Props) {
           )}
         </div>
       )}
+      {single?.status === "cloud" && <p className="note-info small">{t("badges.cloud")}</p>}
       {single?.status === "unreadable" && <p className="note-info text-error">{single.error ?? t("badges.unreadable")}</p>}
 
       <fieldset className="edit-form" disabled={offline}>

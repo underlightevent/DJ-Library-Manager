@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.14 — Dossiers cloud et bibliothèque partagée (à valider)
+
+- Dossiers › Ajouter un dossier cloud… : musique dans Google Drive, OneDrive, Dropbox, iCloud Drive ou un NAS, parcourue sans téléchargement, écoutée en continu.
+- Bibliothèque partagée entre ordinateurs : informations des morceaux, étiquettes, playlists et sets, réglages d'enchaînement, analyses et paroles, échangés automatiquement.
+
 ## 0.9.13 — Icône définitive (à valider)
 
 - Nouvelle icône de l'application et de l'installateur (marque géométrique) ; même marque dans la barre latérale. Le logo au casque reste sur l'écran d'accueil, la Notice et le README.

@@ -680,6 +680,14 @@ Critères de validation :
 
 **Rapport de fin de phase**, en français simple : ce qui est fait ; ce qui ne l'est pas et pourquoi ; liste numérotée des tests que l'utilisateur doit faire à la main ; problèmes connus ; numéro de version publiée et lien de téléchargement.
 
+### Phase 9 — Cloud et bibliothèque partagée (ajoutée à la demande de l'utilisateur)
+
+Objectif : travailler depuis plusieurs ordinateurs sans avoir la musique sur chacun. Choix de l'utilisateur : tous les services (Google Drive, OneDrive, Dropbox, iCloud Drive, NAS), musique **et** bibliothèque partagées, modifications possibles depuis chaque ordinateur, écoute en continu.
+
+1. **Dossiers cloud** : l'application passe par l'application officielle du service (fichiers « en ligne seulement ») ou par le NAS monté comme un disque ; pas de connexion directe aux comptes (elle demanderait un compte développeur chez chaque fournisseur et, pour Google, une vérification de plusieurs semaines). Un fichier « en ligne seulement » n'est jamais ouvert pour l'indexation (pas de téléchargement) ; pas de calcul d'empreinte audio dans ces dossiers ; l'écoute ouvre le fichier, que le service lit en continu.
+2. **Bibliothèque partagée** : chaque ordinateur écrit ce qu'il partage dans son propre fichier, dans un dossier caché `.djlm` du dossier cloud (jamais dans le fichier d'un autre) et lit ceux des autres : informations des morceaux (pour ne pas les télécharger), étiquettes, playlists et sets, réglages d'enchaînement, analyses, paroles. Fusion : le plus récent l'emporte ; les tags restent dans les fichiers, qui voyagent par le service. Synchronisation automatique chaque minute et bouton « Synchroniser maintenant ».
+3. Principes inchangés : aucun fichier audio n'est modifié par le partage ; tout reste utilisable sans internet pour les morceaux présents sur l'ordinateur ; rien n'est envoyé ailleurs que dans le dossier cloud de l'utilisateur.
+
 ## Hors périmètre et points à confirmer
 
 **Hors périmètre.** Ne pas développer sans demande explicite :

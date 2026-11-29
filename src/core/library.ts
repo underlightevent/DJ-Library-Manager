@@ -73,7 +73,7 @@ export interface TrackRow {
   relPath: string;
   volumeId: number;
   volumeLabel: string;
-  status: "ok" | "missing" | "unreadable" | "quarantined";
+  status: "ok" | "missing" | "unreadable" | "quarantined" | "cloud";
   error: string | null;
   online: boolean;
   path: string | null;
@@ -102,6 +102,8 @@ export interface RootInfo {
   online: boolean;
   kind: string;
   trackCount: number;
+  /** Service cloud (« onedrive »…), absent pour un dossier local. */
+  cloud?: string | null;
 }
 
 export interface VolumeStatus {

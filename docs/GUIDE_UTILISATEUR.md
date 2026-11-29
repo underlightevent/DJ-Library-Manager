@@ -121,6 +121,17 @@ Le panneau de détail montre aussi le nom que donnerait le modèle (« Nom selon
   - **Répétition** : un clic = toute la liste (après le dernier, on repart du premier), deux clics = **ce morceau en boucle**, trois clics = désactivée.
   - **À la suite** : à la fin d'un morceau, le suivant démarre tout seul. Désactivé, la lecture s'arrête à la fin du morceau.
 
+## Dossiers cloud et bibliothèque partagée
+
+Pour travailler depuis plusieurs ordinateurs sans avoir la musique sur chacun :
+1. Mettez la musique dans votre cloud (Google Drive, OneDrive, Dropbox, iCloud Drive) ou sur votre NAS, avec l'application officielle du service installée sur chaque ordinateur. Réglez le dossier en **« fichiers en ligne seulement »** (OneDrive : « Libérer de l'espace » ; Dropbox : « Rendre accessible en ligne uniquement » ; Google Drive pour ordinateur : « Diffuser les fichiers » ; NAS : lecteur réseau).
+2. Dans **Dossiers › Ajouter un dossier cloud…**, choisissez ce dossier et le service (proposé automatiquement). Le dossier est parcouru **sans rien télécharger** ; les morceaux encore inconnus portent le badge **Cloud** (titre tiré du nom du fichier).
+3. Sur chaque autre ordinateur, ajoutez le même dossier de la même façon. La **bibliothèque partagée** (encadré sous la liste des dossiers) échange automatiquement, chaque minute : informations des morceaux (les badges « Cloud » se remplissent sans téléchargement), étiquettes, playlists et sets, réglages d'enchaînement, analyses et paroles. **Synchroniser maintenant** force l'échange.
+4. Les modifications de tags se font depuis n'importe quel ordinateur : elles sont écrites dans le fichier, que le service transmet aux autres. Évitez de modifier le même morceau au même moment sur deux ordinateurs (le service garderait deux copies).
+5. L'écoute lit le morceau en continu depuis le cloud (il faut internet). Les analyses longues (structure, séparation, qualité) lisent le morceau entier.
+
+Un petit dossier caché **.djlm** est créé dans le dossier de musique : il contient un fichier par ordinateur. Ne le supprimez pas ; aucun fichier audio n'est modifié par le partage.
+
 ## Dossiers
 
 - Dans la barre latérale, sous « Dossiers » : l'arborescence de vos dossiers, avec le nombre de morceaux. Cliquez sur un dossier pour n'afficher que ses morceaux.

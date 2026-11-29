@@ -83,6 +83,8 @@ pub struct Found {
     pub abs: PathBuf,
     pub size: i64,
     pub mtime: i64,
+    /// Fichier seulement dans le cloud : l'ouvrir le téléchargerait.
+    pub online_only: bool,
 }
 
 /// Liste les fichiers audio sous `dir`. Renvoie aussi `complete = false` si une erreur
@@ -113,7 +115,7 @@ pub fn walk(mount: &Path, dir: &Path, cancel: Option<&TaskHandle>) -> (Vec<Found
             continue;
         };
         let rel = volumes::to_rel_string(entry.path().strip_prefix(mount).unwrap_or(entry.path()));
-        out.push(Found { rel, abs: entry.path().to_path_buf(), size: meta.len() as i64, mtime: mtime_of(&meta) });
+        out.push(Found { rel, abs: entry.path().to_path_buf(), size: meta.len() as i64, mtime: mtime_of(&meta), online_only: super::cloud::is_online_only(&meta) });
     }
     (out, complete)
 }
@@ -165,9 +167,24 @@ pub fn scan_root(
         }
     }
 
+    // Dossier cloud : les fichiers en ligne seulement ne sont pas ouverts (pas de téléchargement) ;
+    // ils sont enregistrés avec leur nom, puis complétés par la bibliothèque partagée.
+    let is_cloud: bool = conn.query_row("SELECT cloud IS NOT NULL FROM roots WHERE id = ?1", [root.id], |r| r.get(0)).optional()?.unwrap_or(false);
     let mut to_read: Vec<&Found> = Vec::new();
     let mut seen_ids: Vec<i64> = Vec::new();
+    let mut placeholders: Vec<&Found> = Vec::new();
     for f in &found {
+        if is_cloud && f.online_only {
+            match existing.get(&f.rel) {
+                Some(e) if e.size == f.size && e.mtime == f.mtime && e.status != "missing" => seen_ids.push(e.id),
+                Some(e) => {
+                    seen_ids.push(e.id);
+                    placeholders.push(f);
+                }
+                None => placeholders.push(f),
+            }
+            continue;
+        }
         match existing.get(&f.rel) {
             // Un fichier illisible est relu à chaque scan : une nouvelle version de l'application
             // sait peut-être le lire.
@@ -180,6 +197,14 @@ pub fn scan_root(
             }
             None => to_read.push(f),
         }
+    }
+    if !placeholders.is_empty() {
+        let tx = conn.transaction()?;
+        for f in &placeholders {
+            store_cloud(&tx, root.volume_id, root.id, &f.rel, f.size, f.mtime)?;
+        }
+        tx.commit()?;
+        on_batch();
     }
     if let Some(t) = task {
         t.set_total(to_read.len() as u64);
@@ -356,6 +381,22 @@ pub fn store(
     Ok(id)
 }
 
+/// Fichier d'un dossier cloud resté dans le cloud : enregistré sans être ouvert (son nom tient
+/// lieu de titre en attendant les informations partagées par un autre ordinateur).
+pub fn store_cloud(conn: &Connection, volume_id: i64, root_id: i64, rel: &str, size: i64, mtime: i64) -> Result<i64, AppError> {
+    let file_name = nfc(rel.rsplit('/').next().unwrap_or(rel));
+    let format = Path::new(&file_name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let stem = Path::new(&file_name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    conn.execute(
+        "INSERT INTO tracks (volume_id, rel_path, file_name, root_id, size, mtime, format, status, title, indexed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'cloud', ?8, unixepoch())
+         ON CONFLICT(volume_id, rel_path) DO UPDATE SET root_id = excluded.root_id, size = excluded.size, mtime = excluded.mtime,
+            status = 'cloud', shared_at = NULL",
+        params![volume_id, rel, file_name, root_id, size, mtime, format, stem],
+    )?;
+    Ok(conn.query_row("SELECT id FROM tracks WHERE volume_id = ?1 AND rel_path = ?2", params![volume_id, rel], |r| r.get(0))?)
+}
+
 /// Morceaux d'un volume en ligne dont le hash audio reste à calculer.
 pub fn pending_hashes(conn: &Connection, volume_ids: &[i64], limit: usize) -> Result<Vec<(i64, i64, String)>, AppError> {
     if volume_ids.is_empty() {
@@ -364,7 +405,8 @@ pub fn pending_hashes(conn: &Connection, volume_ids: &[i64], limit: usize) -> Re
     let list = volume_ids.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(",");
     let mut stmt = conn.prepare(&format!(
         "SELECT id, volume_id, rel_path FROM tracks
-         WHERE audio_hash IS NULL AND status = 'ok' AND volume_id IN ({list}) LIMIT {limit}"
+         WHERE audio_hash IS NULL AND status = 'ok' AND volume_id IN ({list})
+           AND (root_id IS NULL OR root_id NOT IN (SELECT id FROM roots WHERE cloud IS NOT NULL)) LIMIT {limit}"
     ))?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
