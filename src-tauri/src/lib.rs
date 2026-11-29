@@ -25,6 +25,7 @@ mod update;
 mod util;
 mod watch;
 mod djtools;
+mod exports;
 mod remaster;
 mod prep;
 #[cfg(test)]
@@ -930,6 +931,46 @@ async fn rekordbox_reload_clear(state: State<'_, AppState>, ids: Option<Vec<i64>
         rekordbox::clear_reload(&db::open_worker(lib.db_path())?, ids.as_deref())?;
         lib.notify_changed(true);
         Ok(())
+    })
+    .await
+}
+
+/// Export Serato : une crate par disque (dossier `_Serato_` du disque).
+#[tauri::command]
+async fn export_serato(state: State<'_, AppState>, ids: Vec<i64>, name: String) -> Result<exports::SeratoResult, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let rows = rekordbox::export_rows(&conn, &lib.mounts(), &ids)?;
+        exports::serato(&conn, &rows, &name)
+    })
+    .await
+}
+
+/// Export Traktor : playlist NML à l'emplacement choisi. Renvoie le nombre de morceaux.
+#[tauri::command]
+async fn export_traktor(state: State<'_, AppState>, ids: Vec<i64>, name: String, path: String) -> Result<usize, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let rows = rekordbox::export_rows(&conn, &lib.mounts(), &ids)?;
+        write_export(&path, &exports::traktor_nml(&rows, &name))?;
+        Ok(rows.iter().filter(|r| r.path.is_some()).count())
+    })
+    .await
+}
+
+/// Export VirtualDJ : playlist M3U dans son dossier « Playlists » (code `vdj_missing` si
+/// VirtualDJ n'est pas trouvé). Renvoie le fichier écrit.
+#[tauri::command]
+async fn export_virtualdj(state: State<'_, AppState>, ids: Vec<i64>, name: String) -> Result<String, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let dir = exports::virtualdj_dir().ok_or_else(|| AppError::InvalidSetting("vdj_missing".into()))?;
+        let conn = db::open_worker(lib.db_path())?;
+        let (text, _) = rekordbox::m3u(&conn, &lib.mounts(), &ids)?;
+        let w = exports::safe_write(&conn, &dir.join(format!("{}.m3u", exports::file_name(&name))), text.as_bytes())?;
+        Ok(w.to_string_lossy().to_string())
     })
     .await
 }
@@ -1952,6 +1993,13 @@ pub fn run() {
             prep::commands::stems_separate,
             prep::commands::vocals_detect,
             prep::commands::lyrics_search,
+            prep::commands::mix_play,
+            prep::commands::mix_plan,
+            prep::commands::mix_get,
+            prep::commands::mix_save,
+            export_serato,
+            export_traktor,
+            export_virtualdj,
             prep::commands::lyrics_get,
             library::genres::genres_list,
             library::genres::genre_add,

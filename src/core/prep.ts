@@ -58,6 +58,25 @@ export interface TransitionPlan {
   bSpeed: number;
   totalMs: number;
   bars: number;
+  aSpeed?: number;
+  mixBar?: number;
+  bBar?: number;
+  mixBpm?: number;
+  afterBpm?: number;
+  bAfterSpeed?: number;
+  glideMs?: number;
+  mixOutMs?: number;
+}
+
+/** Réglages d'un enchaînement (absents : calage automatique). Mesures comptées depuis 0. */
+export interface MixOpts {
+  bars?: number;
+  mixBar?: number;
+  bBar?: number;
+  nudgeMs?: number;
+  mixBpm?: number;
+  afterBpm?: number;
+  leadBars?: number;
 }
 
 /** Origine du son d'un extrait : morceau complet, ou piste séparée. */
@@ -171,6 +190,31 @@ export async function setGenerate(name: string, plan: SetPlan): Promise<[number,
 export async function transitionPlay(a: number, b: number, bars: number): Promise<TransitionPlan> {
   if (!inTauri) return { aFromMs: 300_000, mixAtMs: 315_000, mixMs: 31_000, bFromMs: 120, bSpeed: 1.016, totalMs: 76_000, bars };
   return invoke<TransitionPlan>("transition_play", { a, b, bars });
+}
+
+const demoPlan = (o: MixOpts): TransitionPlan => ({
+  aFromMs: 300_000, mixAtMs: 315_000, mixMs: 31_000, bFromMs: 120, bSpeed: 1.016, totalMs: 76_000, bars: o.bars ?? 16,
+  aSpeed: o.mixBpm ? o.mixBpm / 124 : 1, mixBar: o.mixBar ?? 96, bBar: o.bBar ?? 0, mixBpm: o.mixBpm ?? 124, afterBpm: o.afterBpm ?? o.mixBpm ?? 124, bAfterSpeed: 1.016, glideMs: 0, mixOutMs: 15_000,
+});
+export async function mixPlay(a: number, b: number, opts: MixOpts): Promise<TransitionPlan> {
+  if (!inTauri) return demoPlan(opts);
+  return invoke<TransitionPlan>("mix_play", { a, b, opts });
+}
+export async function mixPlan(a: number, b: number, opts: MixOpts): Promise<TransitionPlan> {
+  if (!inTauri) return demoPlan(opts);
+  return invoke<TransitionPlan>("mix_plan", { a, b, opts });
+}
+const demoMixes = new Map<string, MixOpts>();
+export async function mixGet(set: number, a: number, b: number): Promise<MixOpts> {
+  if (!inTauri) return demoMixes.get(`${set}:${a}:${b}`) ?? {};
+  return invoke<MixOpts>("mix_get", { set, a, b });
+}
+export async function mixSave(set: number, a: number, b: number, opts: MixOpts): Promise<void> {
+  if (!inTauri) {
+    demoMixes.set(`${set}:${a}:${b}`, opts);
+    return;
+  }
+  return invoke<void>("mix_save", { set, a, b, opts });
 }
 
 export async function djeditExport(id: number, arr: Arrangement): Promise<EditResult> {

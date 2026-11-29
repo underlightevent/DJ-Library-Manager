@@ -527,3 +527,16 @@ Table `genres` (nom unique sans tenir compte des majuscules), remplie à la migr
 
 ### D-840 · Note WAV réduite
 Une ligne courte avec l'icône ⓘ ; explication et bouton « Convertir en AIFF… » au clic seulement.
+
+## Version 0.9.11 — Réglage des enchaînements d'un set, exports vers les logiciels DJ
+
+### D-841 · Enchaînements réglables
+Le moteur d'essai d'enchaînement accepte des réglages : point de mélange dans A et entrée de B (en mesures depuis le premier temps), décalage fin de B (±250 ms), longueur (4 à 64 mesures), mesures de A écoutées avant, tempo du mélange (les deux morceaux y sont ramenés, demi / double tempo compris) et tempo de B après le mélange (atteint linéairement sur 8 mesures). Les deux morceaux sont rééchantillonnés comme des platines sans « master tempo » (±16 % au plus). Sans réglage : calage automatique d'avant (début de l'outro, premier temps de B). Réglages gardés par set et par paire de morceaux (table `set_mixes`, migration 16) ; supprimés quand ils reviennent à « tout automatique ». Le panneau est dans l'écran Sets (pas d'écran à part) pour ajuster la liste en même temps. Écoute seulement : aucun fichier n'est créé.
+
+### D-842 · Exports vers les logiciels DJ
+Choix des logiciels dans les réglages (`dj_software`, Rekordbox par défaut). Formats :
+- Serato : crate binaire (`vrsn`, `osrt`, `ovct`, puis `otrk`/`ptrk` en UTF-16 gros-boutiste), chemins relatifs à la racine du disque ; écrite dans `<disque>\_Serato_\Subcrates` (disque système : `Musique\_Serato_`), une par disque ; dossier `_Serato_` jamais créé par l'application (s'il manque, Serato n'a pas ce disque : message).
+- Traktor : NML version 19 (collection des morceaux + playlist par clé « volume/:dossier/:fichier »), fichier choisi par l'utilisateur.
+- VirtualDJ : M3U dans `Documents\VirtualDJ\Playlists` (ou OneDrive, ou macOS Application Support), sinon emplacement choisi.
+- Engine DJ : M3U8 choisi par l'utilisateur. Écrire dans la base d'Engine DJ (SQLite) a été écarté : risque d'abîmer sa bibliothèque ; Engine DJ lit aussi les bibliothèques Rekordbox et Serato.
+Protection : un fichier d'export existant n'est remplacé que si son empreinte est celle de notre dernier export (table `export_files`), sinon « nom (2) ». **Non vérifié dans les logiciels eux-mêmes** (aucun n'est installé sur l'ordinateur de développement) : formats écrits d'après leurs descriptions publiques ; à valider par l'utilisateur.

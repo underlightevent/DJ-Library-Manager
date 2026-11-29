@@ -472,7 +472,8 @@
     "vocals": "Detect vocals",
     "usbCheck": "Check a USB drive…",
     "bpmTap": "Tap the BPM of the playing track…",
-    "analyzeAll": "Analyze…"
+    "analyzeAll": "Analyze…",
+    "exportTo": "Export to…"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -2115,5 +2116,78 @@
     "empty": "No genre in the list.",
     "unknown": "“{{name}}” is not in the genre list (Settings › Genres): nothing was written.",
     "addAndApply": "Add and apply it"
+  },
+  "mix": {
+    "title": "Transition",
+    "start": "Tune the transitions",
+    "startHint": "Test and align the set's transitions, one by one",
+    "open": "Tune and play this transition",
+    "openHint": "Tune and play the transition from “{{name}}”",
+    "prev": "Previous transition",
+    "next": "Next transition",
+    "play": "Play",
+    "stop": "Stop",
+    "align": "Alignment",
+    "auto": "Automatic",
+    "manual": "Manual",
+    "mixBar": "Mix start in A (bar)",
+    "mixBarHint": "Bar of track A (counted from its first beat) where B starts coming in.",
+    "bBar": "B entry (bar)",
+    "bBarHint": "Bar of track B that starts at the beginning of the mix (1: its first beat).",
+    "nudge": "Fine offset of B",
+    "nudgeHint": "Moves B earlier (−) or later (+) by a few milliseconds if the kicks don't land together.",
+    "length": "Mix length (bars)",
+    "mixBpm": "Mix BPM",
+    "mixBpmHint": "Tempo of both tracks during the mix (like turntables: pitch follows).",
+    "afterBpm": "BPM after the mix",
+    "afterBpmHint": "B smoothly reaches this tempo over 8 bars after the mix.",
+    "sameAsMix": "= mix",
+    "lead": "Bars of A before the mix",
+    "reset": "All automatic",
+    "resetHint": "Back to automatic alignment and tempos",
+    "summary": "Speed of A {{a}}, of B {{b}} during the mix ({{bpm}} BPM, {{bars}} bars), then {{after}}. Settings kept with the set."
+  },
+  "exports": {
+    "title": "Export {{count}} track(s)",
+    "name": "Playlist name",
+    "defaultName": "DJ Library Manager selection",
+    "chooseHint": "The software offered is chosen in the settings.",
+    "openSettings": "Choose my software…",
+    "traktorSave": "Traktor playlist (NML)",
+    "vdjSave": "VirtualDJ not found: where to write the M3U playlist?",
+    "engineSave": "Playlist for Engine DJ (M3U8)",
+    "seratoMissing": "Serato has no “_Serato_” folder yet on: {{drives}}. Open this drive once in Serato, then export again.",
+    "settingsTitle": "My DJ software",
+    "settingsHint": "Tick the software you use: it will be offered for export (sets, selection). Nothing is changed in their databases or in your audio files.",
+    "software": {
+      "rekordbox": "Rekordbox",
+      "serato": "Serato DJ",
+      "traktor": "Traktor",
+      "virtualdj": "VirtualDJ",
+      "engine": "Engine DJ"
+    },
+    "how": {
+      "rekordbox": "XML file to import into Rekordbox (Preferences › Advanced › Database › rekordbox.xml).",
+      "serato": "A “crate” written directly into each drive's _Serato_ folder: it appears the next time Serato starts.",
+      "traktor": "NML playlist: in Traktor, right-click Playlists › Import Playlist.",
+      "virtualdj": "M3U playlist written into VirtualDJ's Playlists folder: it appears in the browser.",
+      "engine": "M3U8 playlist to drag into Engine DJ (Engine DJ can also read Rekordbox and Serato libraries)."
+    },
+    "hint": {
+      "rekordbox": "XML file for Rekordbox",
+      "serato": "Serato crate written into _Serato_",
+      "traktor": "Traktor playlist (NML)",
+      "virtualdj": "VirtualDJ playlist (Playlists folder)",
+      "engine": "M3U8 playlist for Engine DJ",
+      "m3u": "M3U8 playlist readable by all software"
+    },
+    "done": {
+      "rekordbox": "Rekordbox file written ({{count}} track(s)).",
+      "serato": "Serato crate written ({{count}} track(s)): {{files}}. Restart Serato to see it.",
+      "traktor": "Traktor playlist written ({{count}} track(s)): import it into Traktor.",
+      "virtualdj": "VirtualDJ playlist written: {{file}}.",
+      "engine": "Engine DJ playlist written ({{count}} track(s)): drag it into Engine DJ.",
+      "m3u": "M3U8 playlist written ({{count}} track(s))."
+    }
   }
 }

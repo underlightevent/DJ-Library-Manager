@@ -10,6 +10,7 @@ import { WatchSettings } from "./WatchSettings";
 import { ToolsSettings } from "./ToolsSettings";
 import { TitleFormatSettings } from "./TitleFormatSettings";
 import { GenresSettings } from "./GenresSettings";
+import { DjSoftwareSettings } from "./ExportDialog";
 
 export interface SettingsProps {
   theme: ThemeSetting;
@@ -195,6 +196,8 @@ export function SettingsView(p: SettingsProps) {
           options={["128", "160", "192", "256", "320"].map((s) => ({ id: s as "320", label: `${s} kbit/s` }))}
         />
       </section>
+
+      <DjSoftwareSettings values={p.values} onSettingChange={p.onSettingChange} />
 
       <RekordboxSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} onOpenList={p.onOpenRekordboxList} selection={p.selection} />
 

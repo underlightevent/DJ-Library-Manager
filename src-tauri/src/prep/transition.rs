@@ -1,7 +1,11 @@
 //! Essai d'un enchaînement (phase 8) : la fin du morceau A, puis le début du morceau B
-//! mélangé sur 16 ou 32 mesures, B accéléré ou ralenti pour suivre le tempo de A (comme une
-//! platine sans « master tempo » : la hauteur suit), calé sur les grilles des deux morceaux.
-//! Écoute seulement : rien n'est enregistré.
+//! mélangé sur quelques mesures, les deux morceaux joués au « BPM du mélange » (comme des
+//! platines sans « master tempo » : la hauteur suit), calés sur les grilles des deux morceaux.
+//! Calage automatique (début de l'outro de A, premier temps de B) ou manuel (mesure de A où
+//! commence le mélange, mesure de B qui entre, décalage fin en ms). Après le mélange, B rejoint
+//! en douceur le « BPM après » (8 mesures). Écoute seulement : rien n'est enregistré.
+
+use serde::Deserialize;
 
 use std::collections::VecDeque;
 use std::num::NonZero;
@@ -21,6 +25,20 @@ pub const MAX_PITCH: f64 = 0.16;
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plan {
+    /// Vitesse de A (BPM du mélange / BPM de A).
+    pub a_speed: f64,
+    /// Mesure de A où commence le mélange, mesure de B qui entre (calage retenu).
+    pub mix_bar: f64,
+    pub b_bar: f64,
+    /// Tempo pendant le mélange et après (B rejoint ce tempo sur 8 mesures).
+    pub mix_bpm: f64,
+    pub after_bpm: f64,
+    /// Vitesse finale de B (après la transition de tempo) et durée de cette transition (ms
+    /// d'écoute).
+    pub b_after_speed: f64,
+    pub glide_ms: f64,
+    /// Début du mélange dans l'écoute (ms).
+    pub mix_out_ms: f64,
     #[serde(skip)]
     pub a_path: PathBuf,
     #[serde(skip)]
@@ -40,48 +58,113 @@ pub struct Plan {
     pub bars: usize,
 }
 
-/// Calcule l'enchaînement. `bars` : longueur du mélange (16 ou 32 mesures).
-pub fn plan(a_path: PathBuf, a: &Structure, b_path: PathBuf, b: &Structure, bars: usize) -> Result<Plan, String> {
-    // Tempo de B ramené près de celui de A (demi / double tempo compris).
-    let mut bpm_b = b.bpm;
+/// Réglages d'un enchaînement (tous facultatifs : sans réglage, calage automatique).
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MixOpts {
+    /// Longueur du mélange en mesures (0 : 16).
+    pub bars: u32,
+    /// Mesure de A (depuis son premier temps) où commence le mélange.
+    pub mix_bar: Option<f64>,
+    /// Mesure de B (depuis son premier temps) qui entre au début du mélange.
+    pub b_bar: Option<f64>,
+    /// Décalage fin de B (ms, + : B plus tard).
+    pub nudge_ms: f64,
+    /// Tempo pendant le mélange (absent : celui de A).
+    pub mix_bpm: Option<f64>,
+    /// Tempo de B après le mélange (absent : celui du mélange).
+    pub after_bpm: Option<f64>,
+    /// Mesures de A écoutées avant le mélange (0 : 8).
+    pub lead_bars: u32,
+}
+
+/// Tempo de `bpm` ramené le plus près de `target` (demi / double tempo compris).
+fn near(bpm: f64, target: f64) -> f64 {
+    let mut best = bpm;
     for f in [2.0, 0.5] {
-        if ((b.bpm * f) / a.bpm - 1.0).abs() < (bpm_b / a.bpm - 1.0).abs() {
-            bpm_b = b.bpm * f;
+        if ((bpm * f) / target - 1.0).abs() < (best / target - 1.0).abs() {
+            best = bpm * f;
         }
     }
-    let speed = a.bpm / bpm_b;
-    if (speed - 1.0).abs() > MAX_PITCH {
-        // Code « tempo » suivi des deux tempos, pour un message clair.
-        return Err(format!("tempo {:.1} {:.1}", a.bpm, b.bpm));
+    best
+}
+
+/// Calcule l'enchaînement avec ses réglages.
+pub fn plan_with(a_path: PathBuf, a: &Structure, b_path: PathBuf, b: &Structure, o: &MixOpts) -> Result<Plan, String> {
+    let bars = if o.bars == 0 { 16 } else { o.bars.clamp(1, 128) } as usize;
+    let mix_bpm = o.mix_bpm.filter(|v| *v > 20.0).unwrap_or(a.bpm);
+    let a_speed = mix_bpm / near(a.bpm, mix_bpm);
+    let b_speed = mix_bpm / near(b.bpm, mix_bpm);
+    let after_bpm = o.after_bpm.filter(|v| *v > 20.0).unwrap_or(mix_bpm);
+    let b_after_speed = after_bpm / near(b.bpm, after_bpm);
+    for (s, bpm) in [(a_speed, a.bpm), (b_speed, b.bpm), (b_after_speed, b.bpm)] {
+        if (s - 1.0).abs() > MAX_PITCH {
+            return Err(format!("tempo {:.1} {:.1}", bpm, bpm * s));
+        }
     }
-    let bar = a.bar_ms();
-    let mix_ms = bars as f64 * bar;
-    // Fin de la musique de A, puis point de mélange : début de l'outro s'il laisse assez de
-    // place, sinon la dernière mesure qui permet un mélange complet.
+    let bar_a = a.bar_ms();
+    let bar_b = b.bar_ms();
+    let bar_out = 240_000.0 / mix_bpm;
+    let mix_out = bars as f64 * bar_out;
+    // Point de mélange dans A : réglé, sinon début de l'outro s'il laisse assez de place,
+    // sinon la dernière mesure qui permet un mélange complet.
     let music_end = a.duration_ms - a.tail_silence_ms;
-    let last_fit = ((music_end - mix_ms - a.first_beat_ms) / bar).floor().max(0.0);
-    let mut mix_bar = last_fit;
-    if let Some(o) = a.sections.iter().find(|s| s.kind == "outro") {
-        if o.start_ms + mix_ms <= music_end + bar {
-            mix_bar = o.start_bar as f64;
+    let mix_in_a = mix_out * a_speed;
+    let last_fit = ((music_end - mix_in_a - a.first_beat_ms) / bar_a).floor().max(0.0);
+    let mix_bar = match o.mix_bar {
+        Some(m) => m.max(0.0),
+        None => {
+            let mut m = last_fit;
+            if let Some(s) = a.sections.iter().find(|s| s.kind == "outro") {
+                if s.start_ms + mix_in_a <= music_end + bar_a {
+                    m = s.start_bar as f64;
+                }
+            }
+            m
         }
+    };
+    let mix_at_ms = a.first_beat_ms + mix_bar * bar_a;
+    if mix_at_ms >= a.duration_ms {
+        return Err("points".into());
     }
-    let mix_at_ms = a.first_beat_ms + mix_bar * bar;
-    let a_from_ms = (mix_at_ms - 8.0 * bar).max(a.first_beat_ms.min(mix_at_ms));
-    // Après le mélange, encore 16 mesures de B (ou moins si B est court).
-    let b_left = (b.duration_ms - b.tail_silence_ms - b.first_beat_ms) / speed;
-    let after = (16.0 * bar).min((b_left - mix_ms).max(0.0));
+    let lead = if o.lead_bars == 0 { 8 } else { o.lead_bars } as f64;
+    let a_from_ms = (mix_at_ms - lead * bar_a).max(0.0);
+    let b_bar = o.b_bar.unwrap_or(0.0).max(0.0);
+    let b_from_ms = (b.first_beat_ms + b_bar * bar_b + o.nudge_ms).max(0.0);
+    if b_from_ms >= b.duration_ms {
+        return Err("points".into());
+    }
+    let mix_out_ms = (mix_at_ms - a_from_ms) / a_speed;
+    // Après le mélange : transition de tempo sur 8 mesures, puis encore 8 mesures de B
+    // (ou moins si B est court).
+    let glide_ms = if (b_after_speed - b_speed).abs() > 1e-6 { 8.0 * 240_000.0 / ((mix_bpm + after_bpm) / 2.0) } else { 0.0 };
+    let b_left_ms = b.duration_ms - b.tail_silence_ms - b_from_ms;
+    let used_in_mix = mix_out * b_speed;
+    let after_out = ((glide_ms + 8.0 * 240_000.0 / after_bpm).min(((b_left_ms - used_in_mix) / b_after_speed.max(b_speed)).max(0.0))).max(0.0);
     Ok(Plan {
+        a_speed,
+        mix_bar,
+        b_bar,
+        mix_bpm,
+        after_bpm,
+        b_after_speed,
+        glide_ms: glide_ms.min(after_out),
+        mix_out_ms,
         a_path,
         b_path,
         a_from_ms,
         mix_at_ms,
-        mix_ms,
-        b_from_ms: b.first_beat_ms,
-        b_speed: speed,
-        total_ms: (mix_at_ms - a_from_ms) + mix_ms + after,
+        mix_ms: mix_out,
+        b_from_ms,
+        b_speed,
+        total_ms: mix_out_ms + mix_out + after_out,
         bars,
     })
+}
+
+/// Calcule l'enchaînement automatique. `bars` : longueur du mélange (16 ou 32 mesures).
+pub fn plan(a_path: PathBuf, a: &Structure, b_path: PathBuf, b: &Structure, bars: usize) -> Result<Plan, String> {
+    plan_with(a_path, a, b_path, b, &MixOpts { bars: bars as u32, ..Default::default() })
 }
 
 /// Source audio de l'enchaînement (stéréo, à la fréquence de A).
@@ -91,7 +174,13 @@ pub struct MixSource {
     b: Decoder,
     rate: u32,
     a_buf: VecDeque<[f32; 2]>,
+    a_pos: f64,
+    a_step: f64,
     a_done: bool,
+    /// Vitesse de B (trames de B par trame de sortie) pendant et après le mélange.
+    b_step0: f64,
+    b_step1: f64,
+    glide_len: u64,
     /// Trames de B décodées (stéréo), position fractionnaire de lecture.
     b_buf: VecDeque<[f32; 2]>,
     b_pos: f64,
@@ -121,10 +210,15 @@ impl MixSource {
         let rate = a.sample_rate;
         let r = rate as f64 / 1000.0;
         let mut s = MixSource {
-            mix_k: ((plan.mix_at_ms - plan.a_from_ms) * r).round() as u64,
+            mix_k: (plan.mix_out_ms * r).round() as u64,
             mix_len: (plan.mix_ms * r).round().max(1.0) as u64,
             total: (plan.total_ms * r).round() as u64,
             b_step: plan.b_speed * b.sample_rate as f64 / rate as f64,
+            b_step0: plan.b_speed * b.sample_rate as f64 / rate as f64,
+            b_step1: plan.b_after_speed * b.sample_rate as f64 / rate as f64,
+            glide_len: (plan.glide_ms * r).round() as u64,
+            a_pos: 0.0,
+            a_step: plan.a_speed,
             plan,
             a,
             b,
@@ -151,22 +245,42 @@ impl MixSource {
         self.a_done = false;
         self.b_done = false;
         self.pending = None;
-        self.a.seek_exact(self.plan.a_from_ms + k as f64 / r)?;
-        // Position de B (en trames de B) au moment `k`.
-        let b_ms = self.plan.b_from_ms + (k.saturating_sub(self.mix_k) as f64 / r) * self.plan.b_speed;
-        self.b.seek_exact(b_ms)?;
+        self.a.seek_exact(self.plan.a_from_ms + k as f64 / r * self.plan.a_speed)?;
+        self.a_pos = 0.0;
+        // Position de B (ms de B) au moment `k` : vitesse du mélange, puis transition de tempo.
+        let u = k.saturating_sub(self.mix_k) as f64 / r;
+        let m = self.plan.mix_ms;
+        let (s0, s1, g) = (self.plan.b_speed, self.plan.b_after_speed, self.plan.glide_ms);
+        let in_b = if u <= m {
+            u * s0
+        } else {
+            let v = u - m;
+            m * s0 + if g <= 0.0 { v * s1 } else if v <= g { s0 * v + (s1 - s0) * v * v / (2.0 * g) } else { s0 * g + (s1 - s0) * g / 2.0 + s1 * (v - g) }
+        };
+        self.b.seek_exact(self.plan.b_from_ms + in_b)?;
         self.b_pos = 0.0;
         Ok(())
     }
 
+    /// Trame de A rééchantillonnée (vitesse du mélange).
     fn next_a(&mut self) -> [f32; 2] {
-        while self.a_buf.is_empty() && !self.a_done {
+        while self.a_buf.len() < self.a_pos as usize + 2 && !self.a_done {
             match self.a.next_block(&mut self.block) {
                 Ok(true) => stereo(&self.block, self.a.channels as usize, &mut self.a_buf),
                 _ => self.a_done = true,
             }
         }
-        self.a_buf.pop_front().unwrap_or([0.0, 0.0])
+        let i = self.a_pos as usize;
+        let f = (self.a_pos - i as f64) as f32;
+        let x0 = self.a_buf.get(i).copied().unwrap_or([0.0, 0.0]);
+        let x1 = self.a_buf.get(i + 1).copied().unwrap_or(x0);
+        self.a_pos += self.a_step;
+        let drop = (self.a_pos as usize).min(self.a_buf.len());
+        if drop > 1024 {
+            self.a_buf.drain(..drop);
+            self.a_pos -= drop as f64;
+        }
+        [x0[0] + (x1[0] - x0[0]) * f, x0[1] + (x1[1] - x0[1]) * f]
     }
 
     /// Trame de B rééchantillonnée (interpolation linéaire).
@@ -202,6 +316,17 @@ impl MixSource {
         let x = if in_mix { ((k - self.mix_k) as f32 / self.mix_len as f32).min(1.0) } else { 0.0 };
         let ga = if in_mix { (x * half_pi).cos() } else { 1.0 };
         let a = if ga > 0.0 { self.next_a() } else { [0.0, 0.0] };
+        if in_mix {
+            // Vitesse de B : celle du mélange, puis transition de tempo vers le « BPM après ».
+            let after = (k - self.mix_k).saturating_sub(self.mix_len);
+            self.b_step = if after == 0 {
+                self.b_step0
+            } else if self.glide_len == 0 || after >= self.glide_len {
+                self.b_step1
+            } else {
+                self.b_step0 + (self.b_step1 - self.b_step0) * after as f64 / self.glide_len as f64
+            };
+        }
         let (gb, b) = if in_mix { ((x * half_pi).sin(), self.next_b()) } else { (0.0, [0.0, 0.0]) };
         // Petit fondu sur la dernière demi-seconde.
         let end = ((self.total - k) as f32 / (self.rate as f32 * 0.5)).min(1.0);
@@ -265,6 +390,16 @@ mod tests {
         let out: Vec<f32> = src.collect();
         assert_eq!(out.len() as f64, (p.total_ms * 44.1).round() * 2.0);
         assert!(out.iter().all(|x| x.abs() <= 1.0));
+        // Réglages manuels : point de mélange, entrée de B, tempo du mélange et après.
+        let o = MixOpts { bars: 8, mix_bar: Some(40.0), b_bar: Some(4.0), nudge_ms: 20.0, mix_bpm: Some(127.0), after_bpm: Some(126.0), lead_bars: 2, ..Default::default() };
+        let m = plan_with(a.clone(), &sa, b.clone(), &sb, &o).unwrap();
+        assert!((m.mix_at_ms - (sa.first_beat_ms + 40.0 * bar)).abs() < 1e-6);
+        assert!((m.b_from_ms - (sb.first_beat_ms + 4.0 * sb.bar_ms() + 20.0)).abs() < 1e-6);
+        assert!((m.a_speed - 127.0 / 128.0).abs() < 1e-9 && (m.b_speed - 127.0 / 126.0).abs() < 1e-9);
+        assert!((m.b_after_speed - 1.0).abs() < 1e-9 && m.glide_ms > 0.0);
+        assert!((m.mix_ms - 8.0 * 240_000.0 / 127.0).abs() < 1e-6);
+        let out: Vec<f32> = MixSource::new(m.clone()).unwrap().collect();
+        assert_eq!(out.len() as f64, (m.total_ms * 44.1).round() * 2.0);
         // Tempo trop éloigné : refusé.
         sb.bpm = 90.0;
         assert!(plan(a, &sa, b, &sb, 16).is_err());

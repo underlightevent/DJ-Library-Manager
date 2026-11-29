@@ -379,6 +379,19 @@ const MIGRATIONS: &[&str] = &[
     INSERT OR IGNORE INTO genres (name)
         SELECT trim(genre) FROM tracks WHERE genre IS NOT NULL AND trim(genre) <> ''
         GROUP BY trim(genre) ORDER BY COUNT(*) DESC;",
+    // 16 — Réglages des enchaînements d'un set ; fichiers d'export écrits par l'application
+    // (pour ne jamais écraser un fichier qui ne vient pas d'elle).
+    "CREATE TABLE set_mixes (
+        playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        a_id        INTEGER NOT NULL,
+        b_id        INTEGER NOT NULL,
+        opts        TEXT NOT NULL,
+        PRIMARY KEY (playlist_id, a_id, b_id)
+    );
+    CREATE TABLE export_files (
+        path TEXT PRIMARY KEY,
+        sha  TEXT NOT NULL
+    );",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

@@ -30,3 +30,5 @@ Idées notées en chemin, à discuter avant de les réaliser.
 - Phase 8 : grille à tempo variable (morceaux joués par des musiciens) ; détection du premier temps quand le morceau ne commence pas sur une mesure.
 - DJ edit : caler le début de la grille à la main (« le premier temps est ici »), en plus du BPM de l'edit ; grille à tempo variable.
 - Genres : ramener aussi les genres proposés par les recherches en ligne à l'écriture du catalogue (ou les signaler quand ils n'y sont pas).
+- Sets : écoute de tout le set enchaîné (toutes les transitions à la suite) ; coupure des basses pendant le mélange (« bass swap ») ; export des réglages d'enchaînement vers les repères des logiciels DJ.
+- Engine DJ : export direct dans sa base (aujourd'hui : M3U8), si un format d'import officiel existe.

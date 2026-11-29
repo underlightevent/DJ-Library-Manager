@@ -472,7 +472,8 @@
     "vocals": "Détecter les voix",
     "usbCheck": "Contrôler une clé USB…",
     "bpmTap": "Taper le BPM du morceau en lecture…",
-    "analyzeAll": "Analyser…"
+    "analyzeAll": "Analyser…",
+    "exportTo": "Exporter vers…"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -2115,5 +2116,78 @@
     "empty": "Aucun genre dans la liste.",
     "unknown": "« {{name}} » n'est pas dans la liste des genres (Réglages › Genres) : rien n'a été écrit.",
     "addAndApply": "L'ajouter et l'appliquer"
+  },
+  "mix": {
+    "title": "Enchaînement",
+    "start": "Régler les enchaînements",
+    "startHint": "Tester et caler les enchaînements du set, un par un",
+    "open": "Régler et écouter cet enchaînement",
+    "openHint": "Régler et écouter l'enchaînement depuis « {{name}} »",
+    "prev": "Enchaînement précédent",
+    "next": "Enchaînement suivant",
+    "play": "Écouter",
+    "stop": "Arrêter",
+    "align": "Calage",
+    "auto": "Automatique",
+    "manual": "Manuel",
+    "mixBar": "Début du mélange dans A (mesure)",
+    "mixBarHint": "Mesure du morceau A (comptée depuis son premier temps) où B commence à entrer.",
+    "bBar": "Entrée de B (mesure)",
+    "bBarHint": "Mesure du morceau B qui démarre au début du mélange (1 : son premier temps).",
+    "nudge": "Décalage fin de B",
+    "nudgeHint": "Avance (−) ou retarde (+) B de quelques millisecondes si les kicks ne tombent pas ensemble.",
+    "length": "Longueur du mélange (mesures)",
+    "mixBpm": "BPM du mélange",
+    "mixBpmHint": "Tempo des deux morceaux pendant le mélange (comme des platines : la hauteur suit).",
+    "afterBpm": "BPM après le mélange",
+    "afterBpmHint": "B rejoint ce tempo en douceur sur 8 mesures après le mélange.",
+    "sameAsMix": "= mélange",
+    "lead": "Mesures de A avant le mélange",
+    "reset": "Tout en automatique",
+    "resetHint": "Revenir au calage et aux tempos automatiques",
+    "summary": "Vitesse de A {{a}}, de B {{b}} pendant le mélange ({{bpm}} BPM, {{bars}} mesures), puis {{after}}. Réglages gardés avec le set."
+  },
+  "exports": {
+    "title": "Exporter {{count}} morceau(x)",
+    "name": "Nom de la playlist",
+    "defaultName": "Sélection DJ Library Manager",
+    "chooseHint": "Les logiciels proposés se choisissent dans les réglages.",
+    "openSettings": "Choisir mes logiciels…",
+    "traktorSave": "Playlist Traktor (NML)",
+    "vdjSave": "VirtualDJ introuvable : où écrire la playlist M3U ?",
+    "engineSave": "Playlist pour Engine DJ (M3U8)",
+    "seratoMissing": "Serato n'a pas encore de dossier « _Serato_ » sur : {{drives}}. Ouvrez une fois ce disque dans Serato, puis exportez à nouveau.",
+    "settingsTitle": "Mes logiciels DJ",
+    "settingsHint": "Cochez les logiciels que vous utilisez : ils seront proposés à l'export (sets, sélection). Rien n'est modifié dans leurs bases ni dans vos fichiers audio.",
+    "software": {
+      "rekordbox": "Rekordbox",
+      "serato": "Serato DJ",
+      "traktor": "Traktor",
+      "virtualdj": "VirtualDJ",
+      "engine": "Engine DJ"
+    },
+    "how": {
+      "rekordbox": "Fichier XML à importer dans Rekordbox (Préférences › Avancé › Base de données › rekordbox.xml).",
+      "serato": "Une « crate » écrite directement dans le dossier _Serato_ de chaque disque : elle apparaît au prochain lancement de Serato.",
+      "traktor": "Playlist NML : dans Traktor, clic droit sur Playlists › Importer une playlist.",
+      "virtualdj": "Playlist M3U écrite dans le dossier Playlists de VirtualDJ : elle apparaît dans le navigateur.",
+      "engine": "Playlist M3U8 à glisser dans Engine DJ (Engine DJ sait aussi lire les bibliothèques Rekordbox et Serato)."
+    },
+    "hint": {
+      "rekordbox": "Fichier XML pour Rekordbox",
+      "serato": "Crate Serato écrite dans _Serato_",
+      "traktor": "Playlist Traktor (NML)",
+      "virtualdj": "Playlist VirtualDJ (dossier Playlists)",
+      "engine": "Playlist M3U8 pour Engine DJ",
+      "m3u": "Playlist M3U8 lisible par tous les logiciels"
+    },
+    "done": {
+      "rekordbox": "Fichier Rekordbox écrit ({{count}} morceau(x)).",
+      "serato": "Crate Serato écrite ({{count}} morceau(x)) : {{files}}. Relancez Serato pour la voir.",
+      "traktor": "Playlist Traktor écrite ({{count}} morceau(x)) : importez-la dans Traktor.",
+      "virtualdj": "Playlist VirtualDJ écrite : {{file}}.",
+      "engine": "Playlist Engine DJ écrite ({{count}} morceau(x)) : glissez-la dans Engine DJ.",
+      "m3u": "Playlist M3U8 écrite ({{count}} morceau(x))."
+    }
   }
 }

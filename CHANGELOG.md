@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.11 — Enchaînements d'un set et exports DJ (à valider)
+
+- Sets : panneau « Régler les enchaînements » : calage automatique ou manuel (mesures, décalage fin), longueur, BPM du mélange et après, écoute immédiate, réglages gardés avec le set, navigation d'un enchaînement à l'autre.
+- Exports : Réglages › Mes logiciels DJ (Rekordbox, Serato DJ, Traktor, VirtualDJ, Engine DJ) ; boutons d'export dans les sets et « … › Exporter vers… » pour la sélection.
+
 ## 0.9.10 — Analyse unique, paroles en ligne, genres (à valider)
 
 - « Analyser… » : une seule fenêtre pour toutes les analyses (BPM et tonalité, structure, qualité, volume, paroles, voix), au choix.

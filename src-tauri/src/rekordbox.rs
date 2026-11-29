@@ -345,28 +345,28 @@ fn date_of(ts: i64) -> String {
 
 // ---------------- Exports ----------------
 
-struct ExportRow {
-    id: i64,
-    path: Option<PathBuf>,
-    title: Option<String>,
-    version: Option<String>,
-    artists: Vec<String>,
-    album: Option<String>,
-    genre: Option<String>,
-    year: Option<i64>,
-    bpm: Option<f64>,
-    key: Option<String>,
-    rating: i64,
-    remixer: Option<String>,
-    label: Option<String>,
-    format: String,
-    size: i64,
-    duration_ms: Option<i64>,
-    bitrate: Option<i64>,
-    sample_rate: Option<i64>,
+pub(crate) struct ExportRow {
+    pub(crate) id: i64,
+    pub(crate) path: Option<PathBuf>,
+    pub(crate) title: Option<String>,
+    pub(crate) version: Option<String>,
+    pub(crate) artists: Vec<String>,
+    pub(crate) album: Option<String>,
+    pub(crate) genre: Option<String>,
+    pub(crate) year: Option<i64>,
+    pub(crate) bpm: Option<f64>,
+    pub(crate) key: Option<String>,
+    pub(crate) rating: i64,
+    pub(crate) remixer: Option<String>,
+    pub(crate) label: Option<String>,
+    pub(crate) format: String,
+    pub(crate) size: i64,
+    pub(crate) duration_ms: Option<i64>,
+    pub(crate) bitrate: Option<i64>,
+    pub(crate) sample_rate: Option<i64>,
 }
 
-fn export_rows(conn: &Connection, mounts: &HashMap<i64, PathBuf>, ids: &[i64]) -> Result<Vec<ExportRow>, AppError> {
+pub(crate) fn export_rows(conn: &Connection, mounts: &HashMap<i64, PathBuf>, ids: &[i64]) -> Result<Vec<ExportRow>, AppError> {
     let mut st = conn.prepare(
         "SELECT id, volume_id, rel_path, title, version, album, genre, year, bpm, musical_key, rating, remixer, label, format,
                 size, duration_ms, bitrate, sample_rate FROM tracks WHERE id = ?1 AND status != 'quarantined'",

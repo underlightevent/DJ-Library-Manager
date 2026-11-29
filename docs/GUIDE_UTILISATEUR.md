@@ -273,6 +273,16 @@ Rekordbox ne lit dans un WAV que 5 champs (titre, artiste, album, genre, comment
 
 Rien n'est jamais converti automatiquement.
 
+## Exports vers les logiciels DJ
+
+Dans **Réglages › Mes logiciels DJ**, cochez ceux que vous utilisez. Ils sont proposés dans **Sets** et dans **… › Exporter vers…** (sélection de la bibliothèque). Rien n'est modifié dans les bases de ces logiciels ni dans vos fichiers audio ; un fichier d'export existant n'est remplacé que s'il vient de l'application et n'a pas changé (sinon un nouveau nom est pris).
+- **Rekordbox** : fichier XML à importer (Préférences › Avancé › Base de données › rekordbox.xml).
+- **Serato DJ** : une « crate » est écrite directement dans le dossier `_Serato_` du disque où sont les morceaux (Musique pour le disque système) ; elle apparaît au prochain lancement de Serato. Si Serato n'a jamais ouvert ce disque (pas de dossier `_Serato_`), un message le dit.
+- **Traktor** : playlist NML ; dans Traktor, clic droit sur **Playlists › Importer une playlist**.
+- **VirtualDJ** : playlist M3U écrite dans son dossier **Playlists** (Documents › VirtualDJ) ; si VirtualDJ n'est pas trouvé, vous choisissez où l'écrire.
+- **Engine DJ** : playlist M3U8 à glisser dans Engine DJ (qui sait aussi lire les bibliothèques Rekordbox et Serato).
+- **M3U8** : toujours proposé, lisible par tous les logiciels.
+
 ## Sets
 
 L'écran **Sets** prépare l'ordre d'une soirée.
@@ -280,8 +290,14 @@ L'écran **Sets** prépare l'ordre d'une soirée.
 2. Pour chaque enchaînement, la colonne **Enchaînement** indique la compatibilité de tonalité (roue Camelot) : **=** même tonalité, **±1** voisine, **A↔B** relative, **+2** montée d'énergie (vert ou orange) ; **✕** risque de sonner faux (rouge). L'écart de BPM est en %.
 3. Cliquez sur un morceau : les **suggestions** en dessous montrent ce qui s'enchaîne bien après lui (tonalité compatible, BPM proche, même genre en priorité). **Ajouter** le met à la fin du set.
 4. Changez l'ordre en glissant la poignée ⋮⋮, ou avec les flèches.
-5. **M3U8**, **Rekordbox (XML)** et **Clé USB…** exportent le set.
-6. **Essayer un enchaînement** : le bouton ⇄ de chaque ligne joue la fin du morceau précédent puis mélange le début de celui-ci, au même tempo, sur la longueur choisie (**Mélange** : 16 ou 32 mesures). Écoute seulement.
+5. **Exporter** : un bouton par logiciel choisi dans **Réglages › Mes logiciels DJ** (Rekordbox, Serato DJ, Traktor, VirtualDJ, Engine DJ), plus **M3U8** (lisible partout) et **Clé USB…**. Voir « Exports vers les logiciels DJ » plus bas.
+6. **Régler les enchaînements** (ou le bouton ⇄ d'une ligne) ouvre, sous le set, le panneau de l'enchaînement « morceau précédent → ce morceau » :
+   - **Écouter** : les dernières mesures du premier, puis le second entre en fondu, calé sur les temps, puis la suite du second. Chaque réglage est entendu tout de suite (l'écoute reprend) et **gardé avec le set**.
+   - **Calage** **Automatique** (début de l'outro du premier, premier temps du second) ou **Manuel** : **Début du mélange dans A** et **Entrée de B** en mesures (−4, −1, +1, +4 ou saisie), **Décalage fin de B** en millisecondes si les kicks ne tombent pas ensemble.
+   - **Longueur du mélange** : 4 à 64 mesures ; **Mesures de A avant le mélange** : 1, 4 ou 8 (1 pour tester vite).
+   - **BPM du mélange** : le tempo des deux morceaux pendant le mélange (« = A », « = B » ou saisie) ; **BPM après le mélange** : B rejoint ce tempo en douceur sur 8 mesures. Comme des platines, la hauteur suit ; ±16 % au plus.
+   - Flèches ‹ › : enchaînement précédent / suivant, pour tester tout le set à la suite. **Tout en automatique** efface les réglages de cet enchaînement.
+   Modifiez la liste en même temps (ajouter, retirer, glisser) : le panneau suit.
 7. **Générer un set…** : choisissez une durée, une courbe d'énergie (montée, plateau, vagues, descente) et un tempo ; l'application propose un ordre de morceaux compatibles, pris parmi ceux **affichés dans la bibliothèque** (filtrez d'abord par genre, étiquette ou playlist). Le set est ensuite modifiable.
 
 ## Préparation avancée

@@ -61,6 +61,7 @@ import { AddToPlaylistDialog, ConvertDialog } from "./components/Phase4Dialogs";
 import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialogs";
 import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
 import { AnalyzeDialog } from "./components/AnalyzeDialog";
+import { ExportDialog } from "./components/ExportDialog";
 import { catalogGenre, genreAdd, genresList } from "./core/genres";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
@@ -71,7 +72,7 @@ import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
 import { Modal } from "./components/Modal";
-import { exportM3u, openReleasePage, pickSave, playlistRemove, rekordboxStatus, updateCheck, type Playlist } from "./core/rekordbox";
+import { openReleasePage, playlistRemove, rekordboxStatus, updateCheck, type Playlist } from "./core/rekordbox";
 
 function isLanguage(v: unknown): v is Language {
   return LANGUAGES.includes(v as Language);
@@ -391,6 +392,7 @@ export default function App() {
   // Phase 8 : outils de préparation.
   const [prepDialog, setPrepDialog] = useState<{ kind: "similar" | "djedit" | "stems"; row: TrackRow | null } | null>(null);
   const [analyzeIds, setAnalyzeIds] = useState<number[] | null>(null);
+  const [exportIds, setExportIds] = useState<number[] | null>(null);
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
   const [bpmTapOpen, setBpmTapOpen] = useState(false);
   // Fichiers créés (DJ edit, séparation) : sélectionnés et montrés dans la bibliothèque.
@@ -573,17 +575,7 @@ export default function App() {
           },
         ]
       : []),
-    {
-      id: "export-m3u",
-      label: t("actions.exportM3u"),
-      disabled: selection.size === 0,
-      run: async () => {
-        const path = await pickSave(t("playlists.exportM3u"), "selection.m3u8", "m3u8", "M3U8");
-        if (!path) return;
-        const [n] = await exportM3u([...selection], path);
-        toast.show(t("playlists.exported", { count: n }));
-      },
-    },
+    { id: "export-to", label: t("actions.exportTo"), disabled: selection.size === 0, run: () => setExportIds([...selection]) },
     {
       id: "convert",
       label: t("actions.convertLossless"),
@@ -1029,7 +1021,7 @@ export default function App() {
               }}
             />
           ) : view === "sets" ? (
-            <SetsView pool={lib.ids} selection={selectedIdList} keyNotation={keyNotation} onPlay={(id) => void playTrack(id)} onToast={toast.show} />
+            <SetsView pool={lib.ids} selection={selectedIdList} keyNotation={keyNotation} values={settingsValues} onPlay={(id) => void playTrack(id)} onToast={toast.show} />
           ) : view === "remaster" ? (
             <RemasterView
               selection={selectedIdList}
@@ -1297,6 +1289,18 @@ export default function App() {
         />
       )}
       {prepDialog?.kind === "stems" && <StemsDialog row={prepDialog.row} onClose={() => setPrepDialog(null)} onToast={toast.show} />}
+      {exportIds && (
+        <ExportDialog
+          ids={exportIds}
+          values={settingsValues}
+          onClose={() => setExportIds(null)}
+          onToast={toast.show}
+          onSettings={() => {
+            setExportIds(null);
+            setView("settings");
+          }}
+        />
+      )}
       {analyzeIds && (
         <AnalyzeDialog
           ids={analyzeIds}

@@ -95,6 +95,82 @@ pub async fn transition_play(state: State<'_, AppState>, a: i64, b: i64, bars: u
     .await
 }
 
+/// Écoute d'un enchaînement avec ses réglages (calage, longueur, tempos).
+#[tauri::command]
+pub async fn mix_play(state: State<'_, AppState>, a: i64, b: i64, opts: super::transition::MixOpts) -> Result<super::transition::Plan, AppError> {
+    let lib = state.library()?.clone();
+    let player = state.player.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let sa = structure::ensure(&lib, &conn, a)?;
+        let sb = structure::ensure(&lib, &conn, b)?;
+        let pa = lib.track_path(&conn, a)?.ok_or(AppError::Offline)?;
+        let pb = lib.track_path(&conn, b)?.ok_or(AppError::Offline)?;
+        let plan = super::transition::plan_with(pa, &sa, pb, &sb, &opts).map_err(AppError::InvalidSetting)?;
+        let external = crate::audio::player::External {
+            key: format!("transition:{a}:{b}"),
+            title: format!("{} → {}", short_title(&conn, a), short_title(&conn, b)),
+            version: None,
+            artists: vec![],
+            cover_url: None,
+            service: "transition".into(),
+        };
+        player.load_transition(plan.clone(), external);
+        Ok(plan)
+    })
+    .await
+}
+
+/// Calage calculé d'un enchaînement, sans l'écouter (affichage des réglages automatiques).
+#[tauri::command]
+pub async fn mix_plan(state: State<'_, AppState>, a: i64, b: i64, opts: super::transition::MixOpts) -> Result<super::transition::Plan, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let sa = structure::ensure(&lib, &conn, a)?;
+        let sb = structure::ensure(&lib, &conn, b)?;
+        let pa = lib.track_path(&conn, a)?.ok_or(AppError::Offline)?;
+        let pb = lib.track_path(&conn, b)?.ok_or(AppError::Offline)?;
+        super::transition::plan_with(pa, &sa, pb, &sb, &opts).map_err(AppError::InvalidSetting)
+    })
+    .await
+}
+
+/// Réglages enregistrés de l'enchaînement A → B dans un set (par défaut : automatique).
+#[tauri::command]
+pub async fn mix_get(state: State<'_, AppState>, set: i64, a: i64, b: i64) -> Result<super::transition::MixOpts, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let raw: Option<String> = rusqlite::OptionalExtension::optional(conn.query_row(
+            "SELECT opts FROM set_mixes WHERE playlist_id = ?1 AND a_id = ?2 AND b_id = ?3",
+            [set, a, b],
+            |r| r.get(0),
+        ))?;
+        Ok(raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mix_save(state: State<'_, AppState>, set: i64, a: i64, b: i64, opts: super::transition::MixOpts) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        if opts == super::transition::MixOpts::default() {
+            conn.execute("DELETE FROM set_mixes WHERE playlist_id = ?1 AND a_id = ?2 AND b_id = ?3", [set, a, b])?;
+        } else {
+            conn.execute(
+                "INSERT INTO set_mixes (playlist_id, a_id, b_id, opts) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(playlist_id, a_id, b_id) DO UPDATE SET opts = excluded.opts",
+                rusqlite::params![set, a, b, serde_json::to_string(&opts).unwrap_or_default()],
+            )?;
+        }
+        Ok(())
+    })
+    .await
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditResult {

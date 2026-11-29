@@ -1,31 +1,30 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { startDrag, useDropTarget } from "../core/dnd";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowRightLeft, ArrowUp, FileDown, GripVertical, ListOrdered, ListPlus, Pencil, Play, Plus, Trash2, Usb, WandSparkles, X } from "lucide-react";
-import { transitionPlay } from "../core/prep";
-import { SetGeneratorDialog, prepError } from "./PrepDialogs";
-import { isCoreError } from "../core/api";
+import { ArrowDown, ArrowRightLeft, ArrowUp, GripVertical, ListOrdered, ListPlus, Pencil, Play, Plus, Trash2, Usb, WandSparkles, X } from "lucide-react";
+import { SetGeneratorDialog } from "./PrepDialogs";
 import { onEvent } from "../core/library";
 import { formatDuration, formatKey } from "../core/format";
 import {
-  exportM3u,
-  pickSave,
   playlistAdd,
   playlistDelete,
   playlistRemove,
   playlistUpdate,
   playlistsList,
-  rekordboxExportXml,
   type Playlist,
 } from "../core/rekordbox";
 import { COMPAT_ICON, setCreate, setMove, setSuggestions, setTracks, type SetTrack, type Suggestion } from "../core/djtools";
 import { UsbCopyDialog } from "./Phase6Dialogs";
+import { SetMixPanel } from "./SetMixPanel";
+import { ExportButtons } from "./ExportDialog";
 
 interface Props {
   /** Morceaux affichés dans la bibliothèque (réservoir du générateur de set). */
   pool: number[];
   selection: number[];
   keyNotation: "camelot" | "musical";
+  /** Réglages (logiciels DJ choisis pour l'export). */
+  values: Record<string, string>;
   onPlay: (id: number) => void;
   onToast: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 }
@@ -52,7 +51,7 @@ function DropRow({ id, className, onDropRow, onClick, children }: { id: number; 
 }
 
 /** Écran Sets : listes ordonnées avec compatibilité des enchaînements et suggestions. */
-export function SetsView({ pool, selection, keyNotation, onPlay, onToast }: Props) {
+export function SetsView({ pool, selection, keyNotation, values, onPlay, onToast }: Props) {
   const { t, i18n } = useTranslation();
   const [sets, setSets] = useState<Playlist[] | null>(null);
   const [current, setCurrent] = useState<number | null>(null);
@@ -63,18 +62,9 @@ export function SetsView({ pool, selection, keyNotation, onPlay, onToast }: Prop
   const [newName, setNewName] = useState("");
   const [usb, setUsb] = useState(false);
   const [generator, setGenerator] = useState(false);
-  const [bars, setBars] = useState(16);
-  /** Essai de l'enchaînement du morceau précédent vers celui-ci. */
-  const tryMix = async (a: number, b: number) => {
-    try {
-      await transitionPlay(a, b, bars);
-      onToast(t("prep.transitionStarted"));
-    } catch (e) {
-      onToast(prepError(t, e), undefined, "error");
-    }
-  };
+  /** Enchaînement réglé : indice du morceau B (le précédent est A). */
+  const [mixAt, setMixAt] = useState<number | null>(null);
 
-  const errText = (e: unknown) => (isCoreError(e) ? t(`errors.${e.code}`, { defaultValue: e.detail }) : t("errors.internal"));
 
   const loadSets = useCallback(async () => {
     const l = (await playlistsList()).filter((p) => p.kind === "set");
@@ -132,29 +122,6 @@ export function SetsView({ pool, selection, keyNotation, onPlay, onToast }: Prop
     onToast(t("sets.added", { count: n }));
     await loadTracks();
   };
-  const exportM3uSet = async () => {
-    if (!set) return;
-    const p = await pickSave(t("playlists.exportM3u"), `${set.name}.m3u8`, "m3u8", "M3U8");
-    if (!p) return;
-    try {
-      const [n] = await exportM3u(tracks.map((x) => x.id), p);
-      onToast(t("playlists.exported", { count: n }));
-    } catch (e) {
-      onToast(errText(e), undefined, "error");
-    }
-  };
-  const exportXml = async () => {
-    if (!set) return;
-    const p = await pickSave(t("rekordbox.exportXml"), `${set.name}.xml`, "xml", "XML");
-    if (!p) return;
-    try {
-      const [n] = await rekordboxExportXml([], [set.id], p);
-      onToast(t("sets.xmlExported", { count: n }));
-    } catch (e) {
-      onToast(errText(e), undefined, "error");
-    }
-  };
-
   const keyText = (x: SetTrack) => formatKey(x.key, keyNotation);
   const diffText = (d: number | null) => (d == null ? "" : `${d > 0 ? "+" : ""}${d.toLocaleString(i18n.language, { maximumFractionDigits: 1 })} %`);
   const compat = (c: string | null) =>
@@ -234,20 +201,11 @@ export function SetsView({ pool, selection, keyNotation, onPlay, onToast }: Prop
                 <button className="btn btn-small" disabled={selection.length === 0} onClick={() => void add(selection)}>
                   <ListPlus size={14} aria-hidden /> {t("sets.addSelection", { count: selection.length })}
                 </button>
-                <label className="chip-select" title={t("prep.mixLengthHint")}>
-                  <ArrowRightLeft size={14} aria-hidden /> {t("prep.mixLength")}
-                  <select value={bars} onChange={(e) => setBars(Number(e.target.value))}>
-                    <option value={16}>{t("prep.bars", { count: 16 })}</option>
-                    <option value={32}>{t("prep.bars", { count: 32 })}</option>
-                  </select>
-                </label>
+                <button className="btn btn-small" disabled={tracks.length < 2} onClick={() => setMixAt(1)} title={t("mix.startHint")}>
+                  <ArrowRightLeft size={14} aria-hidden /> {t("mix.start")}
+                </button>
                 <span className="spacer" />
-                <button className="btn btn-small" disabled={!tracks.length} onClick={() => void exportM3uSet()}>
-                  <FileDown size={14} aria-hidden /> M3U8
-                </button>
-                <button className="btn btn-small" disabled={!tracks.length} onClick={() => void exportXml()}>
-                  <FileDown size={14} aria-hidden /> Rekordbox (XML)
-                </button>
+                <ExportButtons ids={tracks.map((x) => x.id)} name={set.name} setId={set.id} values={values} onToast={onToast} />
                 <button className="btn btn-small" disabled={!tracks.length} onClick={() => setUsb(true)}>
                   <Usb size={14} aria-hidden /> {t("usb.action")}
                 </button>
@@ -303,7 +261,7 @@ export function SetsView({ pool, selection, keyNotation, onPlay, onToast }: Prop
                           {i > 0 && (
                             <>
                               {compat(x.keyCompat)} <span className={x.bpmDiff != null && Math.abs(x.bpmDiff) > 6 ? "text-warning" : "muted"}>{diffText(x.bpmDiff)}</span>{" "}
-                              <button className="icon-btn" title={t("prep.tryTransitionFrom", { name: tracks[i - 1].title ?? "" })} aria-label={t("prep.tryTransition")} onClick={(e) => { e.stopPropagation(); void tryMix(tracks[i - 1].id, x.id); }}>
+                              <button className={`icon-btn${mixAt === i ? " active" : ""}`} title={t("mix.openHint", { name: tracks[i - 1].title ?? "" })} aria-label={t("mix.open")} onClick={(e) => { e.stopPropagation(); setMixAt(i); }}>
                                 <ArrowRightLeft size={14} aria-hidden />
                               </button>
                             </>
@@ -326,6 +284,19 @@ export function SetsView({ pool, selection, keyNotation, onPlay, onToast }: Prop
                     ))}
                   </tbody>
                 </table>
+              )}
+              {set && mixAt != null && tracks[mixAt] && tracks[mixAt - 1] && (
+                <SetMixPanel
+                  setId={set.id}
+                  index={mixAt}
+                  a={tracks[mixAt - 1]}
+                  b={tracks[mixAt]}
+                  count={tracks.length}
+                  keyNotation={keyNotation}
+                  onNav={(d) => setMixAt((m) => (m == null ? m : Math.max(1, Math.min(tracks.length - 1, m + d))))}
+                  onClose={() => setMixAt(null)}
+                  onToast={onToast}
+                />
               )}
 
               {anchor != null && (
