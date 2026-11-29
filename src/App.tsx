@@ -60,12 +60,12 @@ import { WatchView } from "./components/WatchView";
 import { PlaylistsView } from "./components/PlaylistsView";
 import { AddToPlaylistDialog, ConvertDialog } from "./components/Phase4Dialogs";
 import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialogs";
-import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
+import { SimilarDialog, StemsDialog, UsbCheckDialog, VocalsDialog, prepError } from "./components/PrepDialogs";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
 import { HelpView } from "./components/HelpView";
 import { BpmTapDialog } from "./components/BpmTapDialog";
-import { stemsStatus, structureRun, transitionPlay, vocalsDetect } from "./core/prep";
+import { stemsStatus, structureRun, transitionPlay, type LyricsReport } from "./core/prep";
 import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
@@ -386,6 +386,7 @@ export default function App() {
   const [usbIds, setUsbIds] = useState<number[] | null>(null);
   // Phase 8 : outils de préparation.
   const [prepDialog, setPrepDialog] = useState<{ kind: "similar" | "djedit" | "stems"; row: TrackRow | null } | null>(null);
+  const [vocalsIds, setVocalsIds] = useState<number[] | null>(null);
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
   const [bpmTapOpen, setBpmTapOpen] = useState(false);
   // Fichiers créés (DJ edit, séparation) : sélectionnés et montrés dans la bibliothèque.
@@ -416,6 +417,16 @@ export default function App() {
         if (viewRef.current !== "remaster") selectCreated(ids);
       }),
     [selectCreated],
+  );
+  // Bilan des paroles : morceaux retranscrits, morceaux sans paroles trouvables.
+  useEffect(
+    () =>
+      onEvent<LyricsReport>("lyrics:report", (r) => {
+        const parts = [t("prep.lyricsReport", { count: r.written.length })];
+        if (r.notFound.length) parts.push(t("prep.lyricsNotFound", { count: r.notFound.length }));
+        toast.show(parts.join(" "), r.notFound.length ? { label: t("analysis.reportShow"), run: () => selectCreated(r.notFound) } : undefined);
+      }),
+    [], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Bilan d'une analyse : valeurs écrites, morceaux sans BPM ou tonalité trouvables.
   useEffect(
@@ -622,11 +633,7 @@ export default function App() {
       run: async () => {
         const st = await stemsStatus();
         if (!st.installed) return setPrepDialog({ kind: "stems", row: null });
-        try {
-          toast.show((await vocalsDetect([...selection], t("prep.tagVocals"), t("prep.tagInstrumental"))) ? t("prep.vocalsStarted", { count: selection.size }) : t("prep.stemsBusy"));
-        } catch (e) {
-          toast.show(prepError(t, e), undefined, "error");
-        }
+        setVocalsIds([...selection]);
       },
     },
     { id: "usbcheck", label: t("actions.usbCheck"), run: () => setUsbCheckOpen(true) },
@@ -1291,6 +1298,17 @@ export default function App() {
         />
       )}
       {prepDialog?.kind === "stems" && <StemsDialog row={prepDialog.row} onClose={() => setPrepDialog(null)} onToast={toast.show} />}
+      {vocalsIds && (
+        <VocalsDialog
+          ids={vocalsIds}
+          onClose={() => setVocalsIds(null)}
+          onToast={toast.show}
+          onNeedStems={() => {
+            setVocalsIds(null);
+            setPrepDialog({ kind: "stems", row: null });
+          }}
+        />
+      )}
       {usbCheckOpen && <UsbCheckDialog onClose={() => setUsbCheckOpen(false)} />}
       {bpmTapOpen && (
         <BpmTapDialog

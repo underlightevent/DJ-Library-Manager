@@ -234,9 +234,56 @@ export async function stemsSeparate(id: number, kind: StemsKind): Promise<boolea
   return invoke<boolean>("stems_separate", { id, kind });
 }
 
-export async function vocalsDetect(ids: number[], yesTag: string, noTag: string): Promise<boolean> {
+/** Codes des langues reconnues par le modèle de paroles (Whisper). */
+export const LYRICS_LANGS = "en,zh,de,es,ru,ko,fr,ja,pt,tr,pl,ca,nl,ar,sv,it,id,hi,fi,vi,he,uk,el,ms,cs,ro,da,hu,ta,no,th,ur,hr,bg,lt,la,mi,ml,cy,sk,te,fa,lv,bn,sr,az,sl,kn,et,mk,br,eu,is,hy,ne,mn,bs,kk,sq,sw,gl,mr,pa,si,km,sn,yo,so,af,oc,ka,be,tg,sd,gu,am,yi,lo,uz,fo,ht,ps,tk,nn,mt,sa,lb,my,bo,tl,mg,as,tt,haw,ln,ha,ba,jw,su".split(",");
+
+/** Nom d'une langue dans la langue de l'interface (« fr » → « français »). */
+export function langName(code: string, ui: string): string {
+  try {
+    return new Intl.DisplayNames([ui], { type: "language" }).of(code === "jw" ? "jv" : code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export interface LyricsOpts {
+  word: string;
+  names: Record<string, string>;
+}
+
+export async function vocalsDetect(ids: number[], yesTag: string, noTag: string, lyrics?: LyricsOpts): Promise<boolean> {
   if (!inTauri) return true;
-  return invoke<boolean>("vocals_detect", { ids, yesTag, noTag });
+  return invoke<boolean>("vocals_detect", { ids, yesTag, noTag, lyrics: lyrics ?? null });
+}
+
+export interface LyricsStatus {
+  installed: boolean;
+  downloadBytes: number;
+}
+let demoLyrics = false;
+export async function lyricsStatus(): Promise<LyricsStatus> {
+  if (!inTauri) return { installed: demoLyrics, downloadBytes: demoLyrics ? 0 : 249_352_090 };
+  return invoke<LyricsStatus>("lyrics_status");
+}
+export async function lyricsInstall(): Promise<boolean> {
+  if (!inTauri) {
+    demoLyrics = true;
+    return true;
+  }
+  return invoke<boolean>("lyrics_install");
+}
+export interface Lyrics {
+  language: string | null;
+  confidence: number;
+  text: string;
+}
+export async function lyricsGet(id: number): Promise<Lyrics | null> {
+  if (!inTauri) return id % 3 === 0 ? { language: "fr", confidence: 0.97, text: "Bonjour à tous, ce soir on danse jusqu'au lever du soleil / La musique est notre liberté" } : null;
+  return invoke<Lyrics | null>("lyrics_get", { id });
+}
+export interface LyricsReport {
+  written: number[];
+  notFound: number[];
 }
 
 export async function usbCheck(path: string, profile: UsbProfile): Promise<UsbReport> {

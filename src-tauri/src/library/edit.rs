@@ -104,6 +104,7 @@ fn inverse(current: &TrackTags, c: &Changes) -> Changes {
         cover: None,
         sync_wav: false,
         raw_title: None,
+        comment: None,
     }
 }
 
@@ -243,6 +244,10 @@ impl Library {
         let mut before = TagState { changes: inverse(&current.tags, &changes), cover: None, locked: vec![] };
         before.locked = locked.iter().filter(|l| fields.contains(&l.as_str())).cloned().collect();
         before.changes.raw_title = changes.raw_title.as_ref().and(current.raw_title.clone());
+        if changes.comment.is_some() {
+            let old = write::read_comment(&path).map_err(|e| failure(Some(&loc), id, e.code(), e.to_string()))?;
+            before.changes.comment = Some(old);
+        }
         if changes.cover.is_some() {
             let old = write::current_cover(&path).map_err(|e| failure(Some(&loc), id, e.code(), e.to_string()))?;
             before.cover = Some(match old {

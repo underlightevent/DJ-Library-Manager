@@ -104,6 +104,7 @@ fn full_changes(cover: Option<CoverData>) -> Changes {
         cover: Some(cover),
         sync_wav: false,
         raw_title: None,
+        comment: None,
     }
     .normalized()
 }
@@ -136,6 +137,21 @@ fn roundtrip(path: &Path) {
     write_tags(path, &current, &full_changes(Some(cover())), &s, &[]).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     check_full(path, true);
     assert_eq!(audio_stream_hash(path, None).unwrap(), before_hash, "flux audio modifié : {}", path.display());
+
+    // Commentaire principal (sur une copie, pour garder ceux d'origine du fichier testé) :
+    // écrit, relu à l'identique, sans toucher aux autres champs.
+    let copy = path.with_file_name(format!("commentaire-{}", path.file_name().unwrap().to_string_lossy()));
+    std::fs::copy(path, &copy).unwrap();
+    let current = read_file(&copy, &[]).unwrap().tags;
+    let text = "Paroles (français) : « Été, été »\nDeuxième ligne";
+    let c = Changes { comment: Some(Some(text.into())), ..Default::default() }.normalized();
+    write_tags(&copy, &current, &c, &s, &[]).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    assert_eq!(read_comment(&copy).unwrap().as_deref(), Some(text), "{}", path.display());
+    check_full(&copy, true);
+    let current = read_file(&copy, &[]).unwrap().tags;
+    write_tags(&copy, &current, &Changes { comment: Some(None), ..Default::default() }, &s, &[]).unwrap();
+    assert_eq!(read_comment(&copy).unwrap(), None, "{}", path.display());
+    std::fs::remove_file(&copy).unwrap();
 
     // Deuxième écriture : seulement la note. Le reste ne bouge pas.
     let current = read_file(path, &[]).unwrap().tags;

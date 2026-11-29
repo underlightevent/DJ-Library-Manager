@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
-import { structureGet, structureRun, type Structure } from "../core/prep";
+import { langName, lyricsGet, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
 import { onEvent, type TrackRow } from "../core/library";
 import type { Changes, EditableField } from "../core/edit";
@@ -164,6 +164,42 @@ function StructureLine({ row }: { row: TrackRow }) {
         {t("prep.silences", { lead: sec(st.leadSilenceMs), tail: sec(st.tailSilenceMs) })}
       </span>
       <SectionsBar st={st} />
+    </div>
+  );
+}
+
+/** Ligne « Paroles » du détail (langue, puis le texte en dépliant), seulement si le morceau a
+ * été retranscrit par la détection des voix. */
+function LyricsInfo({ row, label }: { row: TrackRow; label: string }) {
+  const { t, i18n } = useTranslation();
+  const [l, setL] = useState<Lyrics | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => onEvent("library:changed", () => setTick((n) => n + 1)), []);
+  useEffect(() => {
+    let alive = true;
+    void lyricsGet(row.id)
+      .then((v) => alive && setL(v))
+      .catch(() => alive && setL(null));
+    return () => {
+      alive = false;
+    };
+  }, [row.id, tick]);
+  if (!l) return null;
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {l.language ? (
+          <details className="lyrics-line">
+            <summary>
+              {langName(l.language, i18n.language)} <span className="muted small">({Math.round(l.confidence * 100)} %)</span>
+            </summary>
+            <p className="small">{l.text}</p>
+          </details>
+        ) : (
+          <span className="muted small">{t("prep.lyricsNone")}</span>
+        )}
+      </dd>
     </div>
   );
 }
@@ -485,6 +521,7 @@ export function DetailPanel(p: Props) {
             {info(t("detail.quality"), formatQuality(single, locale))}
             {single.status === "ok" && info(t("quality.title"), <QualityLine row={single} revision={p.revision} />)}
             {single.status === "ok" && info(t("prep.structure"), <StructureLine row={single} />)}
+            {single.status === "ok" && <LyricsInfo row={single} label={t("prep.lyricsLabel")} />}
             {info(t("detail.duration"), formatDuration(single.durationMs))}
             {single.userTags.length > 0 && info(t("columns.userTags"), <TagChips tags={single.userTags} />)}
             {single.lufs != null && info(t("columns.lufs"), `${single.lufs.toLocaleString(locale, { maximumFractionDigits: 1 })} LUFS`)}

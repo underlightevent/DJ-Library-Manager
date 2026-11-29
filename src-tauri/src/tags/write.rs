@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::AudioFile;
 use lofty::flac::FlacFile;
-use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, PopularimeterFrame, TextInformationFrame, TimestampFrame};
+use lofty::id3::v2::{CommentFrame, Frame, FrameId, Id3v2Tag, PopularimeterFrame, TextInformationFrame, TimestampFrame};
 use lofty::tag::items::Timestamp;
 use lofty::iff::wav::WavFile;
 use lofty::mp4::Mp4File;
@@ -24,7 +24,7 @@ use lofty::mpeg::MpegFile;
 use lofty::ogg::tag::VorbisComments;
 use lofty::ogg::{OggPictureStorage, OpusFile, VorbisFile};
 use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
-use lofty::tag::{ItemKey, MergeTag, SplitTag, TagExt};
+use lofty::tag::{Accessor, ItemKey, MergeTag, SplitTag, TagExt};
 use lofty::TextEncoding;
 use serde::{Deserialize, Serialize};
 
@@ -128,6 +128,10 @@ pub struct Changes {
     /// son annulation) : la valeur du titre en base ne change pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw_title: Option<String>,
+    /// Commentaire principal (texte complet) : COMM sans description en ID3, COMMENT en
+    /// Vorbis, ©cmt en M4A, ICMT en RIFF INFO. Les autres commentaires restent intacts.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "double_option")]
+    pub comment: Option<Option<String>>,
 }
 
 impl Changes {
@@ -144,6 +148,7 @@ impl Changes {
             && self.cover.is_none()
             && !self.sync_wav
             && self.raw_title.is_none()
+            && self.comment.is_none()
     }
 
     /// Noms des champs modifiés (pour l'historique et les cadenas).
@@ -179,6 +184,9 @@ impl Changes {
         if self.cover.is_some() {
             f.push("cover");
         }
+        if self.comment.is_some() {
+            f.push("comment");
+        }
         f
     }
 
@@ -191,6 +199,7 @@ impl Changes {
         self.version = txt(self.version);
         self.album = txt(self.album);
         self.genre = txt(self.genre);
+        self.comment = self.comment.map(|o| o.map(|s| super::text::nfc(s.trim())).filter(|s| !s.is_empty()));
         self.artists = self.artists.map(|a| {
             let mut out: Vec<String> = Vec::new();
             for x in a {
@@ -458,6 +467,14 @@ fn apply_id3(tag: &mut Id3v2Tag, t: &TrackTags, c: &Changes, s: &WriteSettings) 
             tag.insert(Frame::Popularimeter(PopularimeterFrame::new(POPM_EMAIL, stars_to_popm(r), 0)));
         }
     }
+    if let Some(cm) = &c.comment {
+        // Seul le commentaire principal (sans description) est remplacé ; ceux des autres
+        // logiciels (iTunes, Serato…) ont une description et restent.
+        tag.retain(|f| !matches!(f, Frame::Comment(cf) if cf.description.is_empty()));
+        if let Some(text) = cm.as_deref().filter(|t| !t.is_empty()) {
+            tag.insert(Frame::Comment(CommentFrame::new(TextEncoding::UTF16, *b"eng", String::new(), text.to_string())));
+        }
+    }
     if let Some(cover) = &c.cover {
         if s.single_cover {
             tag.retain(|f| !matches!(f, Frame::Picture(_)));
@@ -539,6 +556,9 @@ fn apply_vorbis(vc: &mut VorbisComments, t: &TrackTags, c: &Changes, s: &WriteSe
         let _ = vc.remove("KEY").count();
         vset(vc, "INITIALKEY", t.key.as_deref().map(|k| key_text(k, s)));
     }
+    if let Some(cm) = &c.comment {
+        vset(vc, "COMMENT", cm.clone());
+    }
     if let Some(r) = c.rating {
         // Échelle 0–100 (MusicBee, foobar2000, Mp3tag).
         vset(vc, "RATING", (r > 0).then(|| (r as u32 * 20).to_string()));
@@ -588,6 +608,9 @@ fn apply_info(items: &mut Vec<InfoItem>, t: &TrackTags, c: &Changes, s: &WriteSe
     }
     if all || c.year.is_some() {
         info_set(items, b"ICRD", t.year.map(|y| y.to_string()).as_deref());
+    }
+    if let Some(cm) = &c.comment {
+        info_set(items, b"ICMT", cm.as_deref());
     }
 }
 
@@ -771,6 +794,9 @@ fn write_into_temp_inner(path: &Path, tmp: &Path, t: &TrackTags, c: &Changes, s:
             if c.key.is_some() {
                 set(ItemKey::InitialKey, t.key.as_deref().map(|k| key_text(k, s)));
             }
+            if let Some(cm) = &c.comment {
+                set(ItemKey::Comment, cm.clone());
+            }
             if let Some(cover) = &c.cover {
                 tag.remove_picture_type(PictureType::CoverFront);
                 if s.single_cover {
@@ -855,6 +881,56 @@ pub struct Written {
     pub mtime: i64,
 }
 
+/// Commentaire principal du fichier (celui qu'écrit `Changes::comment`), en lecture seule.
+pub fn read_comment(path: &Path) -> Result<Option<String>, WriteError> {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let clean = |s: Option<String>| s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let got = match ext.as_str() {
+        "wav" | "aif" | "aiff" => {
+            let bytes = fs::read(path)?;
+            let mut cur = Cursor::new(&bytes);
+            let layout = chunks::read_layout(&mut cur)?;
+            let id3 = match chunks::read_id3_chunk(&layout, &mut cur)? {
+                Some(raw) => parse_id3_block(&raw)?.comment().map(|c| c.to_string()),
+                None => None,
+            };
+            match clean(id3) {
+                Some(c) => Some(c),
+                None if ext == "wav" => chunks::find_info(&layout, &mut cur)?
+                    .and_then(|(_, items)| items.into_iter().find(|i| &i.id == b"ICMT").map(|i| chunks::decode_text(&i.raw))),
+                None => None,
+            }
+        }
+        "mp3" => {
+            let mut f = File::open(path)?;
+            let file = MpegFile::read_from(&mut f, parse_opts()).map_err(lofty_err)?;
+            file.id3v2().and_then(|t| t.comment().map(|c| c.to_string()))
+        }
+        "flac" => {
+            let mut f = File::open(path)?;
+            let file = FlacFile::read_from(&mut f, parse_opts()).map_err(lofty_err)?;
+            file.vorbis_comments().and_then(|v| v.get("COMMENT").map(str::to_string))
+        }
+        "ogg" => {
+            let mut f = File::open(path)?;
+            let file = VorbisFile::read_from(&mut f, parse_opts()).map_err(lofty_err)?;
+            file.vorbis_comments().get("COMMENT").map(str::to_string)
+        }
+        "opus" => {
+            let mut f = File::open(path)?;
+            let file = OpusFile::read_from(&mut f, parse_opts()).map_err(lofty_err)?;
+            file.vorbis_comments().get("COMMENT").map(str::to_string)
+        }
+        "m4a" => {
+            let mut f = File::open(path)?;
+            let file = Mp4File::read_from(&mut f, parse_opts()).map_err(lofty_err)?;
+            file.ilst().and_then(|i| i.comment().map(|c| c.to_string()))
+        }
+        _ => return Err(WriteError::Unsupported),
+    };
+    Ok(clean(got))
+}
+
 /// Écrit `changes` dans le fichier `path`, en toute sécurité.
 /// `current` : tags actuels du fichier (lus juste avant), base des valeurs complètes.
 pub fn write_tags(
@@ -878,6 +954,12 @@ pub fn write_tags(
     // Relecture de contrôle.
     let read = read_file(&tmp, exceptions).map_err(|e| WriteError::Verify(e.to_string()))?;
     verify(&read, &want, changes, settings).map_err(WriteError::Verify)?;
+    if let Some(cm) = &changes.comment {
+        let got = read_comment(&tmp)?;
+        if got.as_deref().map(str::trim).filter(|t| !t.is_empty()) != cm.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            return Err(WriteError::Verify("commentaire".into()));
+        }
+    }
     let hash_after = audio_stream_hash(&tmp, None).map_err(|e| WriteError::Verify(e.to_string()))?;
     if hash_after != hash_before {
         return Err(WriteError::AudioChanged);

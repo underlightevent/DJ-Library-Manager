@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.8 — Paroles et DJ edit plus simple (à valider)
+
+- Détecter les voix : option « langue et paroles » ; les paroles sont retranscrites sur l'ordinateur (modèle libre Whisper) et ajoutées au commentaire du fichier (annulable) ; langue et paroles visibles dans le détail.
+- DJ edit : présentation par étapes et groupes nommés, barre de défilement sous la forme d'onde, aimantation Mesure / Temps / Libre dans l'arrangeur, arrangement vide avec modèles rapides (morceau entier, intro répétée, outro répétée), annuler / rétablir (Ctrl+Z / Ctrl+Y), recul / avance du repère (boutons, ← →, Maj, Début / Fin).
+
 ## 0.9.7 — Raccourcir les extraits de l'arrangeur (à valider)
 
 - DJ edit : raccourcir (ou rallonger) un extrait en tirant son bord gauche ou droit ; longueur en mesures dans ses réglages.

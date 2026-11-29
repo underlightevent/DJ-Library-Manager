@@ -277,7 +277,8 @@
     "stems": "Stem separation",
     "vocals": "Vocal detection",
     "drumsCache": "Preparing the drums (DJ edit)",
-    "stemsCache": "Stem separation (DJ edit)"
+    "stemsCache": "Stem separation (DJ edit)",
+    "lyricsInstall": "Downloading the lyrics model"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -392,7 +393,8 @@
     "djedit": "the DJ edit",
     "stems": "the stem separation",
     "convert": "the conversion",
-    "bpmAuto": "the BPM found by analysis"
+    "bpmAuto": "the BPM found by analysis",
+    "lyrics": "the lyrics added to the comment"
   },
   "edit": {
     "saved_one": "Track updated",
@@ -1762,7 +1764,8 @@
       "boucle": "The added length must be a multiple of the loop.",
       "court": "Track too short for this loop.",
       "stems_missing": "The separation model is not installed yet.",
-      "points": "The music resume point must be before the outro start."
+      "points": "The music resume point must be before the outro start.",
+      "lyrics_missing": "The lyrics model is not installed."
     },
     "djedit": {
       "intro": "Intro addition",
@@ -1941,8 +1944,81 @@
       "length": "Length (bars)",
       "lengthHint": "Length of one repetition of the clip, in bars (the start does not move).",
       "laneRemove": "Remove this empty lane",
-      "laneNotEmpty": "Lane {{n}} has clips: move or remove them first."
-    }
+      "laneNotEmpty": "Lane {{n}} has clips: move or remove them first.",
+      "guide1": "Choose a clip",
+      "guide1Hint": "On the track's waveform, loop it to check.",
+      "guide2": "Add it to the arrangement",
+      "guide2Hint": "Place, move, repeat and layer clips.",
+      "guide3": "Listen and create",
+      "guide3Hint": "Space to listen, then “Create the DJ edit”.",
+      "step1Hint": "Drag on the waveform; drag the edges to adjust; drag the inside to move.",
+      "step2Hint": "Click the ruler to place the red marker; clips are added at the marker.",
+      "cap": {
+        "sound": "Sound",
+        "selection": "Selection",
+        "zoom": "Zoom",
+        "tempo": "Grid tempo (this edit only)",
+        "chosen": "Chosen clip",
+        "play": "Playback and marker",
+        "snap": "Snap moves to",
+        "edit": "Undo / redo",
+        "templates": "Quick templates",
+        "view": "Lanes and zoom"
+      },
+      "snapMode": {
+        "bar": "Bar",
+        "beat": "Beat",
+        "free": "Free"
+      },
+      "snapHint": {
+        "bar": "Clips and the marker snap to bars.",
+        "beat": "Clips and the marker snap to beats (1/4 bar).",
+        "free": "Free movement, to the millisecond."
+      },
+      "undo": "Undo",
+      "redo": "Redo",
+      "back": "Back one bar",
+      "fwd": "Forward one bar",
+      "toStart": "Back to start",
+      "keyHome": "Home key",
+      "template": {
+        "full": "Whole track",
+        "intro": "Repeated intro",
+        "outro": "Repeated outro"
+      },
+      "templateHint": {
+        "full": "Replaces the arrangement with the whole track.",
+        "intro": "The first 8 bars twice, then the track (extended intro for mixing).",
+        "outro": "The track, then the last 8 bars twice (extended outro)."
+      },
+      "empty": "Empty arrangement",
+      "emptyHint": "Add a clip chosen above, or start from a template:",
+      "helpTitle": "Keyboard shortcuts and tips",
+      "help": {
+        "space": "Space: play / stop from the red marker.",
+        "loop": "L (or double-click the waveform): loop the chosen clip.",
+        "tap": "T: tap the tempo.",
+        "arrows": "← / →: back / forward one bar (Shift: 4 bars), even while playing.",
+        "home": "Home / End: marker at the start / end of the arrangement.",
+        "undo": "Ctrl+Z / Ctrl+Y: undo / redo an arrangement change.",
+        "del": "Delete: remove the chosen clip.",
+        "dbl": "Double-click a clip in the arrangement: see it again in the waveform.",
+        "edges": "White edges of a clip: shorten it; ↻ square: repeat it; “−” next to an empty lane: remove it."
+      }
+    },
+    "vocalsTitle": "Detect vocals ({{count}} track(s))",
+    "vocalsAbout": "Measures how much voice each track has and adds the “With vocals” or “Instrumental” tag.",
+    "vocalsRun": "Start",
+    "lyricsOption": "Also detect the language and transcribe the lyrics",
+    "lyricsAbout": "For each track with vocals: the voice is isolated, the language detected, then the lyrics are transcribed and added to the file's “Comment” field (the previous comment is kept first; Ctrl+Z undoes). Allow 2 to 6 minutes per track (voice separation, then transcription). On singing, the transcription may be incomplete: doubtful parts are dropped rather than made up.",
+    "lyricsConsent": "The speech recognition model (Whisper, free) is not on this computer yet: it will be downloaded once ({{size}}), then everything runs on the computer, nothing is sent. Then run “Detect vocals” again.",
+    "lyricsInstalling": "Lyrics model download started (see tasks). Then run “Detect vocals” again.",
+    "lyricsStarted": "Vocals, language and lyrics detection started on {{count}} track(s) (see tasks).",
+    "lyricsWord": "Lyrics",
+    "lyricsReport": "Lyrics added to the comment of {{count}} track(s).",
+    "lyricsNotFound": "No reliable lyrics for {{count}} track(s) with vocals.",
+    "lyricsLabel": "Lyrics",
+    "lyricsNone": "No lyrics recognised with certainty"
   },
   "rowMenu": {
     "label": "Track actions",

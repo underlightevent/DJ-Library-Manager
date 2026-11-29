@@ -11,3 +11,4 @@ pub mod usbcheck;
 pub mod stems;
 pub mod downloads;
 pub mod arrange;
+pub mod lyrics;

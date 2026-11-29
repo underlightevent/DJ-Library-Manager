@@ -277,7 +277,8 @@
     "stems": "Séparation des pistes",
     "vocals": "Détection des voix",
     "drumsCache": "Préparation de la batterie (DJ edit)",
-    "stemsCache": "Séparation des pistes (DJ edit)"
+    "stemsCache": "Séparation des pistes (DJ edit)",
+    "lyricsInstall": "Téléchargement du modèle de paroles"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -392,7 +393,8 @@
     "djedit": "le DJ edit",
     "stems": "la séparation des pistes",
     "convert": "la conversion",
-    "bpmAuto": "le BPM trouvé par l'analyse"
+    "bpmAuto": "le BPM trouvé par l'analyse",
+    "lyrics": "les paroles ajoutées au commentaire"
   },
   "edit": {
     "saved_one": "Morceau modifié",
@@ -1762,7 +1764,8 @@
       "boucle": "La longueur ajoutée doit être un multiple de la boucle.",
       "court": "Morceau trop court pour cette boucle.",
       "stems_missing": "Le modèle de séparation n'est pas encore installé.",
-      "points": "La reprise de la musique doit se trouver avant le début de l'outro."
+      "points": "La reprise de la musique doit se trouver avant le début de l'outro.",
+      "lyrics_missing": "Le modèle de paroles n'est pas installé."
     },
     "djedit": {
       "intro": "Ajout d'intro",
@@ -1941,8 +1944,81 @@
       "length": "Longueur (mesures)",
       "lengthHint": "Longueur d'une répétition de l'extrait, en mesures (le début ne bouge pas).",
       "laneRemove": "Retirer cette piste vide",
-      "laneNotEmpty": "La piste {{n}} contient des extraits : déplacez-les ou retirez-les d'abord."
-    }
+      "laneNotEmpty": "La piste {{n}} contient des extraits : déplacez-les ou retirez-les d'abord.",
+      "guide1": "Choisir un extrait",
+      "guide1Hint": "Sur la forme d'onde du morceau, écoutez-le en boucle.",
+      "guide2": "L'ajouter à l'arrangement",
+      "guide2Hint": "Placez, déplacez, répétez, superposez les extraits.",
+      "guide3": "Écouter et créer",
+      "guide3Hint": "Espace pour écouter, puis « Créer le DJ edit ».",
+      "step1Hint": "Glissez sur la forme d'onde ; tirez les bords pour ajuster ; glissez l'intérieur pour déplacer.",
+      "step2Hint": "Cliquez sur la règle pour placer le repère rouge ; les extraits se posent au repère.",
+      "cap": {
+        "sound": "Son",
+        "selection": "Sélection",
+        "zoom": "Zoom",
+        "tempo": "Tempo de la grille (cet edit seulement)",
+        "chosen": "Extrait choisi",
+        "play": "Écoute et repère",
+        "snap": "Aimantation des déplacements",
+        "edit": "Annuler / rétablir",
+        "templates": "Modèles rapides",
+        "view": "Pistes et zoom"
+      },
+      "snapMode": {
+        "bar": "Mesure",
+        "beat": "Temps",
+        "free": "Libre"
+      },
+      "snapHint": {
+        "bar": "Les extraits et le repère se calent sur les mesures.",
+        "beat": "Les extraits et le repère se calent sur les temps (1/4 de mesure).",
+        "free": "Déplacement libre, à la milliseconde."
+      },
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "back": "Reculer d'une mesure",
+      "fwd": "Avancer d'une mesure",
+      "toStart": "Revenir au début",
+      "keyHome": "touche Début",
+      "template": {
+        "full": "Morceau entier",
+        "intro": "Intro répétée",
+        "outro": "Outro répétée"
+      },
+      "templateHint": {
+        "full": "Remplace l'arrangement par le morceau entier.",
+        "intro": "Les 8 premières mesures deux fois, puis le morceau (intro allongée pour le mixage).",
+        "outro": "Le morceau, puis les 8 dernières mesures deux fois (outro allongée)."
+      },
+      "empty": "Arrangement vide",
+      "emptyHint": "Ajoutez un extrait choisi en haut, ou partez d'un modèle :",
+      "helpTitle": "Raccourcis clavier et astuces",
+      "help": {
+        "space": "Espace : écouter / arrêter depuis le repère rouge.",
+        "loop": "L (ou double-clic sur la forme d'onde) : écouter l'extrait choisi en boucle.",
+        "tap": "T : taper le tempo en rythme.",
+        "arrows": "← / → : reculer / avancer d'une mesure (Maj : 4 mesures), même pendant l'écoute.",
+        "home": "Début / Fin : repère au début / à la fin de l'arrangement.",
+        "undo": "Ctrl+Z / Ctrl+Y : annuler / rétablir un changement de l'arrangement.",
+        "del": "Suppr : retirer l'extrait choisi.",
+        "dbl": "Double-clic sur un extrait de l'arrangement : le revoir dans la forme d'onde.",
+        "edges": "Bords blancs d'un extrait : le raccourcir ; carré ↻ : le répéter ; « − » à côté d'une piste vide : la retirer."
+      }
+    },
+    "vocalsTitle": "Détecter les voix ({{count}} morceau(x))",
+    "vocalsAbout": "Mesure la part de voix de chaque morceau et ajoute l'étiquette « Avec voix » ou « Instrumental ».",
+    "vocalsRun": "Lancer",
+    "lyricsOption": "Reconnaître aussi la langue et retranscrire les paroles",
+    "lyricsAbout": "Pour chaque morceau avec voix : la voix est isolée, la langue reconnue, puis les paroles sont retranscrites et ajoutées au champ « Commentaire » du fichier (l'ancien commentaire est gardé devant ; Ctrl+Z annule). Compter 2 à 6 minutes par morceau (séparation de la voix, puis transcription). Sur du chant, la transcription peut être incomplète : les passages douteux sont écartés plutôt qu'inventés.",
+    "lyricsConsent": "Le modèle de reconnaissance de la parole (Whisper, libre) n'est pas encore sur cet ordinateur : il sera téléchargé une seule fois ({{size}}), puis tout se fait sur l'ordinateur, sans rien envoyer. Relancez ensuite « Détecter les voix ».",
+    "lyricsInstalling": "Téléchargement du modèle de paroles lancé (voir les tâches). Relancez ensuite « Détecter les voix ».",
+    "lyricsStarted": "Détection des voix, de la langue et des paroles lancée sur {{count}} morceau(x) (voir les tâches).",
+    "lyricsWord": "Paroles",
+    "lyricsReport": "Paroles ajoutées au commentaire de {{count}} morceau(x).",
+    "lyricsNotFound": "Aucune parole sûre pour {{count}} morceau(x) avec voix.",
+    "lyricsLabel": "Paroles",
+    "lyricsNone": "Aucune parole reconnue avec certitude"
   },
   "rowMenu": {
     "label": "Actions sur les morceaux",

@@ -68,7 +68,7 @@ pub fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("stems")
 }
 
-fn sha256_file(p: &Path) -> Option<String> {
+pub(crate) fn sha256_file(p: &Path) -> Option<String> {
     let mut f = std::fs::File::open(p).ok()?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
@@ -97,7 +97,7 @@ pub fn status(data_dir: &Path) -> Status {
     Status { supported: true, installed: rt && model, download_bytes: if rt && model { 0 } else { MODEL_SIZE + 12_000_000 } }
 }
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     ureq::Agent::config_builder()
         .tls_config(tls)
@@ -187,9 +187,23 @@ pub fn install(data_dir: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(
         progress(total, total);
         return Ok(());
     }
-    let tmp = d.join("htdemucs.ort.part");
-    let mut res = ag.get(MODEL_URL).call().map_err(|e| e.to_string())?;
-    let mut reader = res.body_mut().with_config().limit(MODEL_SIZE + 1024).reader();
+    download_verified(&ag, MODEL_URL, &model, MODEL_SIZE, MODEL_SHA256, &cancelled, |got| progress(12_000_000 + got, total))
+}
+
+/// Télécharge `url` vers `dest` (fichier temporaire, puis renommé seulement si la taille et
+/// l'empreinte SHA-256 sont celles attendues). `progress(octets reçus)`.
+pub(crate) fn download_verified(
+    ag: &ureq::Agent,
+    url: &str,
+    dest: &Path,
+    size: u64,
+    sha256: &str,
+    cancelled: &dyn Fn() -> bool,
+    progress: impl Fn(u64),
+) -> Result<(), String> {
+    let tmp = dest.with_extension("part");
+    let mut res = ag.get(url).call().map_err(|e| e.to_string())?;
+    let mut reader = res.body_mut().with_config().limit(size + 1024).reader();
     let mut out = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
@@ -207,15 +221,15 @@ pub fn install(data_dir: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(
         h.update(&buf[..n]);
         out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
         got += n as u64;
-        progress(12_000_000 + got, total);
+        progress(got);
     }
     out.flush().map_err(|e| e.to_string())?;
     drop(out);
-    if got != MODEL_SIZE || hex(&h.finalize()) != MODEL_SHA256 {
+    if got != size || hex(&h.finalize()) != sha256 {
         let _ = std::fs::remove_file(&tmp);
-        return Err("empreinte du modèle incorrecte".into());
+        return Err("empreinte du fichier téléchargé incorrecte".into());
     }
-    std::fs::rename(&tmp, &model).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dest).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -224,14 +238,33 @@ pub fn install(data_dir: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(
 // =====================================================================
 
 static SESSION: OnceLock<Mutex<ort::session::Session>> = OnceLock::new();
+static RUNTIME: OnceLock<()> = OnceLock::new();
+
+/// Charge le moteur ONNX Runtime téléchargé (une fois pour toute l'application).
+pub(crate) fn init_runtime(data_dir: &Path) -> Result<(), String> {
+    if RUNTIME.get().is_some() {
+        return Ok(());
+    }
+    let (_, name, _) = runtime_entry().ok_or("non pris en charge")?;
+    init_runtime_from(&dir(data_dir).join(name))
+}
+
+/// Comme `init_runtime`, depuis un chemin donné (tests).
+pub(crate) fn init_runtime_from(lib: &Path) -> Result<(), String> {
+    if RUNTIME.get().is_some() {
+        return Ok(());
+    }
+    ort::init_from(lib).map_err(|e| e.to_string())?.with_name("dj-library-manager").commit();
+    let _ = RUNTIME.set(());
+    Ok(())
+}
 
 fn session(data_dir: &Path) -> Result<&'static Mutex<ort::session::Session>, String> {
     if let Some(s) = SESSION.get() {
         return Ok(s);
     }
     let d = dir(data_dir);
-    let (_, name, _) = runtime_entry().ok_or("non pris en charge")?;
-    ort::init_from(d.join(name)).map_err(|e| e.to_string())?.with_name("dj-library-manager").commit();
+    init_runtime(data_dir)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
     let s = ort::session::Session::builder()
         .map_err(|e| e.to_string())?

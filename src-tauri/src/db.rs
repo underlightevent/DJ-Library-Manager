@@ -357,6 +357,10 @@ const MIGRATIONS: &[&str] = &[
         ratio       REAL NOT NULL,
         analyzed_at INTEGER NOT NULL DEFAULT (unixepoch())
     );",
+    // 14 — Langue et paroles retranscrites (détection des voix).
+    "ALTER TABLE vocals ADD COLUMN language TEXT;
+    ALTER TABLE vocals ADD COLUMN lang_conf REAL;
+    ALTER TABLE vocals ADD COLUMN lyrics TEXT;",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

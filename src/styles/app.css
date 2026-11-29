@@ -4423,3 +4423,155 @@ body.is-dragging * {
   color: var(--color-text-secondary);
   cursor: pointer;
 }
+
+/* 0.9.8 : paroles dans le détail */
+.lyrics-line summary {
+  cursor: pointer;
+}
+.lyrics-line p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+}
+
+/* 0.9.8 : DJ edit plus lisible (étapes, groupes nommés, défilement, modèles) */
+.dje-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.dje-guide li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-hover);
+}
+.dje-guide li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dje-card {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.dje-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+}
+.dje-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.dje-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-bottom: var(--space-2);
+}
+.dje-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dje-cap {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.dje-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.dje-pos {
+  margin-left: var(--space-2);
+}
+.dje-hscroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 14px;
+  margin: 2px 0 var(--space-2);
+}
+.dje-hscroll > div {
+  height: 1px;
+}
+.dje-hscroll.idle {
+  visibility: hidden;
+}
+.dje-selbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border-radius: 8px;
+  background: var(--color-surface-hover);
+}
+.dje-step-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  font-size: 13px;
+}
+.arr {
+  position: relative;
+}
+.arr-empty {
+  position: absolute;
+  inset: 22px 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.arr-empty .dje-row {
+  pointer-events: auto;
+}
+.dje-insp-title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-basis: 100%;
+}
+.dje-help {
+  margin-top: var(--space-2);
+}
+.dje-help summary {
+  cursor: pointer;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.dje-help ul {
+  margin: var(--space-1) 0;
+  padding-left: 1.2em;
+}
+.dje-selbar .chip-select,
+.arr-inspector .chip-select {
+  white-space: nowrap;
+}
+.dje-selbar .rm-num,
+.arr-inspector .rm-num {
+  width: 84px;
+}
