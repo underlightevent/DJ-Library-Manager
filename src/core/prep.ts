@@ -61,7 +61,7 @@ export interface TransitionPlan {
 }
 
 /** Origine du son d'un extrait : morceau complet, ou piste séparée. */
-export type ClipSource = "full" | "drums" | "instrumental" | "vocals";
+export type ClipSource = "full" | "drums" | "instruments" | "instrumental" | "vocals";
 
 /** Extrait posé dans l'arrangeur du DJ edit. */
 export interface Clip {
@@ -191,9 +191,16 @@ export async function djeditPlay(id: number, arr: Arrangement, fromMs: number): 
 }
 
 /** Prépare les pistes séparées de tout le morceau (événement « stems:ready »). */
-export async function djeditStemsPrepare(id: number): Promise<boolean> {
-  if (!inTauri) return true;
-  return invoke<boolean>("djedit_stems_prepare", { id });
+/** Sépare en tâche de fond les passages `ranges` ([début, fin] en ms) ; renvoie le nombre de
+ * fenêtres à calculer (0 : déjà prêt). Suivi : « stems:progress », puis « stems:ready » / « stems:failed ». */
+export async function djeditStemsPrepare(id: number, ranges: [number, number][]): Promise<number> {
+  if (!inTauri) return 0;
+  return invoke<number>("djedit_stems_prepare", { id, ranges });
+}
+export interface StemsProgress {
+  id: number;
+  done: number;
+  total: number;
 }
 
 /** Efface les pistes préparées (fenêtre fermée). */

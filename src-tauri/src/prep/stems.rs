@@ -477,46 +477,119 @@ pub fn vocal_ratio(data_dir: &Path, src: &Path) -> Result<f64, String> {
     Ok(if all > 0.0 { voc / all } else { 0.0 })
 }
 
-/// Pistes séparées de morceaux entiers, préparées pour le DJ edit : (morceau, [batterie,
-/// instrumental, voix]) dans le dossier de travail.
-static STEM_FILES: Mutex<Vec<(PathBuf, [PathBuf; 3])>> = Mutex::new(Vec::new());
-
-/// Pistes déjà préparées pour ce morceau.
-pub fn cached_stems(src: &Path) -> Option<super::arrange::Stems> {
-    let m = STEM_FILES.lock().ok()?;
-    let (_, f) = m.iter().find(|(s, f)| s.as_path() == src && f.iter().all(|p| p.exists()))?;
-    Some(super::arrange::Stems { drums: Some(f[0].clone()), instrumental: Some(f[1].clone()), vocals: Some(f[2].clone()) })
+/// Pistes séparées pour le DJ edit, calculées seulement sur les passages utilisés.
+///
+/// Le modèle rend toujours les 4 pistes ensemble (batterie, basse, autres, voix) : en séparer
+/// une seule ne serait pas plus rapide. Le gain vient de ne traiter que les fenêtres de 3,9 s
+/// qui couvrent les extraits demandés (quelques secondes au lieu de plusieurs minutes pour tout
+/// le morceau). Les 4 pistes sont gardées dans 4 fichiers de travail (échantillons bruts, 44,1 kHz
+/// stéréo, de la longueur du morceau, à zéro tant qu'un passage n'est pas calculé), effacés à la
+/// fermeture de la fenêtre.
+struct StemCache {
+    src: PathBuf,
+    l: Vec<f32>,
+    r: Vec<f32>,
+    done: Vec<bool>,
+    files: [PathBuf; 4],
 }
 
-/// Sépare tout le morceau (batterie, instrumental, voix) dans le dossier de travail, pour des
-/// écoutes instantanées dans l'arrangeur. Effacé par [`release_stems`].
-pub fn prepare_stems(data_dir: &Path, src: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(u64, u64)) -> Result<(), String> {
-    if cached_stems(src).is_some() {
-        return Ok(());
-    }
-    let work = dir(data_dir).join("work");
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let key = &hex(&Sha256::digest(src.to_string_lossy().as_bytes()))[..16];
-    let outs = [work.join(format!("stem-{key}-drums.wav")), work.join(format!("stem-{key}-inst.wav")), work.join(format!("stem-{key}-voc.wav"))];
-    let res = separate(data_dir, src, &[0, 4, 3], &outs, cancelled, progress);
-    if let Err(e) = res {
-        for p in &outs {
-            let _ = std::fs::remove_file(p);
+static CACHE: Mutex<Vec<StemCache>> = Mutex::new(Vec::new());
+
+/// Marge autour de chaque passage (ms) : raccords, rééchantillonnage.
+const MARGIN_MS: f64 = 500.0;
+
+/// Fenêtres (indices) qui couvrent les passages `ranges` (ms) d'un morceau de `n` trames.
+fn windows_for(n: usize, ranges: &[(f64, f64)]) -> Vec<usize> {
+    let total = n.div_ceil(HOP).max(1);
+    let fr = |ms: f64| (ms.max(0.0) * SAMPLE_RATE as f64 / 1000.0) as usize;
+    let mut v = std::collections::BTreeSet::new();
+    for (a, b) in ranges {
+        let fa = fr(a - MARGIN_MS);
+        let fb = fr(b + MARGIN_MS).min(n.saturating_sub(1));
+        if fb < fa {
+            continue;
         }
-        return Err(e);
+        for k in fa / HOP..=fb / HOP {
+            if k < total {
+                v.insert(k);
+            }
+        }
     }
-    if let Ok(mut m) = STEM_FILES.lock() {
-        m.push((src.to_path_buf(), outs));
+    v.into_iter().collect()
+}
+
+/// Fichiers des pistes séparées de ce morceau (passages déjà calculés seulement).
+pub fn cached_stems(src: &Path) -> Option<super::arrange::Stems> {
+    let m = CACHE.lock().ok()?;
+    let e = m.iter().find(|e| e.src.as_path() == src)?;
+    Some(super::arrange::Stems { files: Some(e.files.clone()) })
+}
+
+/// Nombre de fenêtres encore à calculer pour ces passages (`None` : morceau pas encore ouvert).
+pub fn missing_windows(src: &Path, ranges: &[(f64, f64)]) -> Option<usize> {
+    let m = CACHE.lock().ok()?;
+    let e = m.iter().find(|e| e.src.as_path() == src)?;
+    Some(windows_for(e.l.len(), ranges).into_iter().filter(|k| !e.done[*k]).count())
+}
+
+/// Calcule ce qui manque des 4 pistes séparées sur les passages `ranges` (ms).
+/// `progress(fait, total)` en fenêtres.
+pub fn ensure_ranges(data_dir: &Path, src: &Path, ranges: &[(f64, f64)], cancelled: &dyn Fn() -> bool, progress: &dyn Fn(u64, u64)) -> Result<super::arrange::Stems, String> {
+    let mut m = CACHE.lock().map_err(|_| "séparation occupée".to_string())?;
+    if !m.iter().any(|e| e.src.as_path() == src) {
+        let (l, r) = load(src)?;
+        let work = dir(data_dir).join("work");
+        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+        let key = &hex(&Sha256::digest(src.to_string_lossy().as_bytes()))[..16];
+        let files = ["drums", "bass", "other", "vocals"].map(|n| work.join(format!("stem-{key}-{n}.f32")));
+        for p in &files {
+            let f = std::fs::File::create(p).map_err(|e| e.to_string())?;
+            f.set_len(l.len() as u64 * 8).map_err(|e| e.to_string())?;
+        }
+        let done = vec![false; l.len().div_ceil(HOP).max(1)];
+        m.push(StemCache { src: src.to_path_buf(), l, r, done, files });
     }
-    Ok(())
+    let e = m.iter_mut().find(|e| e.src.as_path() == src).ok_or("cache absent")?;
+    let need: Vec<usize> = windows_for(e.l.len(), ranges).into_iter().filter(|k| !e.done[*k]).collect();
+    if !need.is_empty() {
+        let sess = session(data_dir)?;
+        let n = e.l.len();
+        for (i, &k) in need.iter().enumerate() {
+            if cancelled() {
+                return Err("annulé".into());
+            }
+            let s = k * HOP;
+            let w0 = s as isize - (HOP / 2) as isize;
+            let out = {
+                let mut g = sess.lock().map_err(|_| "modèle occupé".to_string())?;
+                infer(&mut g, &slice(&e.l, w0), &slice(&e.r, w0))?
+            };
+            let keep = HOP.min(n - s);
+            let off = HOP / 2;
+            for (st, path) in e.files.iter().enumerate() {
+                let mut bytes = Vec::with_capacity(keep * 8);
+                for i in 0..keep {
+                    for c in 0..2 {
+                        bytes.extend_from_slice(&out[(st * 2 + c) * T + off + i].to_le_bytes());
+                    }
+                }
+                let mut f = std::fs::OpenOptions::new().write(true).open(path).map_err(|e| e.to_string())?;
+                std::io::Seek::seek(&mut f, std::io::SeekFrom::Start(s as u64 * 8)).map_err(|e| e.to_string())?;
+                f.write_all(&bytes).map_err(|e| e.to_string())?;
+            }
+            e.done[k] = true;
+            progress(i as u64 + 1, need.len() as u64);
+        }
+    }
+    Ok(super::arrange::Stems { files: Some(e.files.clone()) })
 }
 
 /// Efface les pistes préparées de ce morceau (fenêtre fermée, export fait ou annulé).
 pub fn release_stems(src: &Path) {
-    if let Ok(mut m) = STEM_FILES.lock() {
-        m.retain(|(s, f)| {
-            if s.as_path() == src {
-                for p in f {
+    if let Ok(mut m) = CACHE.lock() {
+        m.retain(|e| {
+            if e.src.as_path() == src {
+                for p in &e.files {
                     let _ = std::fs::remove_file(p);
                 }
                 false
@@ -529,7 +602,7 @@ pub fn release_stems(src: &Path) {
 
 /// Fichiers de travail oubliés (application fermée pendant un DJ edit) : effacés.
 pub fn clean_work(data_dir: &Path) {
-    let keep: Vec<PathBuf> = STEM_FILES.lock().map(|m| m.iter().flat_map(|(_, f)| f.iter().cloned()).collect()).unwrap_or_default();
+    let keep: Vec<PathBuf> = CACHE.try_lock().map(|m| m.iter().flat_map(|e| e.files.iter().cloned()).collect()).unwrap_or_default();
     if let Ok(rd) = std::fs::read_dir(dir(data_dir).join("work")) {
         for e in rd.flatten() {
             let p = e.path();
@@ -544,6 +617,38 @@ pub fn clean_work(data_dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fenetres_des_passages() {
+        let n = 44_100 * 60; // 1 minute
+        // 8 s au milieu : 3 à 4 fenêtres de 3,9 s (marges comprises), pas tout le morceau.
+        let w = windows_for(n, &[(30_000.0, 38_000.0)]);
+        assert!((3..=4).contains(&w.len()), "{w:?}");
+        assert!(w.iter().all(|k| *k * HOP <= 38_500 * 441 / 10 && (*k + 1) * HOP >= 29_500 * 441 / 10));
+        // Deux passages qui se recouvrent : pas de doublon ; hors du morceau : ignoré.
+        let w2 = windows_for(n, &[(30_000.0, 38_000.0), (36_000.0, 40_000.0), (90_000.0, 95_000.0)]);
+        assert!(w2.windows(2).all(|p| p[0] < p[1]));
+        assert!(w2.len() <= w.len() + 2);
+    }
+
+    /// Essai réel (lecture seule du morceau) : DJLM_DATA = données de l'application (séparation
+    /// installée), DJLM_TRACK = morceau. Mesure le temps pour un passage de 16 s.
+    #[test]
+    #[ignore]
+    fn essai_passage() {
+        let data = PathBuf::from(std::env::var("DJLM_DATA").unwrap());
+        let track = PathBuf::from(std::env::var("DJLM_TRACK").unwrap());
+        let t0 = std::time::Instant::now();
+        let st = ensure_ranges(&data, &track, &[(60_000.0, 76_000.0)], &|| false, &|d, t| eprintln!("{d}/{t}")).unwrap();
+        eprintln!("passage de 16 s : {:?}", t0.elapsed());
+        let t1 = std::time::Instant::now();
+        ensure_ranges(&data, &track, &[(62_000.0, 70_000.0)], &|| false, &|_, _| {}).unwrap();
+        eprintln!("même passage, déjà calculé : {:?}", t1.elapsed());
+        let files = st.files.unwrap();
+        let len = std::fs::metadata(&files[0]).unwrap().len();
+        release_stems(&track);
+        assert!(len > 0 && !files[0].exists());
+    }
 
     #[test]
     fn tfct_aller_retour() {

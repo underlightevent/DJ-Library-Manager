@@ -2,7 +2,7 @@
 //! sont posés sur des pistes, à la position voulue, et mixés ensemble.
 //!
 //! Un extrait = un passage du morceau (son complet, ou une piste séparée : batterie,
-//! instrumental, voix), une position dans le résultat, un nombre de répétitions, un volume et
+//! instruments sans batterie, instrumental, voix), une position dans le résultat, un nombre de répétitions, un volume et
 //! des fondus d'entrée / de sortie. Le résultat est la somme de tous les extraits (limite douce
 //! contre la saturation). Les répétitions s'enchaînent avec un fondu enchaîné très court, comme
 //! à l'écoute en boucle. L'original n'est jamais modifié.
@@ -21,8 +21,24 @@ use crate::remaster::engine::Wav24;
 pub enum Source {
     Full,
     Drums,
+    /// Basse et autres instruments (ni batterie, ni voix).
+    Instruments,
+    /// Tout sauf la voix (batterie comprise).
     Instrumental,
     Vocals,
+}
+
+impl Source {
+    /// Pistes séparées à additionner (0 batterie, 1 basse, 2 autres, 3 voix).
+    fn parts(self) -> &'static [usize] {
+        match self {
+            Source::Full => &[],
+            Source::Drums => &[0],
+            Source::Instruments => &[1, 2],
+            Source::Instrumental => &[0, 1, 2],
+            Source::Vocals => &[3],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
@@ -102,9 +118,57 @@ impl SeqReader {
     }
 }
 
+/// Somme de pistes séparées (fichiers bruts f32 stéréo, 44,1 kHz ; zéros au-delà de la fin).
+struct RawMix {
+    files: Vec<std::fs::File>,
+}
+
+impl RawMix {
+    fn read(&mut self, a: u64, n: usize) -> Result<Vec<f32>, String> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut out = vec![0f32; n * 2];
+        let mut buf = vec![0u8; n * 8];
+        for f in &mut self.files {
+            f.seek(SeekFrom::Start(a * 8)).map_err(|e| e.to_string())?;
+            let mut got = 0;
+            while got < buf.len() {
+                let k = f.read(&mut buf[got..]).map_err(|e| e.to_string())?;
+                if k == 0 {
+                    break;
+                }
+                got += k;
+            }
+            for (i, c) in buf[..got - got % 4].chunks_exact(4).enumerate() {
+                out[i] += f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+            }
+        }
+        Ok(out)
+    }
+}
+
+enum Inner {
+    Seq(SeqReader),
+    Raw(RawMix),
+}
+
+impl Inner {
+    fn ch(&self) -> usize {
+        match self {
+            Inner::Seq(s) => s.ch,
+            Inner::Raw(_) => 2,
+        }
+    }
+    fn read(&mut self, a: u64, n: usize) -> Result<Vec<f32>, String> {
+        match self {
+            Inner::Seq(s) => s.read(a, n),
+            Inner::Raw(r) => r.read(a, n),
+        }
+    }
+}
+
 /// Lecteur d'une origine, au format du morceau (fréquence, canaux).
 struct SourceReader {
-    inner: SeqReader,
+    inner: Inner,
     /// Fréquence de la source (piste séparée : 44,1 kHz) et du morceau.
     from_rate: u32,
     to_rate: u32,
@@ -113,7 +177,7 @@ struct SourceReader {
 
 impl SourceReader {
     fn read(&mut self, a: u64, n: usize) -> Result<Vec<f32>, String> {
-        let sch = self.inner.ch;
+        let sch = self.inner.ch();
         let raw = if self.from_rate == self.to_rate {
             self.inner.read(a, n)?
         } else {
@@ -154,13 +218,15 @@ impl SourceReader {
     }
 }
 
-/// Fichiers des pistes séparées (batterie, instrumental, voix), à 44,1 kHz stéréo.
+/// Fichiers des 4 pistes séparées (batterie, basse, autres, voix) : échantillons bruts f32
+/// stéréo entrelacés, 44,1 kHz, de la longueur du morceau.
 #[derive(Debug, Clone, Default)]
 pub struct Stems {
-    pub drums: Option<std::path::PathBuf>,
-    pub instrumental: Option<std::path::PathBuf>,
-    pub vocals: Option<std::path::PathBuf>,
+    pub files: Option<[std::path::PathBuf; 4]>,
 }
+
+/// Fréquence des pistes séparées.
+const STEM_RATE: u32 = 44_100;
 
 fn soft(x: f32) -> f32 {
     let a = x.abs();
@@ -205,16 +271,8 @@ pub fn render(src: &Path, stems: &Stems, arr: &Arrangement, from_ms: f64, to_ms:
         if b <= a + (rate as u64 / 50) {
             return Err("court".into());
         }
-        if c.source != Source::Full {
-            let have = match c.source {
-                Source::Drums => stems.drums.is_some(),
-                Source::Instrumental => stems.instrumental.is_some(),
-                Source::Vocals => stems.vocals.is_some(),
-                Source::Full => true,
-            };
-            if !have {
-                return Err("stems_missing".into());
-            }
+        if c.source != Source::Full && stems.files.is_none() {
+            return Err("stems_missing".into());
         }
         let len = b - a;
         let total = len * c.reps.max(1) as u64;
@@ -235,19 +293,17 @@ pub fn render(src: &Path, stems: &Stems, arr: &Arrangement, from_ms: f64, to_ms:
     let t_to = to_ms.map(fr).unwrap_or(end).min(end);
     // Un lecteur par origine (lecture suivie quand c'est possible).
     let open = |s: Source| -> Result<Option<SourceReader>, String> {
-        let p = match s {
-            Source::Full => Some(src.to_path_buf()),
-            Source::Drums => stems.drums.clone(),
-            Source::Instrumental => stems.instrumental.clone(),
-            Source::Vocals => stems.vocals.clone(),
-        };
-        let Some(p) = p else { return Ok(None) };
-        let inner = SeqReader::open(&p)?;
-        let from_rate = inner.dec.sample_rate;
-        Ok(Some(SourceReader { inner, from_rate, to_rate: rate, to_ch: chs }))
+        if s == Source::Full {
+            let inner = SeqReader::open(src)?;
+            let from_rate = inner.dec.sample_rate;
+            return Ok(Some(SourceReader { inner: Inner::Seq(inner), from_rate, to_rate: rate, to_ch: chs }));
+        }
+        let Some(files) = &stems.files else { return Ok(None) };
+        let handles = s.parts().iter().map(|k| std::fs::File::open(&files[*k]).map_err(|e| e.to_string())).collect::<Result<Vec<_>, _>>()?;
+        Ok(Some(SourceReader { inner: Inner::Raw(RawMix { files: handles }), from_rate: STEM_RATE, to_rate: rate, to_ch: chs }))
     };
     let mut readers: Vec<(Source, SourceReader)> = Vec::new();
-    for s in [Source::Full, Source::Drums, Source::Instrumental, Source::Vocals] {
+    for s in [Source::Full, Source::Drums, Source::Instruments, Source::Instrumental, Source::Vocals] {
         if placed.iter().any(|p| p.src == s) {
             if let Some(rd) = open(s)? {
                 readers.push((s, rd));
@@ -399,12 +455,15 @@ mod tests {
     fn superposition_volume_piste_separee_et_coupure() {
         let dir = tempfile::tempdir().unwrap();
         let (src, orig) = track(dir.path());
-        // Piste séparée factice : un niveau constant, reconnaissable.
-        let drums = dir.path().join("drums.wav");
-        let mut w = Wav24::create(&drums, 44_100, 2).unwrap();
-        w.write(&vec![0.1f32; 44_100 * 2 * 30]).unwrap();
-        w.finish().unwrap();
-        let stems = Stems { drums: Some(drums), ..Default::default() };
+        // Pistes séparées factices : niveaux constants reconnaissables (batterie 0,1 ; basse
+        // 0,02 ; autres 0,03 ; voix 0,5).
+        let files = [("drums", 0.1f32), ("bass", 0.02), ("other", 0.03), ("vocals", 0.5)].map(|(n, v)| {
+            let p = dir.path().join(format!("{n}.f32"));
+            let bytes: Vec<u8> = std::iter::repeat_n(v, 44_100 * 2 * 30).flat_map(|x| x.to_le_bytes()).collect();
+            std::fs::write(&p, bytes).unwrap();
+            p
+        });
+        let stems = Stems { files: Some(files) };
         let arr = Arrangement {
             clips: vec![
                 Clip { start_ms: 5000.0, end_ms: 9000.0, at_ms: 0.0, ..Default::default() },
@@ -419,6 +478,12 @@ mod tests {
         assert!((out[i] - soft(want)).abs() < 3e-3, "{} {}", out[i], want);
         // Sans le fichier de la piste séparée : refus clair.
         assert_eq!(render(&src, &Stems::default(), &arr, 0.0, None, |_| Ok(())).unwrap_err(), "stems_missing");
+        // « Instruments » : basse + autres, sans batterie ni voix ; « Instrumental » : avec la batterie.
+        for (s, want) in [(Source::Instruments, 0.05f32), (Source::Instrumental, 0.15), (Source::Vocals, 0.5)] {
+            let one = Arrangement { clips: vec![Clip { source: s, start_ms: 0.0, end_ms: 1000.0, fade_in_ms: 0.0, fade_out_ms: 0.0, ..Default::default() }], bpm: None };
+            let v = render_left(&src, &stems, &one);
+            assert!((v[22_050] - soft(want)).abs() < 1e-3, "{s:?} : {}", v[22_050]);
+        }
     }
 
     #[test]

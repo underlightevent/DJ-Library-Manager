@@ -428,7 +428,7 @@ pub async fn djedit_export(state: State<'_, AppState>, id: i64, arr: super::arra
         let task = lib.tasks.start("tasks.djedit", None);
         let batch = crate::history::begin_batch(&conn, "history.djedit", None)?;
         let res = super::derive::derive(&lib, &conn, id, "DJ Edit", "djedit", batch, arr.bpm, |src, tmp| {
-            let stems = super::stems::cached_stems(src).unwrap_or_default();
+            let stems = stems_for(&lib, src, &arr.clips).map_err(|e| e.to_string())?;
             super::arrange::render_file(src, &stems, &arr, tmp)
         });
         crate::history::drop_if_empty(&conn, batch)?;
@@ -444,6 +444,23 @@ pub async fn djedit_export(state: State<'_, AppState>, id: i64, arr: super::arra
         Ok(EditResult { track_id: d.track_id, file_name: d.file_name, duration_ms: ms })
     })
     .await
+}
+
+/// Passages (ms) des extraits qui utilisent une piste séparée.
+fn stem_ranges(clips: &[super::arrange::Clip]) -> Vec<(f64, f64)> {
+    clips.iter().filter(|c| c.source != super::arrange::Source::Full && !c.muted).map(|c| (c.start_ms, c.end_ms)).collect()
+}
+
+/// Pistes séparées nécessaires à ces extraits (calculées si besoin, sur ces passages seulement).
+fn stems_for(lib: &crate::library::Library, src: &std::path::Path, clips: &[super::arrange::Clip]) -> Result<super::arrange::Stems, AppError> {
+    let ranges = stem_ranges(clips);
+    if ranges.is_empty() {
+        return Ok(super::stems::cached_stems(src).unwrap_or_default());
+    }
+    if !super::stems::status(&data_dir(lib)).installed {
+        return Err(AppError::InvalidSetting("stems_missing".into()));
+    }
+    super::stems::ensure_ranges(&data_dir(lib), src, &ranges, &|| false, &|_, _| {}).map_err(AppError::InvalidSetting)
 }
 
 /// Forme d'onde détaillée en 3 bandes (graves, médiums, aigus) pour le DJ edit.
@@ -478,7 +495,7 @@ pub async fn djedit_clip_loop(state: State<'_, AppState>, id: i64, clip: super::
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
         let src = lib.track_path(&conn, id)?.ok_or(AppError::Offline)?;
-        let stems = super::stems::cached_stems(&src).unwrap_or_default();
+        let stems = stems_for(&lib, &src, std::slice::from_ref(&clip))?;
         let (audio, rate, ch) = super::arrange::clip_loop(&src, &stems, &clip).map_err(AppError::InvalidSetting)?;
         player.load_loop(audio, rate, ch, edit_label(&conn, id, "djeditLoop"));
         Ok(clip.end_ms - clip.start_ms)
@@ -497,7 +514,7 @@ pub async fn djedit_play(state: State<'_, AppState>, id: i64, arr: super::arrang
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
         let src = lib.track_path(&conn, id)?.ok_or(AppError::Offline)?;
-        let stems = super::stems::cached_stems(&src).unwrap_or_default();
+        let stems = stems_for(&lib, &src, &arr.clips)?;
         let work = super::stems::dir(&data_dir(&lib)).join("work");
         std::fs::create_dir_all(&work)?;
         if let Ok(rd) = std::fs::read_dir(&work) {
@@ -524,10 +541,20 @@ pub async fn djedit_play(state: State<'_, AppState>, id: i64, arr: super::arrang
     .await
 }
 
-/// Prépare en tâche de fond les pistes séparées de tout le morceau (batterie, instrumental,
-/// voix) ; l'interface est prévenue par `stems:ready` (identifiant du morceau).
+/// Progression de la séparation d'un passage (fenêtre du DJ edit).
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StemsProgress {
+    pub id: i64,
+    pub done: u64,
+    pub total: u64,
+}
+
+/// Sépare en tâche de fond les passages `ranges` (ms) du morceau (les 4 pistes à la fois,
+/// seulement là). Renvoie le nombre de fenêtres à calculer (0 : déjà prêt). L'interface suit
+/// `stems:progress`, puis `stems:ready` ou `stems:failed` (identifiant du morceau).
 #[tauri::command]
-pub async fn djedit_stems_prepare(state: State<'_, AppState>, id: i64) -> Result<bool, AppError> {
+pub async fn djedit_stems_prepare(state: State<'_, AppState>, id: i64, ranges: Vec<(f64, f64)>) -> Result<u64, AppError> {
     let lib = state.library()?.clone();
     if !super::stems::status(&data_dir(&lib)).installed {
         return Err(AppError::InvalidSetting("stems_missing".into()));
@@ -536,24 +563,23 @@ pub async fn djedit_stems_prepare(state: State<'_, AppState>, id: i64) -> Result
         let conn = db::open_worker(lib.db_path())?;
         lib.track_path(&conn, id)?.ok_or(AppError::Offline)?
     };
-    if super::stems::cached_stems(&src).is_some() {
+    // Estimation : morceau déjà ouvert → fenêtres manquantes ; sinon, à compter pendant le calcul.
+    let missing = super::stems::missing_windows(&src, &ranges);
+    if missing == Some(0) {
         lib.emit("stems:ready", id);
-        return Ok(true);
-    }
-    if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
+        return Ok(0);
     }
     std::thread::spawn(move || {
         let dd = data_dir(&lib);
         super::stems::clean_work(&dd);
         let task = lib.tasks.start("tasks.stemsCache", None);
-        let res = super::stems::prepare_stems(&dd, &src, || task.is_cancelled(), |d, t| {
+        let res = super::stems::ensure_ranges(&dd, &src, &ranges, &|| task.is_cancelled(), &|d, t| {
             task.set_total(t);
             task.progress(d);
+            lib.emit("stems:progress", StemsProgress { id, done: d, total: t });
         });
-        STEMS_RUNNING.store(false, Ordering::SeqCst);
         match res {
-            Ok(()) => {
+            Ok(_) => {
                 task.finish();
                 lib.emit("stems:ready", id);
             }
@@ -563,7 +589,7 @@ pub async fn djedit_stems_prepare(state: State<'_, AppState>, id: i64) -> Result
             }
         }
     });
-    Ok(true)
+    Ok(missing.unwrap_or(1) as u64)
 }
 
 /// Efface les pistes préparées (fenêtre du DJ edit fermée).

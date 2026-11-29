@@ -4575,3 +4575,104 @@ body.is-dragging * {
 .arr-inspector .rm-num {
   width: 84px;
 }
+
+/* 0.9.9 : séparation par passages, extraits avec forme d'onde et fondus */
+:root {
+  --src-instruments: #0ea5e9;
+}
+.dje-stems-banner {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.dje-stems-banner > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+.dje-stems-banner progress {
+  width: 100%;
+  height: 8px;
+}
+.dje-stems-banner.busy {
+  border-color: var(--color-accent);
+}
+.dje-stems-banner.ok {
+  border-color: #16a34a;
+  color: #16a34a;
+}
+.dje-stems-banner.err {
+  border-color: var(--color-error, #dc2626);
+}
+.spin {
+  animation: dje-spin 1s linear infinite;
+}
+@keyframes dje-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.arr-clip {
+  background: color-mix(in srgb, var(--src) 30%, #16161d);
+  border-top: 4px solid var(--src);
+}
+.arr-clip-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.arr-clip-label {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.arr-fade-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.arr-fade-shape polygon {
+  fill: rgba(0, 0, 0, 0.45);
+}
+.arr-fade-shape line {
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.arr-fade-h {
+  position: absolute;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--src);
+  cursor: ew-resize;
+  z-index: 4;
+}
+.arr-fade-h.out {
+  margin-left: 0;
+  margin-right: -5px;
+}
+.arr-clip-handle {
+  top: auto;
+  bottom: 0;
+  border-bottom-left-radius: 0;
+  border-top-left-radius: 6px;
+}

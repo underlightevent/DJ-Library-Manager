@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.9 — Séparation par passages, arrangeur plus visuel (à valider)
+
+- DJ edit : les pistes séparées ne sont calculées que sur les passages utilisés (quelques dizaines de secondes au lieu de plusieurs minutes), avec un bandeau d'avancement et un message de fin bien visibles.
+- DJ edit : nouveau son « Instruments » (sans batterie ni voix) ; « Instrumental + batterie » pour tout sauf la voix.
+- Arrangeur : forme d'onde dans chaque extrait, zoom Ctrl + molette centré sur le repère, fondus réglables à la souris.
+
 ## 0.9.8 — Paroles et DJ edit plus simple (à valider)
 
 - Détecter les voix : option « langue et paroles » ; les paroles sont retranscrites sur l'ordinateur (modèle libre Whisper) et ajoutées au commentaire du fichier (annulable) ; langue et paroles visibles dans le détail.

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDownToLine, ChevronsLeft, ChevronsRight, Copy, Hand, Keyboard, Maximize2, Minus, Play, Plus, Redo2, Repeat, RotateCcw, Scissors, SkipBack, Square, Trash2, TriangleAlert, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, ChevronsLeft, Loader2, ChevronsRight, Copy, Hand, Keyboard, Maximize2, Minus, Play, Plus, Redo2, Repeat, RotateCcw, Scissors, SkipBack, Square, Trash2, TriangleAlert, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { bpmFromTaps } from "./BpmTapDialog";
 import { Modal } from "./Modal";
 import { NumInput } from "./RemasterView";
@@ -18,6 +18,7 @@ import {
   structureRun,
   type Clip,
   type ClipSource,
+  type StemsProgress,
   type Structure,
 } from "../core/prep";
 import { prepError } from "./PrepDialogs";
@@ -27,16 +28,16 @@ type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "
 type UClip = Clip & { uid: number };
 /** État de l'arrangement gardé pour annuler / rétablir. */
 type Snap = { clips: UClip[]; lanes: number };
-type ClipDragKind = "move" | "reps" | "trimL" | "trimR";
+type ClipDragKind = "move" | "reps" | "trimL" | "trimR" | "fadeIn" | "fadeOut";
 type Gesture = { kind: "new"; anchor: number; x0: number } | { kind: "start" | "end" } | { kind: "move"; offset: number; len: number };
 
 const W = 1000;
 const H = 120;
 const TOP = 14;
 const BOTTOM = H - 8;
-const SOURCES: ClipSource[] = ["full", "drums", "instrumental", "vocals"];
-const SRC_COLOR: Record<ClipSource, string> = { full: "--color-accent", drums: "--section-build", instrumental: "--section-break", vocals: "--zone-pink" };
-const LANE_H = 46;
+const SOURCES: ClipSource[] = ["full", "drums", "instruments", "instrumental", "vocals"];
+const SRC_COLOR: Record<ClipSource, string> = { full: "--color-accent", drums: "--section-build", instruments: "--src-instruments", instrumental: "--section-break", vocals: "--zone-pink" };
+const LANE_H = 64;
 /** Colonnes de la forme d'onde en 3 bandes : une toutes les 10 ms. */
 const BAND_MS = 10;
 const BAND_COLORS = ["--wave-low", "--wave-mid", "--wave-high"] as const;
@@ -56,7 +57,12 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const taps = useRef<number[]>([]);
   const [tapN, setTapN] = useState(0);
   const [modelReady, setModelReady] = useState(false);
-  const [stems, setStems] = useState<"idle" | "preparing" | "ready" | "failed">("idle");
+  // Séparation des passages en cours (fenêtres faites / à faire), puis message de fin bien visible.
+  const [stemJob, setStemJob] = useState<{ done: number; total: number; t0: number } | null>(null);
+  const [stemMsg, setStemMsg] = useState<"ready" | "failed" | null>(null);
+  const stemWaiters = useRef<((ok: boolean) => void)[]>([]);
+  const jobActive = useRef(false);
+  const lastRanges = useRef<[number, number][]>([]);
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   // Haut : sélection d'un extrait du morceau.
@@ -84,7 +90,8 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const [playing, setPlaying] = useState<{ kind: "arr" | "loop"; from: number; len: number; t0: number } | null>(null);
   const [now, setNow] = useState(0);
   const tl = useRef<HTMLDivElement>(null);
-  const clipDrag = useRef<{ uid: number; kind: ClipDragKind; x0: number; y0: number; at0: number; lane0: number; reps0: number; start0: number; end0: number } | null>(null);
+  const clipDrag = useRef<{ uid: number; kind: ClipDragKind; x0: number; y0: number; at0: number; lane0: number; reps0: number; start0: number; end0: number; fi0: number; fo0: number } | null>(null);
+  const zoomAnchor = useRef<number | null>(null);
 
   useEffect(() => {
     void waveform(row.id).then(setPeaks).catch(() => setPeaks(null));
@@ -97,11 +104,21 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   }, [row.id, tick]);
   // Pistes séparées : prévenu par le cœur ; effacées à la fermeture de la fenêtre.
   useEffect(() => {
-    const a = onEvent<number>("stems:ready", (id) => id === row.id && setStems("ready"));
-    const b = onEvent<number>("stems:failed", (id) => id === row.id && setStems("failed"));
+    const settle = (ok: boolean) => {
+      const w = stemWaiters.current;
+      stemWaiters.current = [];
+      w.forEach((f) => f(ok));
+      if (jobActive.current) setStemMsg(ok ? "ready" : "failed");
+      jobActive.current = false;
+      setStemJob(null);
+    };
+    const a = onEvent<number>("stems:ready", (id) => id === row.id && settle(true));
+    const b = onEvent<number>("stems:failed", (id) => id === row.id && settle(false));
+    const c = onEvent<StemsProgress>("stems:progress", (p) => p.id === row.id && setStemJob((j) => ({ done: p.done, total: p.total, t0: j?.t0 ?? performance.now() })));
     return () => {
       a();
       b();
+      c();
       void djeditStemsRelease(row.id).catch(() => {});
     };
   }, [row.id]);
@@ -153,25 +170,36 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     setSel({ startMs: barMs(0), endMs: barMs(Math.min(8, grid.bars)) });
   }, [grid, clips, barMs]);
 
-  const prepareStems = () => {
+  // Message « prêt » : visible quelques secondes.
+  useEffect(() => {
+    if (stemMsg !== "ready") return;
+    const id = window.setTimeout(() => setStemMsg(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [stemMsg]);
+  /** Sépare (si besoin) les passages `ranges` ; vrai quand les pistes sont prêtes. */
+  const ensureStems = async (ranges: [number, number][]): Promise<boolean> => {
+    if (!ranges.length) return true;
     if (!modelReady) {
       onToast(t("prep.djedit.drumsNeedModel"));
-      return;
+      return false;
     }
-    if (stems === "preparing" || stems === "ready") return;
-    setStems("preparing");
-    void djeditStemsPrepare(row.id)
-      .then((ok) => {
-        if (!ok) setStems("idle");
-      })
-      .catch((e: unknown) => {
-        setStems("failed");
-        onToast(prepError(t, e), undefined, "error");
-      });
+    lastRanges.current = ranges;
+    try {
+      const n = await djeditStemsPrepare(row.id, ranges);
+      if (n === 0) return true;
+      jobActive.current = true;
+      setStemMsg(null);
+      setStemJob((j) => j ?? { done: 0, total: n, t0: performance.now() });
+      return await new Promise<boolean>((res) => stemWaiters.current.push(res));
+    } catch (e) {
+      onToast(prepError(t, e), undefined, "error");
+      return false;
+    }
   };
+  const stemRanges = (cs: Clip[]): [number, number][] => cs.filter((c) => c.source !== "full" && !c.muted).map((c) => [c.startMs, c.endMs]);
   const chooseSource = (s: ClipSource) => {
     setSource(s);
-    if (s !== "full") prepareStems();
+    if (s !== "full" && sel) void ensureStems([[sel.startMs, sel.endMs]]);
   };
 
   // ---------- Forme d'onde du morceau (sélection) ----------
@@ -426,11 +454,8 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
 
   const addClip = () => {
     if (!sel || !clips) return;
-    if (source !== "full" && stems !== "ready") {
-      prepareStems();
-      onToast(t("prep.arr.waitStems"));
-      return;
-    }
+    // Piste séparée : le passage se calcule en arrière-plan, l'extrait est posé tout de suite.
+    if (source !== "full") void ensureStems([[sel.startMs, sel.endMs]]);
     const lane = selClip ? selClip.lane : 0;
     const c: UClip = { uid: uidSeq++, source, startMs: sel.startMs, endMs: sel.endMs, atMs: snapTl(playhead), lane, reps: 1, gainDb: 0, fadeInMs: 5, fadeOutMs: 5, muted: false };
     record();
@@ -447,7 +472,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     }
     setSelected(c.uid);
     dragSnap.current = snapshot();
-    clipDrag.current = { uid: c.uid, kind, x0: e.clientX, y0: e.clientY, at0: c.atMs, lane0: c.lane, reps0: c.reps, start0: c.startMs, end0: c.endMs };
+    clipDrag.current = { uid: c.uid, kind, x0: e.clientX, y0: e.clientY, at0: c.atMs, lane0: c.lane, reps0: c.reps, start0: c.startMs, end0: c.endMs, fi0: c.fadeInMs, fo0: c.fadeOutMs };
   };
   const onClipMove = (e: RPointerEvent<HTMLElement>) => {
     const d = clipDrag.current;
@@ -461,6 +486,13 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     } else if (d.kind === "reps") {
       const one = c.endMs - c.startMs;
       updClip(d.uid, { reps: Math.max(1, Math.min(64, Math.round((d.reps0 * one + dx) / one))) });
+    } else if (d.kind === "fadeIn" || d.kind === "fadeOut") {
+      // Fondus : tirés depuis les coins du haut ; au plus la moitié de l'extrait.
+      const half = clipLen(c) / 2;
+      const u = arrSnap === "free" ? 0 : bar / 4;
+      const q = (v: number) => Math.max(0, Math.min(half, u ? Math.round(v / u) * u : Math.round(v)));
+      if (d.kind === "fadeIn") updClip(d.uid, { fadeInMs: Math.max(5, q(d.fi0 + dx)) });
+      else updClip(d.uid, { fadeOutMs: Math.max(5, q(d.fo0 - dx)) });
     } else if (d.kind === "trimL") {
       // Bord gauche : le début de l'extrait recule ou avance, le son reste à sa place dans le temps.
       const s = Math.max(0, d.at0 > 0 ? d.start0 - d.at0 : d.start0, Math.min(d.end0 - minTrim, snapSrc(d.start0 + dx)));
@@ -519,26 +551,27 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const playArr = (from = playhead) =>
     run("play", async () => {
       if (!clips?.length) return;
-      if (clips.some((c) => c.source !== "full") && stems !== "ready") {
-        prepareStems();
-        onToast(t("prep.arr.waitStems"));
-        return;
-      }
+      if (!(await ensureStems(stemRanges(clips)))) return;
       const len = await djeditPlay(row.id, arr(), from);
       setPlaying({ kind: "arr", from, len, t0: performance.now() });
     });
   const loopSel = () =>
     run("loop", async () => {
       if (!sel) return;
-      if (source !== "full" && stems !== "ready") {
-        prepareStems();
-        onToast(t("prep.arr.waitStems"));
-        return;
-      }
+      if (source !== "full" && !(await ensureStems([[sel.startMs, sel.endMs]]))) return;
       const len = await djeditClipLoop(row.id, { source, startMs: sel.startMs, endMs: sel.endMs, atMs: 0, lane: 0, reps: 1, gainDb: 0, fadeInMs: 0, fadeOutMs: 0, muted: false });
       setPlaying({ kind: "loop", from: sel.startMs, len, t0: performance.now() });
     });
 
+  /** Zoom de l'arrangeur, centré sur le repère d'écoute (il garde sa place à l'écran). */
+  const zoomTl = (factor: number) => {
+    const el = tl.current;
+    if (el) {
+      const x = playPos * pxPerMs - el.scrollLeft;
+      zoomAnchor.current = x >= 0 && x <= el.clientWidth ? x : el.clientWidth / 2;
+    }
+    setPxPerBar((p) => Math.max(3, Math.min(200, p * factor)));
+  };
   /** Repère rouge : déplacé de `bars` mesures (ou placé en `to`) ; l'écoute en cours suit. */
   const jump = (bars: number, to?: number) => {
     const cur = playing?.kind === "arr" ? playing.from + Math.min(playing.len, performance.now() - playing.t0) : playhead;
@@ -602,6 +635,33 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // Zoom de l'arrangeur : le repère reste au même endroit à l'écran.
+  useLayoutEffect(() => {
+    const el = tl.current;
+    if (!el || zoomAnchor.current == null) return;
+    el.scrollLeft = Math.max(0, playPos * pxPerMs - zoomAnchor.current);
+    zoomAnchor.current = null;
+  }, [pxPerBar]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Molette sur l'arrangeur, comme sur la forme d'onde : Ctrl + molette = zoom (sur le repère),
+  // molette seule = défilement horizontal.
+  const zoomRef = useRef(zoomTl);
+  zoomRef.current = zoomTl;
+  useEffect(() => {
+    const el = tl.current;
+    if (!el) return;
+    const onWheel = (e: globalThis.WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        zoomRef.current(e.deltaY < 0 ? 1.25 : 1 / 1.25);
+      } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [grid]);
+
   // Barre de défilement de la forme d'onde (comme celle de l'arrangeur).
   useEffect(() => {
     const el = hscroll.current;
@@ -649,6 +709,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
             onClick={() =>
               void run("export", async () => {
                 stop();
+                if (!(await ensureStems(stemRanges(clips ?? [])))) return;
                 const r = await djeditExport(row.id, arr());
                 onToast(t("prep.djeditDone", { name: r.fileName }));
                 onCreated(r.trackId);
@@ -668,6 +729,30 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
         </div>
       )}
       {st && st.confidence < 0.15 && <p className="text-warning small"><TriangleAlert size={14} aria-hidden /> {t("prep.gridUncertain")}</p>}
+      {stemJob && (
+        <div className="dje-stems-banner busy" role="status">
+          <Loader2 size={18} className="spin" aria-hidden />
+          <div>
+            <strong>{t("prep.arr.stemsBusy")}</strong>
+            <span className="small">
+              {t("prep.arr.stemsProgress", { done: stemJob.done, total: stemJob.total })}
+              {stemJob.done > 0 && ` · ${t("prep.arr.stemsLeft", { s: Math.max(1, Math.round(((performance.now() - stemJob.t0) / stemJob.done) * (stemJob.total - stemJob.done) / 1000)) })}`}
+            </span>
+            <progress max={stemJob.total} value={stemJob.done} />
+          </div>
+        </div>
+      )}
+      {!stemJob && stemMsg === "ready" && (
+        <div className="dje-stems-banner ok" role="status">
+          <CheckCircle2 size={18} aria-hidden /> <strong>{t("prep.arr.stemsDone")}</strong>
+        </div>
+      )}
+      {!stemJob && stemMsg === "failed" && (
+        <div className="dje-stems-banner err" role="alert">
+          <TriangleAlert size={18} aria-hidden /> <strong>{t("prep.arr.stemsFailed")}</strong>
+          <button className="btn btn-small" onClick={() => void ensureStems(lastRanges.current)}>{t("prep.djedit.retry")}</button>
+        </div>
+      )}
       {grid && (
         <>
           {/* Fil conducteur : les trois étapes. */}
@@ -747,12 +832,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
               </span>
             </div>
             {bpmEdit != null && <p className="small muted">{t("prep.arr.bpmOnlyEdit")}</p>}
-            {source !== "full" && (
-              <p className={`small ${stems === "failed" ? "text-error" : "muted"}`}>
-                {modelReady ? t(`prep.arr.stems.${stems}`) : t("prep.djedit.drumsNeedModel")}
-                {stems === "failed" && <button className="btn btn-small" onClick={prepareStems}>{t("prep.djedit.retry")}</button>}
-              </p>
-            )}
+            {source !== "full" && <p className="small muted">{modelReady ? t("prep.arr.stemsHow") : t("prep.djedit.drumsNeedModel")}</p>}
             <canvas
               ref={canvas}
               className="djedit-wave"
@@ -855,8 +935,8 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                 <span className="dje-cap">{t("prep.arr.cap.view")}</span>
                 <div className="dje-row">
                   <button className="btn btn-small" onClick={() => { record(); setLanes((n) => Math.min(8, n + 1)); }}><Plus size={14} aria-hidden /> {t("prep.arr.lane")}</button>
-                  <button className="icon-btn" onClick={() => setPxPerBar((p) => Math.max(3, p / 1.5))} aria-label={t("prep.djedit.zoomOut")} title={t("prep.djedit.zoomOut")}><ZoomOut size={16} aria-hidden /></button>
-                  <button className="icon-btn" onClick={() => setPxPerBar((p) => Math.min(200, p * 1.5))} aria-label={t("prep.djedit.zoomIn")} title={t("prep.djedit.zoomIn")}><ZoomIn size={16} aria-hidden /></button>
+                  <button className="icon-btn" onClick={() => zoomTl(1 / 1.5)} aria-label={t("prep.djedit.zoomOut")} title={`${t("prep.djedit.zoomOut")} (Ctrl + molette)`}><ZoomOut size={16} aria-hidden /></button>
+                  <button className="icon-btn" onClick={() => zoomTl(1.5)} aria-label={t("prep.djedit.zoomIn")} title={`${t("prep.djedit.zoomIn")} (Ctrl + molette)`}><ZoomIn size={16} aria-hidden /></button>
                 </div>
               </div>
             </div>
@@ -887,7 +967,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                     <div
                       key={c.uid}
                       className={`arr-clip${selected === c.uid ? " selected" : ""}${c.muted ? " muted" : ""}`}
-                      style={{ left: c.atMs * pxPerMs, width: Math.max(6, clipLen(c) * pxPerMs), top: 22 + c.lane * LANE_H + 3, height: LANE_H - 6, background: `var(${SRC_COLOR[c.source]})` }}
+                      style={{ left: c.atMs * pxPerMs, width: Math.max(6, clipLen(c) * pxPerMs), top: 22 + c.lane * LANE_H + 3, height: LANE_H - 6, ["--src" as string]: `var(${SRC_COLOR[c.source]})` }}
                       onPointerDown={(e) => onClipDown(e, c, "move")}
                       onPointerMove={onClipMove}
                       onPointerUp={onClipUp}
@@ -897,9 +977,13 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                       }}
                       title={t("prep.arr.clipHint")}
                     >
+                      <ClipWave bands={bands} startMs={c.startMs} endMs={c.endMs} reps={c.reps} width={Math.max(6, clipLen(c) * pxPerMs)} height={LANE_H - 6} />
                       {Array.from({ length: c.reps - 1 }, (_, k) => (
                         <span key={k} className="arr-rep" style={{ left: (k + 1) * one * pxPerMs }} />
                       ))}
+                      <FadeShape width={Math.max(6, clipLen(c) * pxPerMs)} fi={Math.min(clipLen(c) / 2, c.fadeInMs) * pxPerMs} fo={Math.min(clipLen(c) / 2, c.fadeOutMs) * pxPerMs} />
+                      <span className="arr-fade-h in" style={{ left: Math.min(clipLen(c) / 2, c.fadeInMs) * pxPerMs }} onPointerDown={(e) => onClipDown(e, c, "fadeIn")} onPointerMove={onClipMove} onPointerUp={onClipUp} title={t("prep.arr.fadeInHandle")} />
+                      <span className="arr-fade-h out" style={{ right: Math.min(clipLen(c) / 2, c.fadeOutMs) * pxPerMs }} onPointerDown={(e) => onClipDown(e, c, "fadeOut")} onPointerMove={onClipMove} onPointerUp={onClipUp} title={t("prep.arr.fadeOutHandle")} />
                       <span className="arr-clip-label">
                         {t(`prep.arr.sources.${c.source}`)} · {nf(barsOf(one), 2)} {t("prep.arr.barsShort")}
                         {c.reps > 1 ? ` × ${c.reps}` : ""}
@@ -939,7 +1023,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                     value={selClip.source}
                     onChange={(e) => {
                       const x = e.target.value as ClipSource;
-                      if (x !== "full") prepareStems();
+                      if (x !== "full") void ensureStems([[selClip.startMs, selClip.endMs]]);
                       editClip(selClip.uid, { source: x });
                     }}
                   >
@@ -971,11 +1055,11 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                 </label>
                 <label className="chip-select">
                   {t("prep.arr.fadeIn")}
-                  <NumInput label={t("prep.arr.fadeIn")} value={selClip.fadeInMs} min={0} max={30_000} step={10} onChange={(v) => editClip(selClip.uid, { fadeInMs: v })} /> ms
+                  <NumInput label={t("prep.arr.fadeIn")} value={selClip.fadeInMs} min={0} max={Math.round(clipLen(selClip) / 2)} step={10} onChange={(v) => editClip(selClip.uid, { fadeInMs: v })} /> ms
                 </label>
                 <label className="chip-select">
                   {t("prep.arr.fadeOut")}
-                  <NumInput label={t("prep.arr.fadeOut")} value={selClip.fadeOutMs} min={0} max={30_000} step={10} onChange={(v) => editClip(selClip.uid, { fadeOutMs: v })} /> ms
+                  <NumInput label={t("prep.arr.fadeOut")} value={selClip.fadeOutMs} min={0} max={Math.round(clipLen(selClip) / 2)} step={10} onChange={(v) => editClip(selClip.uid, { fadeOutMs: v })} /> ms
                 </label>
                 <span className="spacer" />
                 <button className="icon-btn" onClick={() => editClip(selClip.uid, { muted: !selClip.muted })} title={selClip.muted ? t("prep.arr.unmute") : t("prep.arr.mute")} aria-label={selClip.muted ? t("prep.arr.unmute") : t("prep.arr.mute")}>
@@ -1020,7 +1104,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
           <details className="dje-help">
             <summary><Keyboard size={14} aria-hidden /> {t("prep.arr.helpTitle")}</summary>
             <ul className="small">
-              {["space", "loop", "tap", "arrows", "home", "undo", "del", "dbl", "edges"].map((k) => (
+              {["space", "loop", "tap", "arrows", "home", "zoom", "undo", "del", "dbl", "edges"].map((k) => (
                 <li key={k}>{t(`prep.arr.help.${k}`)}</li>
               ))}
             </ul>
@@ -1029,5 +1113,57 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
         </>
       )}
     </Modal>
+  );
+}
+
+/** Forme d'onde (3 bandes) du passage d'un extrait, répétée, dans son bloc de l'arrangeur. */
+function ClipWave({ bands, startMs, endMs, reps, width, height }: { bands: number[] | null; startMs: number; endMs: number; reps: number; width: number; height: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const w = Math.max(1, Math.min(8192, Math.round(width)));
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !bands || bands.length < 3) return;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(w * Math.min(dpr, 2));
+    c.height = Math.round(height * Math.min(dpr, 2));
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(c.width / w, 0, 0, c.height / height, 0, 0);
+    ctx.clearRect(0, 0, w, height);
+    const css = getComputedStyle(c);
+    const colors = ["--wave-low", "--wave-mid", "--wave-high"].map((v, k) => css.getPropertyValue(v).trim() || ["#2563eb", "#f59e0b", "#e5e7eb"][k]);
+    const n = bands.length / 3;
+    const one = Math.max(1, endMs - startMs);
+    const total = one * Math.max(1, reps);
+    const mid = height / 2 + 4;
+    const half = height / 2 - 6;
+    for (let px = 0; px < w; px++) {
+      const t0 = (px / w) * total;
+      const t1 = ((px + 1) / w) * total;
+      const i0 = Math.max(0, Math.floor((startMs + (t0 % one)) / BAND_MS));
+      const i1 = Math.min(n, Math.max(i0 + 1, Math.floor((startMs + Math.min(one, (t0 % one) + (t1 - t0))) / BAND_MS)));
+      if (i0 >= n) continue;
+      for (let k = 0; k < 3; k++) {
+        let v = 0;
+        for (let i = i0; i < i1; i++) v = Math.max(v, bands[i * 3 + k]);
+        const h = Math.max(0.5, (v / 255) * half * (k === 0 ? 1 : k === 1 ? 0.78 : 0.55));
+        ctx.fillStyle = colors[k];
+        ctx.fillRect(px, mid - h, 1, 2 * h);
+      }
+    }
+  }, [bands, startMs, endMs, reps, w, height]);
+  return <canvas ref={ref} className="arr-clip-wave" aria-hidden />;
+}
+
+/** Fondus d'un extrait : zones assombries au début et à la fin (pente du volume). */
+function FadeShape({ width, fi, fo }: { width: number; fi: number; fo: number }) {
+  const w = Math.max(1, width);
+  return (
+    <svg className="arr-fade-shape" viewBox={`0 0 ${w} 100`} preserveAspectRatio="none" aria-hidden>
+      {fi > 1 && <polygon points={`0,0 ${fi},0 0,100`} />}
+      {fo > 1 && <polygon points={`${w},0 ${w - fo},0 ${w},100`} />}
+      {fi > 1 && <line x1={0} y1={100} x2={fi} y2={0} />}
+      {fo > 1 && <line x1={w - fo} y1={0} x2={w} y2={100} />}
+    </svg>
   );
 }

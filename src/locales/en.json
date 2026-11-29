@@ -1882,14 +1882,16 @@
       "sources": {
         "full": "Full sound",
         "drums": "Drums",
-        "instrumental": "Instrumental",
-        "vocals": "Vocals"
+        "instrumental": "Instrumental + drums",
+        "vocals": "Vocals",
+        "instruments": "Instruments"
       },
       "sourceHint": {
         "full": "The track as it is",
         "drums": "Drums only (separated stems)",
-        "instrumental": "Everything but the vocals (separated stems)",
-        "vocals": "Vocals only (separated stems)"
+        "instrumental": "Everything but the vocals, drums included (separated tracks)",
+        "vocals": "Vocals only (separated stems)",
+        "instruments": "Bass, synths and other instruments: no drums, no vocals (separated tracks)"
       },
       "stems": {
         "idle": "Separated stems: not prepared yet.",
@@ -2003,8 +2005,17 @@
         "undo": "Ctrl+Z / Ctrl+Y: undo / redo an arrangement change.",
         "del": "Delete: remove the chosen clip.",
         "dbl": "Double-click a clip in the arrangement: see it again in the waveform.",
-        "edges": "White edges of a clip: shorten it; ↻ square: repeat it; “−” next to an empty lane: remove it."
-      }
+        "edges": "White edges of a clip: shorten it; dots at the top left and right: fade-in and fade-out length; ↻ square at the bottom right: repeat it; “−” next to an empty lane: remove it.",
+        "zoom": "Ctrl + wheel: zoom (on the red marker in the arrangement); wheel: scroll."
+      },
+      "stemsHow": "Separated tracks: only the passage used is computed (about 30 to 60 s for 8 bars the first time), then playback is instant. Everything is deleted when the window closes.",
+      "stemsBusy": "Separating the passage's tracks…",
+      "stemsProgress": "{{done}} / {{total}} 4-second pieces",
+      "stemsLeft": "about {{s}} s left",
+      "stemsDone": "Separated tracks ready: you can listen.",
+      "stemsFailed": "Separating the passage failed.",
+      "fadeInHandle": "Drag to lengthen or shorten the fade-in",
+      "fadeOutHandle": "Drag to lengthen or shorten the fade-out"
     },
     "vocalsTitle": "Detect vocals ({{count}} track(s))",
     "vocalsAbout": "Measures how much voice each track has and adds the “With vocals” or “Instrumental” tag.",

@@ -1882,14 +1882,16 @@
       "sources": {
         "full": "Son complet",
         "drums": "Batterie",
-        "instrumental": "Instrumental",
-        "vocals": "Voix"
+        "instrumental": "Instrumental + batterie",
+        "vocals": "Voix",
+        "instruments": "Instruments"
       },
       "sourceHint": {
         "full": "Le morceau tel quel",
         "drums": "Seulement la batterie (pistes séparées)",
-        "instrumental": "Tout sauf la voix (pistes séparées)",
-        "vocals": "Seulement la voix (pistes séparées)"
+        "instrumental": "Tout sauf la voix, batterie comprise (pistes séparées)",
+        "vocals": "Seulement la voix (pistes séparées)",
+        "instruments": "Basse, synthés et autres instruments : sans batterie ni voix (pistes séparées)"
       },
       "stems": {
         "idle": "Pistes séparées : pas encore préparées.",
@@ -2003,8 +2005,17 @@
         "undo": "Ctrl+Z / Ctrl+Y : annuler / rétablir un changement de l'arrangement.",
         "del": "Suppr : retirer l'extrait choisi.",
         "dbl": "Double-clic sur un extrait de l'arrangement : le revoir dans la forme d'onde.",
-        "edges": "Bords blancs d'un extrait : le raccourcir ; carré ↻ : le répéter ; « − » à côté d'une piste vide : la retirer."
-      }
+        "edges": "Bords blancs d'un extrait : le raccourcir ; ronds en haut à gauche et à droite : la longueur des fondus d'entrée et de sortie ; carré ↻ en bas à droite : le répéter ; « − » à côté d'une piste vide : la retirer.",
+        "zoom": "Ctrl + molette : zoom (sur le repère rouge dans l'arrangeur) ; molette : défiler."
+      },
+      "stemsHow": "Pistes séparées : seul le passage utilisé est calculé (environ 30 à 60 s pour 8 mesures la première fois), puis l'écoute est immédiate. Tout est effacé à la fermeture de la fenêtre.",
+      "stemsBusy": "Séparation des pistes du passage en cours…",
+      "stemsProgress": "{{done}} / {{total}} morceaux de 4 s",
+      "stemsLeft": "encore environ {{s}} s",
+      "stemsDone": "Pistes séparées prêtes : vous pouvez écouter.",
+      "stemsFailed": "La séparation du passage a échoué.",
+      "fadeInHandle": "Tirer pour allonger ou raccourcir le fondu d'entrée",
+      "fadeOutHandle": "Tirer pour allonger ou raccourcir le fondu de sortie"
     },
     "vocalsTitle": "Détecter les voix ({{count}} morceau(x))",
     "vocalsAbout": "Mesure la part de voix de chaque morceau et ajoute l'étiquette « Avec voix » ou « Instrumental ».",

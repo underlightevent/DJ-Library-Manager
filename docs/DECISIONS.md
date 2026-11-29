@@ -502,3 +502,14 @@ Nouveau champ écrit : le commentaire principal (ID3 COMM sans description, en U
 
 ### D-833 · DJ edit plus simple à prendre en main
 Rappel des trois étapes en haut, cadres numérotés, réglages rangés en groupes nommés. Défilement de la forme d'onde par une vraie barre de défilement (comme l'arrangeur). Aimantation propre à l'arrangeur (Mesure / Temps / Libre), indépendante de la sélection du haut. Arrangement vide au départ, avec modèles rapides (morceau entier, intro répétée, outro répétée) : l'intro répétée n'est plus imposée. Annuler / rétablir (100 étapes, Ctrl+Z / Ctrl+Y ; un glisser compte pour une étape s'il a changé quelque chose). Repère : début, ±1 mesure (Maj : 4), Début / Fin, y compris pendant l'écoute (elle reprend à la nouvelle position). « Retour en arrière / en avant rapide » a été compris comme ces deux fonctions à la fois (annuler / rétablir et recul / avance du repère).
+
+## Version 0.9.9 — Séparation par passages, arrangeur plus visuel
+
+### D-834 · Pistes séparées calculées par passages
+Le modèle Demucs rend toujours les 4 pistes ensemble : n'en demander qu'une ne serait pas plus rapide. Le gain vient de ne traiter que les fenêtres de 3,9 s qui couvrent les extraits utilisés (avec 0,5 s de marge), au lieu du morceau entier. Les 4 pistes sont gardées dans 4 fichiers de travail bruts (f32 stéréo 44,1 kHz, à zéro hors des passages calculés), de sorte que changer de son sur un passage déjà calculé est immédiat. Mesuré sur « On avance » : 43 s pour un passage de 16 s la première fois (chargement du modèle compris), contre 3 à 4 minutes pour le morceau entier ; ensuite instantané. Écoute, boucle et export calculent d'eux-mêmes ce qui manquerait. Progression envoyée à la fenêtre (`stems:progress`), bandeau en haut de la fenêtre avec temps restant, message « prêt » ou « échec » (avec « Réessayer »).
+
+### D-835 · Source « Instruments »
+Nouvelle origine d'extrait : basse + autres (ni batterie, ni voix). « Instrumental » est renommé « Instrumental + batterie » pour lever l'ambiguïté.
+
+### D-836 · Arrangeur plus visuel
+Chaque extrait affiche la forme d'onde en 3 bandes du morceau sur son passage (répétée) — y compris pour une piste séparée, dont la forme propre n'existe qu'une fois calculée : les kicks restent au même endroit, ce qui suffit pour caler. Pistes plus hautes (64 px). Zoom par Ctrl + molette comme sur la forme d'onde, le repère d'écoute gardant sa place à l'écran (au centre s'il était hors de vue) ; molette seule : défilement. Fondus réglables à la souris par des poignées aux coins du haut (au plus la moitié de l'extrait, calés sur les temps sauf en mode Libre), pente dessinée ; la poignée de répétition passe en bas à droite.
