@@ -547,3 +547,8 @@ Protection : un fichier d'export existant n'est remplacé que si son empreinte e
 Logo fourni par l'utilisateur (casque et onde aux couleurs violet → bleu → orange, fond transparent). Deux usages :
 - logo entier (recadré sur son contenu) : écran d'accueil, Notice, README ;
 - icône de l'application et de l'installateur : le casque et le départ des ondes, agrandis sur un carré arrondi sombre (la forme d'onde entière, très large, serait illisible en 16 à 32 px et le fond transparent disparaîtrait sur une barre des tâches claire). Fichier source : `src-tauri/icons/logo-source.png` ; tailles générées par `tauri icon` (Windows, macOS ; les dossiers Android et iOS générés sont retirés, sans usage).
+
+## Version 0.9.13 — Icône définitive
+
+### D-844 · Icône de l'application
+L'icône fournie ensuite par l'utilisateur (marque géométrique noire, deux carrés imbriqués) remplace celle tirée du logo au casque (D-843) : icône de l'application et de l'installateur sur un carré arrondi blanc (visible sur une barre des tâches claire ou sombre), et marque seule dans la barre latérale (passée en blanc en thème sombre). Le logo au casque reste le logo complet : écran d'accueil, Notice, README.

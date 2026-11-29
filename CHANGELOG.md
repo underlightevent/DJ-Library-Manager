@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.9.13 — Icône définitive (à valider)
+
+- Nouvelle icône de l'application et de l'installateur (marque géométrique) ; même marque dans la barre latérale. Le logo au casque reste sur l'écran d'accueil, la Notice et le README.
+
 ## 0.9.12 — Nouveau logo (à valider)
 
 - Nouveau logo : icône de l'application et de l'installateur, barre latérale, écran d'accueil, Notice.

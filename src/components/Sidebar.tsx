@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import appIcon from "../assets/icon-64.png";
+import appIcon from "../assets/mark.png";
 import { useDropTarget } from "../core/dnd";
 import {
   BarChart3,

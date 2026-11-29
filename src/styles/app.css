@@ -4809,3 +4809,9 @@ body.is-dragging * {
   height: auto;
   margin-bottom: var(--space-2);
 }
+.app-icon {
+  border-radius: 0;
+}
+:root[data-theme="dark"] .app-icon {
+  filter: invert(1);
+}
