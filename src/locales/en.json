@@ -223,7 +223,8 @@
     "futureName": "Name from template",
     "manualSearch": "Search online…",
     "wavWhy": "This is a Rekordbox limitation of the WAV format: the cover is saved in the file (other software and this app see it), but Rekordbox does not read it. In AIFF, the sound stays bit-identical and Rekordbox reads the cover.",
-    "wavConvert": "Convert to AIFF…"
+    "wavConvert": "Convert to AIFF…",
+    "wavShort": "WAV file: cover not read by Rekordbox"
   },
   "folders": {
     "title": "Library folders",
@@ -278,7 +279,8 @@
     "vocals": "Vocal detection",
     "drumsCache": "Preparing the drums (DJ edit)",
     "stemsCache": "Stem separation (DJ edit)",
-    "lyricsInstall": "Downloading the lyrics model"
+    "lyricsInstall": "Downloading the lyrics model",
+    "lyrics": "Searching lyrics"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -394,7 +396,8 @@
     "stems": "the stem separation",
     "convert": "the conversion",
     "bpmAuto": "the BPM found by analysis",
-    "lyrics": "the lyrics added to the comment"
+    "lyrics": "the lyrics added to the comment",
+    "genreRename": "the genre change"
   },
   "edit": {
     "saved_one": "Track updated",
@@ -468,7 +471,8 @@
     "stems": "Split vocals / instrumental…",
     "vocals": "Detect vocals",
     "usbCheck": "Check a USB drive…",
-    "bpmTap": "Tap the BPM of the playing track…"
+    "bpmTap": "Tap the BPM of the playing track…",
+    "analyzeAll": "Analyze…"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -2026,10 +2030,19 @@
     "lyricsInstalling": "Lyrics model download started (see tasks). Then run “Detect vocals” again.",
     "lyricsStarted": "Vocals, language and lyrics detection started on {{count}} track(s) (see tasks).",
     "lyricsWord": "Lyrics",
-    "lyricsReport": "Lyrics added to the comment of {{count}} track(s).",
-    "lyricsNotFound": "No reliable lyrics for {{count}} track(s) with vocals.",
+    "lyricsReport": "Lyrics found for {{count}} track(s), added to the comment and the detail.",
+    "lyricsNotFound": "No lyrics found for {{count}} track(s).",
     "lyricsLabel": "Lyrics",
-    "lyricsNone": "No lyrics recognised with certainty"
+    "lyricsNone": "No lyrics found online",
+    "lyricsSearch": "Search lyrics",
+    "lyricsAgain": "Search again",
+    "lyricsShow": "show lyrics",
+    "lyricsLangUnknown": "Language not recognised",
+    "lyricsInComment": "Also added to the file's “Comment” field (readable in Rekordbox).",
+    "lyricsNever": "Not searched yet",
+    "lyricsIsInstrumental": "Instrumental track (no lyrics)",
+    "lyricsInstrumental": "{{count}} instrumental track(s).",
+    "lyricsOffline": "Cannot search lyrics: no internet connection."
   },
   "rowMenu": {
     "label": "Track actions",
@@ -2059,5 +2072,48 @@
     "results_one": "{{count}} section found",
     "results_other": "{{count}} sections found",
     "none": "No section contains these words. Try a shorter word or a synonym."
+  },
+  "analyzeAll": {
+    "title": "Analyze ({{count}} track(s))",
+    "intro": "Tick the analyses to run: they start together, as background tasks (see tasks). The choice is kept for next time.",
+    "run": "Start the analyses",
+    "started": "Analyses started on {{count}} track(s): {{list}}.",
+    "alreadyRunning": "Already running: {{list}}.",
+    "vocalsNeedModel": "The separation model must be installed first (“Start” opens its installation).",
+    "kinds": {
+      "bpmKey": "BPM, key and energy",
+      "structure": "Structure (grid, sections, cues)",
+      "quality": "Audio quality (true lossless, cutoff)",
+      "loudness": "Perceived loudness (LUFS)",
+      "lyrics": "Lyrics (online search)",
+      "vocals": "Vocals or instrumental"
+    },
+    "hints": {
+      "bpmKey": "Writes BPM and key when missing (never over an existing value).",
+      "structure": "Bar grid, intro / chorus / outro, silences; also writes a missing BPM.",
+      "quality": "Finds fake lossless files and poor-quality MP3s.",
+      "loudness": "Measures loudness to level tracks.",
+      "lyrics": "Searches lyrics online (free LRCLIB database, artist and title only); adds them to the comment and the detail. A few seconds per track.",
+      "vocals": "“With vocals” / “Instrumental” tags, using the separation model (about 10 s per track)."
+    }
+  },
+  "genres": {
+    "title": "Genres",
+    "hint": "List of genres offered when typing. A typed genre that is not in the list is not written: the app offers to add it. Avoids duplicates (“House”, “house”, “Hous”).",
+    "newPlaceholder": "New genre",
+    "add": "Add",
+    "filter": "Filter",
+    "rename": "Rename",
+    "applyTracks": "also fix the {{count}} track(s)",
+    "count": "{{n}} track(s)",
+    "delete": "Remove",
+    "deleteHint": "Remove from the list (tracks keep their genre)",
+    "added": "Genre “{{name}}” in the list.",
+    "renamed": "Genre renamed in the list.",
+    "renamedApplied": "Genre renamed; {{count}} track(s) fixed (Ctrl+Z undoes).",
+    "deleted": "Genre “{{name}}” removed from the list.",
+    "empty": "No genre in the list.",
+    "unknown": "“{{name}}” is not in the genre list (Settings › Genres): nothing was written.",
+    "addAndApply": "Add and apply it"
   }
 }

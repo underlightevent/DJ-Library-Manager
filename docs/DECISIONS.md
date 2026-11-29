@@ -513,3 +513,17 @@ Nouvelle origine d'extrait : basse + autres (ni batterie, ni voix). « Instrumen
 
 ### D-836 · Arrangeur plus visuel
 Chaque extrait affiche la forme d'onde en 3 bandes du morceau sur son passage (répétée) — y compris pour une piste séparée, dont la forme propre n'existe qu'une fois calculée : les kicks restent au même endroit, ce qui suffit pour caler. Pistes plus hautes (64 px). Zoom par Ctrl + molette comme sur la forme d'onde, le repère d'écoute gardant sa place à l'écran (au centre s'il était hors de vue) ; molette seule : défilement. Fondus réglables à la souris par des poignées aux coins du haut (au plus la moitié de l'extrait, calés sur les temps sauf en mode Libre), pente dessinée ; la poignée de répétition passe en bas à droite.
+
+## Version 0.9.10 — Analyse unique, paroles en ligne, genres
+
+### D-837 · Une seule fenêtre d'analyse
+« … › Analyser… » remplace les actions séparées (BPM / tonalité, volume, structure, voix) et ajoute la qualité audio et les paroles : cases à cocher, lancées ensemble (chaque analyse reste une tâche de fond distincte, avec sa propre garde « déjà en cours »). Choix gardé dans le navigateur intégré (préférence d'affichage). Les boutons rapides du panneau de détail (qualité, structure) restent.
+
+### D-838 · Paroles cherchées en ligne au lieu de la transcription
+La transcription par Whisper (0.9.8–0.9.9) est retirée : lente (2 à 6 minutes par morceau) et imparfaite sur le chant. Les paroles sont cherchées dans LRCLIB (lrclib.net : base libre et gratuite, sans clé, recherche par titre et artiste ; réponse en environ 1 s, mise en cache 30 jours comme les autres sources). Seuls l'artiste principal et le titre sans version sont envoyés. Résultat retenu : même titre (sans parenthèses, crochets ni « feat. ») et même artiste ; paroles non vides en priorité, sinon « instrumental » si la base l'indique. Langue déduite du texte par les mots les plus courants (7 langues : français, anglais, espagnol, allemand, italien, portugais, néerlandais ; « non reconnue » sinon). Paroles gardées dans une table dédiée (migration 15), affichées dans le détail même si l'écriture du fichier a échoué, et ajoutées au commentaire (règles de D-832, paroles mises sur une ligne avec « / »). Le dossier de l'ancien modèle de transcription (~250 Mo), s'il existe, est effacé à la première recherche. Raison de l'absence des paroles dans le détail en 0.9.8 : elles n'étaient affichées qu'avec une analyse de voix valide pour le fichier exact ; désormais, ligne « Paroles » toujours présente (avec « Chercher les paroles »).
+
+### D-839 · Catalogue des genres
+Table `genres` (nom unique sans tenir compte des majuscules), remplie à la migration avec les genres de la bibliothèque, l'écriture la plus fréquente gardée. Réglages › Genres : ajouter, renommer / fusionner (option : corriger les tags des morceaux qui portent l'ancien nom, en une action annulable), retirer (les morceaux gardent leur genre). Saisie manuelle dans le détail : l'écriture du catalogue est appliquée (comparaison sans majuscules ni accents) ; un genre absent n'est pas écrit, un message propose de l'ajouter puis de l'appliquer. Les genres venus des recherches en ligne ne passent pas par le catalogue (à voir : docs/IDEES.md).
+
+### D-840 · Note WAV réduite
+Une ligne courte avec l'icône ⓘ ; explication et bouton « Convertir en AIFF… » au clic seulement.

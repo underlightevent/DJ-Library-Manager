@@ -52,6 +52,13 @@ Résumé :
 - Usage : le contenu (dont les pochettes) ne peut servir qu'à **promouvoir** le contenu de l'iTunes Store (« for the purposes of promoting the subject of the Promo Content »), près d'un badge « Download on iTunes ». Récupérer des pochettes pour taguer ses propres fichiers ne fait pas partie des usages prévus.
 - Dans l'application : **désactivée par défaut**, même logique que Deezer.
 
+## LRCLIB (paroles)
+
+- Page : [lrclib.net](https://lrclib.net) — base de paroles libre et gratuite, sans clé ni compte.
+- Appel : `/api/search?track_name=…&artist_name=…` (titre sans version, artiste principal) ; rien d'autre n'est envoyé. En-tête User-Agent de l'application, comme pour les autres sources.
+- Débit : aucun chiffre trouvé ; l'application se limite à 1 requête par seconde (valeur par défaut) et garde les réponses 30 jours en cache.
+- Dans l'application : seulement quand l'utilisateur lance « Paroles » (Analyser… ou bouton du détail). Les conditions d'utilisation détaillées n'ont pas pu être lues automatiquement (page qui demande JavaScript) : à vérifier sur le site.
+
 ## Points à confirmer par l'utilisateur
 
 1. **Contact du User-Agent MusicBrainz** : réglage « Contact » (Réglages › Recherche en ligne), vide par défaut. L'application n'envoie aucune information sur l'utilisateur ou le projet sans qu'il l'ait saisie. Proposition : l'adresse publique du dépôt GitHub du projet. Tant que le champ est vide, MusicBrainz reste utilisable mais peut ralentir ou refuser les requêtes.

@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.10 — Analyse unique, paroles en ligne, genres (à valider)
+
+- « Analyser… » : une seule fenêtre pour toutes les analyses (BPM et tonalité, structure, qualité, volume, paroles, voix), au choix.
+- Paroles : cherchées sur internet (LRCLIB) au lieu de la transcription par IA ; visibles dans le détail (ligne Paroles) et ajoutées au commentaire ; message quand rien n'est trouvé.
+- Réglages › Genres : liste des genres ; la saisie utilise la liste et refuse les doublons.
+- Note WAV du détail réduite à une ligne (détails au clic sur ⓘ).
+
 ## 0.9.9 — Séparation par passages, arrangeur plus visuel (à valider)
 
 - DJ edit : les pistes séparées ne sont calculées que sur les passages utilisés (quelques dizaines de secondes au lieu de plusieurs minutes), avec un bandeau d'avancement et un message de fin bien visibles.

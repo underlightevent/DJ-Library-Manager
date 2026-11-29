@@ -361,6 +361,24 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE vocals ADD COLUMN language TEXT;
     ALTER TABLE vocals ADD COLUMN lang_conf REAL;
     ALTER TABLE vocals ADD COLUMN lyrics TEXT;",
+    // 15 — Paroles trouvées en ligne ; catalogue des genres (rempli avec ceux de la
+    // bibliothèque, l'écriture la plus fréquente d'abord).
+    "CREATE TABLE lyrics (
+        track_id     INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        found        INTEGER NOT NULL,
+        instrumental INTEGER NOT NULL DEFAULT 0,
+        language     TEXT,
+        text         TEXT,
+        source       TEXT,
+        searched_at  INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE TABLE genres (
+        name       TEXT PRIMARY KEY COLLATE NOCASE,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    INSERT OR IGNORE INTO genres (name)
+        SELECT trim(genre) FROM tracks WHERE genre IS NOT NULL AND trim(genre) <> ''
+        GROUP BY trim(genre) ORDER BY COUNT(*) DESC;",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

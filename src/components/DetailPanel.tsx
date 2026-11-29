@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
-import { langName, lyricsGet, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
+import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
 import { onEvent, type TrackRow } from "../core/library";
 import type { Changes, EditableField } from "../core/edit";
@@ -168,13 +168,14 @@ function StructureLine({ row }: { row: TrackRow }) {
   );
 }
 
-/** Ligne « Paroles » du détail (langue, puis le texte en dépliant), seulement si le morceau a
- * été retranscrit par la détection des voix. */
+/** Paroles du morceau (recherche en ligne) : langue, texte à déplier, ou bouton pour chercher. */
 function LyricsInfo({ row, label }: { row: TrackRow; label: string }) {
   const { t, i18n } = useTranslation();
-  const [l, setL] = useState<Lyrics | null>(null);
+  const [l, setL] = useState<Lyrics | null | undefined>(undefined);
   const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
   useEffect(() => onEvent("library:changed", () => setTick((n) => n + 1)), []);
+  useEffect(() => onEvent("lyrics:report", () => setBusy(false)), []);
   useEffect(() => {
     let alive = true;
     void lyricsGet(row.id)
@@ -184,20 +185,34 @@ function LyricsInfo({ row, label }: { row: TrackRow; label: string }) {
       alive = false;
     };
   }, [row.id, tick]);
-  if (!l) return null;
+  if (l === undefined) return null;
+  const search = () => {
+    setBusy(true);
+    void lyricsSearch([row.id], { word: t("prep.lyricsWord"), names: Object.fromEntries(LYRICS_LANGS.map((c) => [c, langName(c, i18n.language)])) });
+  };
+  const again = (
+    <button className="btn btn-small" disabled={busy || !row.online} onClick={search}>
+      {busy ? t("prep.working") : l ? t("prep.lyricsAgain") : t("prep.lyricsSearch")}
+    </button>
+  );
   return (
     <div>
       <dt>{label}</dt>
       <dd>
-        {l.language ? (
+        {l?.found ? (
           <details className="lyrics-line">
             <summary>
-              {langName(l.language, i18n.language)} <span className="muted small">({Math.round(l.confidence * 100)} %)</span>
+              {l.language ? langName(l.language, i18n.language) : t("prep.lyricsLangUnknown")} <span className="muted small">· {t("prep.lyricsShow")}</span>
             </summary>
             <p className="small">{l.text}</p>
+            <p className="hint small">{t("prep.lyricsInComment")}</p>
+            {again}
           </details>
         ) : (
-          <span className="muted small">{t("prep.lyricsNone")}</span>
+          <span className="quality-line">
+            <span className="muted small">{!l ? t("prep.lyricsNever") : l.instrumental ? t("prep.lyricsIsInstrumental") : t("prep.lyricsNone")}</span>
+            {again}
+          </span>
         )}
       </dd>
     </div>
@@ -428,6 +443,7 @@ function CoverBox(props: { rows: TrackRow[]; revision: number; onPick: () => voi
 }
 
 export function DetailPanel(p: Props) {
+  const [wavOpen, setWavOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const rows = p.selected;
@@ -469,10 +485,18 @@ export function DetailPanel(p: Props) {
       {rows.length > 1 && <p className="detail-count">{t("detail.multiple", { count: p.selectionSize })}</p>}
       {offline && <p className="note-info"><Info size={14} aria-hidden /> {t("detail.offlineReadOnly")}</p>}
       {single?.format === "wav" && (
-        <p className="note-info">
-          <Info size={14} aria-hidden /> {t("badges.wav")} {t("detail.wavWhy")}{" "}
-          <button className="btn btn-small" onClick={p.onConvert}>{t("detail.wavConvert")}</button>
-        </p>
+        <div className="note-wav">
+          <button className="icon-btn" aria-expanded={wavOpen} onClick={() => setWavOpen((o) => !o)} title={t("detail.wavShort")} aria-label={t("detail.wavShort")}>
+            <Info size={14} aria-hidden />
+          </button>
+          <span className="small muted">{t("detail.wavShort")}</span>
+          {wavOpen && (
+            <p className="note-info small">
+              {t("badges.wav")} {t("detail.wavWhy")}{" "}
+              <button className="btn btn-small" onClick={p.onConvert}>{t("detail.wavConvert")}</button>
+            </p>
+          )}
+        </div>
       )}
       {single?.status === "unreadable" && <p className="note-info text-error">{single.error ?? t("badges.unreadable")}</p>}
 

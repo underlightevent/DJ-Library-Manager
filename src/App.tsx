@@ -17,7 +17,6 @@ import {
   imageData,
   historyApply,
   isImagePath,
-  libraryGenres,
   pickImage,
   tracksEdit,
   tracksEditEach,
@@ -60,16 +59,17 @@ import { WatchView } from "./components/WatchView";
 import { PlaylistsView } from "./components/PlaylistsView";
 import { AddToPlaylistDialog, ConvertDialog } from "./components/Phase4Dialogs";
 import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialogs";
-import { SimilarDialog, StemsDialog, UsbCheckDialog, VocalsDialog, prepError } from "./components/PrepDialogs";
+import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
+import { AnalyzeDialog } from "./components/AnalyzeDialog";
+import { catalogGenre, genreAdd, genresList } from "./core/genres";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
 import { HelpView } from "./components/HelpView";
 import { BpmTapDialog } from "./components/BpmTapDialog";
-import { stemsStatus, structureRun, transitionPlay, type LyricsReport } from "./core/prep";
+import { transitionPlay, type LyricsReport } from "./core/prep";
 import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
-import { analysisRun, loudnessRun } from "./core/djtools";
 import { Modal } from "./components/Modal";
 import { exportM3u, openReleasePage, pickSave, playlistRemove, rekordboxStatus, updateCheck, type Playlist } from "./core/rekordbox";
 
@@ -255,7 +255,11 @@ export default function App() {
   }, [selection, lib.ids, revision]);
   const [genres, setGenres] = useState<string[]>([]);
   useEffect(() => {
-    void libraryGenres().then(setGenres).catch(() => {});
+    const load = () => void genresList().then((l) => setGenres(l.map((g) => g.name))).catch(() => {});
+    load();
+    // Liste modifiée dans Réglages › Genres.
+    window.addEventListener("genres:changed", load);
+    return () => window.removeEventListener("genres:changed", load);
   }, [lib.ids]);
 
   const describeFailures = useCallback(
@@ -386,7 +390,7 @@ export default function App() {
   const [usbIds, setUsbIds] = useState<number[] | null>(null);
   // Phase 8 : outils de préparation.
   const [prepDialog, setPrepDialog] = useState<{ kind: "similar" | "djedit" | "stems"; row: TrackRow | null } | null>(null);
-  const [vocalsIds, setVocalsIds] = useState<number[] | null>(null);
+  const [analyzeIds, setAnalyzeIds] = useState<number[] | null>(null);
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
   const [bpmTapOpen, setBpmTapOpen] = useState(false);
   // Fichiers créés (DJ edit, séparation) : sélectionnés et montrés dans la bibliothèque.
@@ -422,7 +426,9 @@ export default function App() {
   useEffect(
     () =>
       onEvent<LyricsReport>("lyrics:report", (r) => {
+        if (r.offline) return toast.show(t("prep.lyricsOffline"), undefined, "error");
         const parts = [t("prep.lyricsReport", { count: r.written.length })];
+        if (r.instrumental.length) parts.push(t("prep.lyricsInstrumental", { count: r.instrumental.length }));
         if (r.notFound.length) parts.push(t("prep.lyricsNotFound", { count: r.notFound.length }));
         toast.show(parts.join(" "), r.notFound.length ? { label: t("analysis.reportShow"), run: () => selectCreated(r.notFound) } : undefined);
       }),
@@ -587,27 +593,10 @@ export default function App() {
     // ---------- Phase 6 ----------
     { id: "tags", label: t("actions.tags"), disabled: selection.size === 0, run: () => setTagsRows(selectedRows) },
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
-    {
-      id: "analyze",
-      label: t("actions.analyze"),
-      disabled: selection.size === 0,
-      run: async () => toast.show((await analysisRun([...selection])) ? t("analysis.startedSelection") : t("analysis.already")),
-    },
-    {
-      id: "loudness",
-      label: t("actions.loudness"),
-      disabled: selection.size === 0,
-      run: async () => toast.show((await loudnessRun([...selection])) ? t("loudness.started") : t("loudness.already")),
-    },
+    { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
     { id: "remaster", label: t("actions.remaster"), disabled: selection.size === 0, run: () => setView("remaster") },
     { id: "dates", label: t("actions.repairDates"), disabled: selection.size === 0, run: () => setDatesIds([...selection]) },
     // ---------- Phase 8 ----------
-    {
-      id: "structure",
-      label: t("actions.structure"),
-      disabled: selection.size === 0,
-      run: async () => toast.show((await structureRun([...selection])) ? t("prep.structureStarted") : t("prep.structureBusy")),
-    },
     { id: "similar", label: t("actions.similar"), disabled: selection.size !== 1, run: () => setPrepDialog({ kind: "similar", row: selectedRows[0] ?? null }) },
     {
       id: "transition",
@@ -626,16 +615,6 @@ export default function App() {
     },
     { id: "djedit", label: t("actions.djedit"), disabled: selection.size !== 1, run: () => setPrepDialog({ kind: "djedit", row: selectedRows[0] ?? null }) },
     { id: "stems", label: t("actions.stems"), disabled: selection.size !== 1, run: () => setPrepDialog({ kind: "stems", row: selectedRows[0] ?? null }) },
-    {
-      id: "vocals",
-      label: t("actions.vocals"),
-      disabled: selection.size === 0,
-      run: async () => {
-        const st = await stemsStatus();
-        if (!st.installed) return setPrepDialog({ kind: "stems", row: null });
-        setVocalsIds([...selection]);
-      },
-    },
     { id: "usbcheck", label: t("actions.usbCheck"), run: () => setUsbCheckOpen(true) },
     { id: "bpmtap", label: t("actions.bpmTap"), run: () => setBpmTapOpen(true) },
   ];
@@ -1152,7 +1131,27 @@ export default function App() {
             selectionSize={selection.size}
             keyNotation={keyNotation}
             genres={genres}
-            onEdit={(c) => void applyEdit([...selection], c)}
+            onEdit={(c) => {
+              // Genre saisi : écriture du catalogue ; genre inconnu : proposé à l'ajout, pas écrit.
+              if (typeof c.genre === "string") {
+                const known = catalogGenre(c.genre, genres);
+                if (!known) {
+                  const name = c.genre.trim();
+                  const ids = [...selection];
+                  toast.show(t("genres.unknown", { name }), {
+                    label: t("genres.addAndApply"),
+                    run: () =>
+                      void genreAdd(name).then((kept) => {
+                        void genresList().then((l) => setGenres(l.map((g) => g.name)));
+                        void applyEdit(ids, { ...c, genre: kept });
+                      }),
+                  });
+                  return;
+                }
+                c = { ...c, genre: known };
+              }
+              void applyEdit([...selection], c);
+            }}
             onLock={(f, l) => void lockFields(f, l)}
             onPickCover={() => void pickCover()}
             onPasteCover={() => void pasteCover()}
@@ -1298,13 +1297,13 @@ export default function App() {
         />
       )}
       {prepDialog?.kind === "stems" && <StemsDialog row={prepDialog.row} onClose={() => setPrepDialog(null)} onToast={toast.show} />}
-      {vocalsIds && (
-        <VocalsDialog
-          ids={vocalsIds}
-          onClose={() => setVocalsIds(null)}
+      {analyzeIds && (
+        <AnalyzeDialog
+          ids={analyzeIds}
+          onClose={() => setAnalyzeIds(null)}
           onToast={toast.show}
           onNeedStems={() => {
-            setVocalsIds(null);
+            setAnalyzeIds(null);
             setPrepDialog({ kind: "stems", row: null });
           }}
         />

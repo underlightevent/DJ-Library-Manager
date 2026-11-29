@@ -9,6 +9,7 @@ import { RekordboxSettings } from "./RekordboxSettings";
 import { WatchSettings } from "./WatchSettings";
 import { ToolsSettings } from "./ToolsSettings";
 import { TitleFormatSettings } from "./TitleFormatSettings";
+import { GenresSettings } from "./GenresSettings";
 
 export interface SettingsProps {
   theme: ThemeSetting;
@@ -200,6 +201,8 @@ export function SettingsView(p: SettingsProps) {
       <WatchSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 
       <ToolsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
+
+      <GenresSettings onToast={p.onToast} />
 
       <section>
         <h2>{t("settings.database")}</h2>

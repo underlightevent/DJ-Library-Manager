@@ -4676,3 +4676,73 @@ body.is-dragging * {
   border-bottom-left-radius: 0;
   border-top-left-radius: 6px;
 }
+
+/* 0.9.10 : analyse unique, genres, note WAV */
+.analyze-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.analyze-item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.analyze-item.on {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+}
+.analyze-item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.genre-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.genre-list li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 4px var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.genre-list li:last-child {
+  border-bottom: none;
+}
+.genre-list li.editing {
+  flex-wrap: wrap;
+}
+.note-wav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.note-wav .note-info {
+  flex-basis: 100%;
+  margin: 0;
+}
+.note-wav {
+  flex-wrap: nowrap;
+}
+.note-wav > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-wav:has(.note-info) {
+  flex-wrap: wrap;
+}

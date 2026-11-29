@@ -11,12 +11,6 @@ import {
   setGenerate,
   similarTracks,
   stemsInstall,
-  lyricsInstall,
-  lyricsStatus,
-  langName,
-  LYRICS_LANGS,
-  vocalsDetect,
-  type LyricsStatus,
   stemsSeparate,
   stemsStatus,
   transitionPlay,
@@ -115,65 +109,6 @@ export function SimilarDialog({ id, onClose, onPlay, onToast }: { id: number; on
           );
         })}
       </div>
-    </Modal>
-  );
-}
-
-/** Détection des voix ; en option, langue et paroles (ajoutées au commentaire). */
-export function VocalsDialog({ ids, onClose, onToast, onNeedStems }: { ids: number[]; onClose: () => void; onToast: Toast; onNeedStems: () => void }) {
-  const { t, i18n } = useTranslation();
-  const [withLyrics, setWithLyrics] = useState(false);
-  const [lst, setLst] = useState<LyricsStatus | null>(null);
-  useEffect(() => {
-    void lyricsStatus().then(setLst);
-  }, []);
-  const install = async () => {
-    onToast((await lyricsInstall()) ? t("prep.lyricsInstalling") : t("prep.stemsBusy"));
-    onClose();
-  };
-  const run = async () => {
-    const st = await stemsStatus();
-    if (!st.installed) return onNeedStems();
-    const opts = withLyrics ? { word: t("prep.lyricsWord"), names: Object.fromEntries(LYRICS_LANGS.map((c) => [c, langName(c, i18n.language)])) } : undefined;
-    try {
-      onToast((await vocalsDetect(ids, t("prep.tagVocals"), t("prep.tagInstrumental"), opts)) ? t(withLyrics ? "prep.lyricsStarted" : "prep.vocalsStarted", { count: ids.length }) : t("prep.stemsBusy"));
-      onClose();
-    } catch (e) {
-      onToast(prepError(t, e), undefined, "error");
-    }
-  };
-  const needModel = withLyrics && lst != null && !lst.installed;
-  return (
-    <Modal
-      title={t("prep.vocalsTitle", { count: ids.length })}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          {needModel ? (
-            <button className="btn btn-primary" onClick={() => void install()}>
-              <Download size={16} aria-hidden /> {t("prep.stemsDownload", { size: formatSize(lst.downloadBytes, i18n.language) })}
-            </button>
-          ) : (
-            <button className="btn btn-primary" onClick={() => void run()}>
-              <Sparkles size={16} aria-hidden /> {t("prep.vocalsRun")}
-            </button>
-          )}
-        </>
-      }
-    >
-      <p>{t("prep.vocalsAbout")}</p>
-      <label className="checks">
-        <span>
-          <input type="checkbox" checked={withLyrics} onChange={(e) => setWithLyrics(e.target.checked)} /> <strong>{t("prep.lyricsOption")}</strong>
-        </span>
-      </label>
-      {withLyrics && (
-        <>
-          <p className="hint">{t("prep.lyricsAbout")}</p>
-          {needModel && <p className="hint">{t("prep.lyricsConsent", { size: formatSize(lst.downloadBytes, i18n.language) })}</p>}
-        </>
-      )}
     </Modal>
   );
 }

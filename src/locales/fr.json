@@ -223,7 +223,8 @@
     "futureName": "Nom selon le modèle",
     "manualSearch": "Rechercher en ligne…",
     "wavWhy": "C'est une limite de Rekordbox pour le format WAV : la pochette est bien enregistrée dans le fichier (les autres logiciels et l'application la voient), mais Rekordbox ne la lit pas. En AIFF, le son reste identique au bit près et Rekordbox lit la pochette.",
-    "wavConvert": "Convertir en AIFF…"
+    "wavConvert": "Convertir en AIFF…",
+    "wavShort": "Fichier WAV : pochette non lue par Rekordbox"
   },
   "folders": {
     "title": "Dossiers de la bibliothèque",
@@ -278,7 +279,8 @@
     "vocals": "Détection des voix",
     "drumsCache": "Préparation de la batterie (DJ edit)",
     "stemsCache": "Séparation des pistes (DJ edit)",
-    "lyricsInstall": "Téléchargement du modèle de paroles"
+    "lyricsInstall": "Téléchargement du modèle de paroles",
+    "lyrics": "Recherche des paroles"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -394,7 +396,8 @@
     "stems": "la séparation des pistes",
     "convert": "la conversion",
     "bpmAuto": "le BPM trouvé par l'analyse",
-    "lyrics": "les paroles ajoutées au commentaire"
+    "lyrics": "les paroles ajoutées au commentaire",
+    "genreRename": "le changement de genre"
   },
   "edit": {
     "saved_one": "Morceau modifié",
@@ -468,7 +471,8 @@
     "stems": "Séparer voix / instrumental…",
     "vocals": "Détecter les voix",
     "usbCheck": "Contrôler une clé USB…",
-    "bpmTap": "Taper le BPM du morceau en lecture…"
+    "bpmTap": "Taper le BPM du morceau en lecture…",
+    "analyzeAll": "Analyser…"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -2026,10 +2030,19 @@
     "lyricsInstalling": "Téléchargement du modèle de paroles lancé (voir les tâches). Relancez ensuite « Détecter les voix ».",
     "lyricsStarted": "Détection des voix, de la langue et des paroles lancée sur {{count}} morceau(x) (voir les tâches).",
     "lyricsWord": "Paroles",
-    "lyricsReport": "Paroles ajoutées au commentaire de {{count}} morceau(x).",
-    "lyricsNotFound": "Aucune parole sûre pour {{count}} morceau(x) avec voix.",
+    "lyricsReport": "Paroles trouvées pour {{count}} morceau(x), ajoutées au commentaire et au détail.",
+    "lyricsNotFound": "Aucune parole trouvée pour {{count}} morceau(x).",
     "lyricsLabel": "Paroles",
-    "lyricsNone": "Aucune parole reconnue avec certitude"
+    "lyricsNone": "Aucune parole trouvée en ligne",
+    "lyricsSearch": "Chercher les paroles",
+    "lyricsAgain": "Chercher à nouveau",
+    "lyricsShow": "voir les paroles",
+    "lyricsLangUnknown": "Langue non reconnue",
+    "lyricsInComment": "Aussi ajoutées au champ « Commentaire » du fichier (lisible dans Rekordbox).",
+    "lyricsNever": "Pas encore cherchées",
+    "lyricsIsInstrumental": "Morceau instrumental (sans paroles)",
+    "lyricsInstrumental": "{{count}} morceau(x) instrumental(aux).",
+    "lyricsOffline": "Recherche des paroles impossible : pas de connexion internet."
   },
   "rowMenu": {
     "label": "Actions sur les morceaux",
@@ -2059,5 +2072,48 @@
     "results_one": "{{count}} rubrique trouvée",
     "results_other": "{{count}} rubriques trouvées",
     "none": "Aucune rubrique ne contient ces mots. Essayez un mot plus court ou un synonyme."
+  },
+  "analyzeAll": {
+    "title": "Analyser ({{count}} morceau(x))",
+    "intro": "Cochez les analyses à faire : elles se lancent ensemble, en tâches de fond (voir les tâches). Le choix est gardé pour la prochaine fois.",
+    "run": "Lancer les analyses",
+    "started": "Analyses lancées sur {{count}} morceau(x) : {{list}}.",
+    "alreadyRunning": "Déjà en cours : {{list}}.",
+    "vocalsNeedModel": "Il faut d'abord installer le modèle de séparation (« Lancer » ouvre son installation).",
+    "kinds": {
+      "bpmKey": "BPM, tonalité et énergie",
+      "structure": "Structure (grille, sections, repères)",
+      "quality": "Qualité audio (vrai sans perte, coupure)",
+      "loudness": "Volume perçu (LUFS)",
+      "lyrics": "Paroles (recherche en ligne)",
+      "vocals": "Voix ou instrumental"
+    },
+    "hints": {
+      "bpmKey": "Écrit le BPM et la tonalité quand ils manquent (jamais à la place d'une valeur existante).",
+      "structure": "Grille de mesures, intro / refrain / outro, silences ; écrit aussi le BPM manquant.",
+      "quality": "Repère les faux fichiers sans perte et les MP3 de mauvaise qualité.",
+      "loudness": "Mesure le volume pour égaliser les morceaux.",
+      "lyrics": "Cherche les paroles sur internet (base libre LRCLIB, artiste et titre seulement) ; les ajoute au commentaire et au détail. Quelques secondes par morceau.",
+      "vocals": "Étiquettes « Avec voix » / « Instrumental », par le modèle de séparation (environ 10 s par morceau)."
+    }
+  },
+  "genres": {
+    "title": "Genres",
+    "hint": "Liste des genres proposés à la saisie. Un genre tapé qui n'est pas dans la liste n'est pas écrit : l'application propose de l'ajouter. Évite les doublons (« House », « house », « Hous »).",
+    "newPlaceholder": "Nouveau genre",
+    "add": "Ajouter",
+    "filter": "Filtrer",
+    "rename": "Renommer",
+    "applyTracks": "corriger aussi les {{count}} morceau(x)",
+    "count": "{{n}} morceau(x)",
+    "delete": "Retirer",
+    "deleteHint": "Retirer de la liste (les morceaux gardent leur genre)",
+    "added": "Genre « {{name}} » dans la liste.",
+    "renamed": "Genre renommé dans la liste.",
+    "renamedApplied": "Genre renommé ; {{count}} morceau(x) corrigé(s) (Ctrl+Z annule).",
+    "deleted": "Genre « {{name}} » retiré de la liste.",
+    "empty": "Aucun genre dans la liste.",
+    "unknown": "« {{name}} » n'est pas dans la liste des genres (Réglages › Genres) : rien n'a été écrit.",
+    "addAndApply": "L'ajouter et l'appliquer"
   }
 }

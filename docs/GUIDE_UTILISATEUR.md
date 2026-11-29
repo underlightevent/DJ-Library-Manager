@@ -81,6 +81,8 @@ Le son n'est jamais modifié. L'application écrit dans une copie, relit cette c
 
 ### Fichiers WAV et Rekordbox
 
+Dans le panneau de détail, un WAV montre une ligne courte « Fichier WAV : pochette non lue par Rekordbox » ; cliquez sur l'icône ⓘ pour l'explication et le bouton **Convertir en AIFF…**.
+
 Pourquoi le message « Rekordbox lira titre, artiste… mais pas la pochette » sur un WAV ? C'est une limite de Rekordbox : il ne lit pas la pochette d'un fichier WAV, même si elle y est bien enregistrée (l'application et les autres logiciels la voient). Le bouton **Convertir en AIFF…** à côté du message règle le problème : en AIFF, le son reste identique au bit près et Rekordbox lit la pochette.
 Les WAV reçoivent deux blocs de tags identiques (RIFF INFO, lu par Rekordbox, et ID3). Rekordbox n'affiche que titre, artiste, album, genre et commentaire d'un WAV, et **pas la pochette**.
 
@@ -284,11 +286,11 @@ L'écran **Sets** prépare l'ordre d'une soirée.
 
 ## Préparation avancée
 
-**Structure et repères.** Le panneau de détail montre, pour chaque morceau analysé, son tempo, la netteté de la grille (« grille incertaine » quand le rythme est peu régulier ou que le tag n'a pas de BPM), les silences au début et à la fin, et une bande colorée des sections : intro (gris), montée (orange), drop (violet), break (turquoise), outro. La même bande et les repères A à D s'affichent sur la forme d'onde du lecteur. Pour analyser : **… › Analyser la structure**, ou **Réglages › Préparation avancée › Analyser toute la bibliothèque** (environ une demi-seconde par morceau, rien n'est écrit dans les fichiers).
+**Structure et repères.** Le panneau de détail montre, pour chaque morceau analysé, son tempo, la netteté de la grille (« grille incertaine » quand le rythme est peu régulier ou que le tag n'a pas de BPM), les silences au début et à la fin, et une bande colorée des sections : intro (gris), montée (orange), drop (violet), break (turquoise), outro. La même bande et les repères A à D s'affichent sur la forme d'onde du lecteur. Pour analyser : **… › Analyser…** (case « Structure »), ou **Réglages › Préparation avancée › Analyser toute la bibliothèque** (environ une demi-seconde par morceau, rien n'est écrit dans les fichiers).
 
 **Repères dans Rekordbox.** Dans **Réglages › Préparation avancée**, « Repères dans l'export Rekordbox » ajoute la grille et les repères proposés à l'export XML. Désactivé par défaut : pour un morceau déjà dans Rekordbox, l'import peut remplacer vos propres repères. Essayez d'abord sur une copie et sauvegardez Rekordbox.
 
-**BPM et tonalité.** Après l'analyse BPM / tonalité (… › Analyser), le BPM et la tonalité trouvés sont écrits automatiquement dans les morceaux qui n'en ont pas (jamais à la place d'une valeur existante ; Ctrl+Z annule) ; l'analyse de structure écrit aussi le BPM quand sa grille est nette. À la fin, un message dit combien de valeurs ont été ajoutées et combien sont introuvables, avec « Voir ces morceaux ». La tonalité trouvée est juste environ 6 fois sur 10 : vérifiez-la à l'oreille si besoin. Si l'analyse n'est pas sûre, utilisez l'**outil BPM** : lancez le morceau, cliquez sur **BPM** dans le lecteur du bas, tapez en rythme sur le gros bouton (ou Espace) ; le BPM s'affiche et s'affine à chaque tap ; ÷ 2 / × 2 si vous tapez à la moitié ou au double ; **Enregistrer le BPM** l'écrit dans le morceau en lecture.
+**BPM et tonalité.** Après l'analyse BPM / tonalité (**… › Analyser…**), le BPM et la tonalité trouvés sont écrits automatiquement dans les morceaux qui n'en ont pas (jamais à la place d'une valeur existante ; Ctrl+Z annule) ; l'analyse de structure écrit aussi le BPM quand sa grille est nette. À la fin, un message dit combien de valeurs ont été ajoutées et combien sont introuvables, avec « Voir ces morceaux ». La tonalité trouvée est juste environ 6 fois sur 10 : vérifiez-la à l'oreille si besoin. Si l'analyse n'est pas sûre, utilisez l'**outil BPM** : lancez le morceau, cliquez sur **BPM** dans le lecteur du bas, tapez en rythme sur le gros bouton (ou Espace) ; le BPM s'affiche et s'affine à chaque tap ; ÷ 2 / × 2 si vous tapez à la moitié ou au double ; **Enregistrer le BPM** l'écrit dans le morceau en lecture.
 
 **Morceaux similaires.** Bouton **Similaires** du panneau de détail : les morceaux les plus proches (tempo, tonalité compatible, énergie, genre, couleur du son). ▶ écoute, ⇄ essaie l'enchaînement.
 
@@ -320,8 +322,13 @@ Après une séparation (instrumental, acapella, 4 pistes), les nouveaux fichiers
 
 **Séparer voix / instrumental.** Bouton **Séparer** : instrumental, acapella, les deux, ou les 4 pistes (batterie, basse, autres, voix). La première fois, l'application propose de télécharger le moteur et le modèle (environ 220 Mo, vérifiés) ; rien n'est envoyé sur internet, le calcul se fait sur l'ordinateur (1 à 3 minutes par morceau). Les résultats sont de nouveaux fichiers WAV à côté de l'original.
 
-**Détecter les voix.** **… › Détecter les voix** sur une sélection : étiquettes « Avec voix » ou « Instrumental » (environ 10 s par morceau, après installation du modèle).
-En cochant **« Reconnaître aussi la langue et retranscrire les paroles »**, pour chaque morceau avec voix : la voix est isolée, la **langue** reconnue, puis les **paroles** sont retranscrites et ajoutées au champ **Commentaire** du fichier, sous la forme « Paroles (français) : … » (l'ancien commentaire est gardé devant ; une nouvelle transcription remplace l'ancienne ; **Ctrl+Z** annule). La langue et les paroles s'affichent aussi dans le panneau de détail (ligne « Paroles », à déplier). Compter 2 à 6 minutes par morceau. La première fois, le modèle de reconnaissance de la parole (Whisper, libre, ~250 Mo) est téléchargé avec votre accord ; ensuite tout se fait sur l'ordinateur, rien n'est envoyé. Sur du chant, la transcription peut être incomplète : les passages douteux sont écartés plutôt qu'inventés ; un message de fin indique les morceaux sans paroles sûres.
+**Analyser (tout en une fois).** **… › Analyser…** sur une sélection ouvre une seule fenêtre : cochez les analyses à faire, puis **Lancer les analyses**. Elles tournent ensemble en tâches de fond, et le choix est gardé pour la prochaine fois :
+- **BPM, tonalité et énergie** (écrits quand ils manquent) ;
+- **Structure** (grille, sections, repères ; écrit aussi le BPM manquant) ;
+- **Qualité audio** (vrai sans perte, coupure) ;
+- **Volume perçu (LUFS)** ;
+- **Paroles (recherche en ligne)** : cherchées sur internet dans la base libre **LRCLIB** (seuls l'artiste et le titre sont envoyés ; quelques secondes par morceau). Les paroles trouvées s'affichent dans le panneau de détail, ligne **Paroles** (langue reconnue, texte à déplier, bouton « Chercher à nouveau »), et sont ajoutées au champ **Commentaire** du fichier, sous la forme « Paroles (français) : … » (l'ancien commentaire est gardé devant ; **Ctrl+Z** annule). Un message de fin indique les morceaux sans paroles trouvées ou instrumentaux. Un morceau seul : bouton **Chercher les paroles** dans le détail ;
+- **Voix ou instrumental** : étiquettes « Avec voix » / « Instrumental » par le modèle de séparation (environ 10 s par morceau ; il faut l'avoir installé).
 
 **Contrôler une clé USB.** **… › Contrôler une clé USB…** : choisissez la clé et votre matériel ; le rapport liste les fichiers illisibles, les formats non lus (FLAC sur un ancien CDJ…), les WAV en virgule flottante, les fréquences trop élevées, les chemins trop longs et le système de fichiers (NTFS n'est jamais lu). Chaque problème est accompagné de la solution. Rien n'est modifié.
 
@@ -379,7 +386,7 @@ Sélectionnez des morceaux puis **… › Étiquettes…** : cliquez sur une ét
 - **Historique de jeu** : dans Rekordbox, **Fichier › Exporter la collection au format xml**, puis **Importer un historique…** : les listes du dossier « HISTORY » sont lues. Colonnes **Passages** et **Dernier passage**, filtre **Joué › Jamais joué / Ces 30 derniers jours**, compteur « Jamais joués » dans Santé de la bibliothèque.
 - **Sauvegarde** : choisissez un dossier sur un disque de secours, puis **Sauvegarder maintenant**. La première fois tout est copié ; ensuite, seulement ce qui a changé. Chaque copie est vérifiée et rien n'est jamais effacé dans la sauvegarde. Un **rappel** au démarrage peut être activé (7, 14 ou 30 jours).
 - **Copie vers une clé USB** : sélectionnez des morceaux (ou ouvrez un set) puis **… › Copier vers une clé USB…** : choisissez la clé, le rangement (un dossier au nom de la playlist, tout à la racine, ou l'arborescence d'origine) et, si vous voulez, une playlist M3U8 sur la clé.
-- **Volume perçu (LUFS)** : **Mesurer les morceaux pas encore mesurés** (ou **… › Mesurer le volume** sur une sélection). Colonne **Volume (LUFS)** et compteurs « très fort » / « faible ». Le son n'est jamais modifié.
+- **Volume perçu (LUFS)** : **Mesurer les morceaux pas encore mesurés** (ou **… › Analyser…**, case « Volume perçu », sur une sélection). Colonne **Volume (LUFS)** et compteurs « très fort » / « faible ». Le son n'est jamais modifié.
 - **Analyse BPM, tonalité et énergie** : pour les morceaux sans BPM ou sans tonalité. **Analyser…** puis **Voir les résultats et les écrire…** : seules les valeurs manquantes sont écrites, Ctrl+Z annule. Le BPM est très fiable ; la tonalité est exacte environ 6 fois sur 10 (compatible pour le mixage 3 fois sur 4) : Rekordbox reste la référence. Colonne **Énergie** (1 à 10, estimation).
 - **Dates abîmées** : **Chercher les dates abîmées…** répare les fichiers dont une date mal formée bloquait la modification des tags (même taille de fichier, son et autres tags intacts, Ctrl+Z possible).
 
@@ -417,6 +424,8 @@ Au démarrage, l'application demande à GitHub le numéro de la dernière versio
 **Ctrl+K** (Cmd+K sur Mac) : tapez une action (« renommer », « nettoyer », « aller à »…) ou le nom d'un morceau, puis Entrée.
 
 ## Réglages
+
+**Genres.** **Réglages › Genres** contient la liste des genres proposés à la saisie (remplie au départ avec ceux de votre bibliothèque, l'écriture la plus fréquente d'abord). Ajoutez, renommez (en cochant « corriger aussi les morceaux », les tags des morceaux concernés sont corrigés ; Ctrl+Z annule) ou retirez un genre. Quand vous tapez un genre dans le détail, l'écriture de la liste est utilisée (« house » devient « House ») ; un genre qui n'est pas dans la liste n'est pas écrit : un message propose « L'ajouter et l'appliquer ». Plus de doublons.
 
 - **Apparence**, **Langue**, **Densité du tableau**, **Notation des tonalités**.
 - **Recherche en ligne** : sources, clés AcoustID, contact, seuils, remplacement des valeurs existantes, renommage automatique, test de connexion, journal des appels.

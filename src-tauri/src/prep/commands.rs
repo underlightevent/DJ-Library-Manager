@@ -230,7 +230,7 @@ pub async fn stems_separate(state: State<'_, AppState>, id: i64, kind: String) -
 const VOCALS_YES: f64 = 0.12;
 const VOCALS_NO: f64 = 0.04;
 
-/// Langue et paroles : textes de l'interface pour le commentaire (« Paroles », noms des langues).
+/// Paroles : textes de l'interface pour le commentaire (« Paroles », noms des langues).
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricsOpts {
@@ -238,64 +238,36 @@ pub struct LyricsOpts {
     pub names: std::collections::HashMap<String, String>,
 }
 
-/// Bilan de la transcription des paroles (message de fin).
+/// Bilan de la recherche des paroles (message de fin).
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricsReport {
     pub written: Vec<i64>,
+    pub instrumental: Vec<i64>,
     pub not_found: Vec<i64>,
+    /// Recherche interrompue : pas de connexion internet.
+    pub offline: bool,
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LyricsStatus {
-    pub installed: bool,
-    pub download_bytes: u64,
-}
-
-#[tauri::command]
-pub async fn lyrics_status(state: State<'_, AppState>) -> Result<LyricsStatus, AppError> {
-    let lib = state.library()?.clone();
-    let installed = super::lyrics::installed(&data_dir(&lib));
-    Ok(LyricsStatus { installed, download_bytes: if installed { 0 } else { super::lyrics::download_bytes() } })
-}
-
-/// Téléchargement du modèle de paroles (après l'accord de l'utilisateur).
-#[tauri::command]
-pub async fn lyrics_install(state: State<'_, AppState>) -> Result<bool, AppError> {
-    let lib = state.library()?.clone();
-    if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
-    std::thread::spawn(move || {
-        let task = lib.tasks.start("tasks.lyricsInstall", None);
-        let res = super::lyrics::install(&data_dir(&lib), || task.is_cancelled(), |done, total| {
-            task.set_total(total / 1_000_000);
-            task.progress(done / 1_000_000);
-        });
-        match res {
-            Ok(()) => task.finish(),
-            Err(e) => task.fail(e),
-        }
-        STEMS_RUNNING.store(false, Ordering::SeqCst);
-        lib.notify_changed(true);
-    });
-    Ok(true)
-}
-
-/// Langue et paroles enregistrées d'un morceau.
+/// Paroles enregistrées d'un morceau.
 #[tauri::command]
 pub async fn lyrics_get(state: State<'_, AppState>, id: i64) -> Result<Option<super::lyrics::Lyrics>, AppError> {
     let lib = state.library()?.clone();
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
-        let row: Option<(Option<String>, Option<f64>, Option<String>)> = rusqlite::OptionalExtension::optional(conn.query_row(
-            "SELECT v.language, v.lang_conf, v.lyrics FROM vocals v JOIN tracks t ON t.id = v.track_id
-             WHERE v.track_id = ?1 AND v.size = t.size AND v.mtime = t.mtime AND v.lyrics IS NOT NULL",
+        Ok(rusqlite::OptionalExtension::optional(conn.query_row(
+            "SELECT found, instrumental, language, text, searched_at FROM lyrics WHERE track_id = ?1",
             [id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        ))?;
-        Ok(row.map(|(language, c, text)| super::lyrics::Lyrics { language, confidence: c.unwrap_or(0.0) as f32, text: text.unwrap_or_default() }))
+            |r| {
+                Ok(super::lyrics::Lyrics {
+                    found: r.get(0)?,
+                    instrumental: r.get(1)?,
+                    language: r.get(2)?,
+                    text: r.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                    searched_at: r.get(4)?,
+                })
+            },
+        ))?)
     })
     .await
 }
@@ -311,16 +283,94 @@ fn keep_analyses(conn: &rusqlite::Connection, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Détection des voix sur la sélection : étiquettes « Avec voix » / « Instrumental » ; en
-/// option, langue et paroles retranscrites, ajoutées au commentaire (annulable).
+/// Recherche en ligne des paroles de la sélection (base LRCLIB) : gardées en base, ajoutées
+/// au commentaire du fichier (l'ancien commentaire est gardé devant ; annulable). Bilan par
+/// l'évènement `lyrics:report`.
 #[tauri::command]
-pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: String, no_tag: String, lyrics: Option<LyricsOpts>) -> Result<bool, AppError> {
+pub async fn lyrics_search(state: State<'_, AppState>, ids: Vec<i64>, opts: LyricsOpts) -> Result<bool, AppError> {
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    if LYRICS_RUNNING.swap(true, Ordering::SeqCst) {
+        return Ok(false);
+    }
+    std::thread::spawn(move || {
+        // Ancien modèle de transcription (versions 0.9.8–0.9.9) : plus utilisé, effacé.
+        let _ = std::fs::remove_dir_all(data_dir(&lib).join("lyrics"));
+        let task = lib.tasks.start("tasks.lyrics", None);
+        task.set_total(ids.len() as u64);
+        let mut report = LyricsReport { written: vec![], instrumental: vec![], not_found: vec![], offline: false };
+        let res = (|| -> Result<(), AppError> {
+            let conn = db::open_worker(lib.db_path())?;
+            let batch = crate::history::begin_batch(&conn, "history.lyrics", None)?;
+            for (i, id) in ids.iter().enumerate() {
+                if task.is_cancelled() {
+                    break;
+                }
+                let row: Option<(Option<String>, Option<String>)> =
+                    rusqlite::OptionalExtension::optional(conn.query_row("SELECT main_artist, title FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))))?;
+                let (artist, title) = row.unwrap_or((None, None));
+                let found = match super::lyrics::search(&online.http, artist.as_deref().unwrap_or(""), title.as_deref().unwrap_or("")) {
+                    Ok(f) => f,
+                    Err(crate::online::http::NetError::Offline) => {
+                        report.offline = true;
+                        break;
+                    }
+                    Err(e) => {
+                        log::info!("Paroles introuvables ({id}) : {e}");
+                        None
+                    }
+                };
+                let language = found.as_ref().and_then(|f| super::lyrics::detect_language(&f.text));
+                conn.execute(
+                    "INSERT INTO lyrics (track_id, found, instrumental, language, text, source, searched_at) VALUES (?1, ?2, ?3, ?4, ?5, 'lrclib', unixepoch())
+                     ON CONFLICT(track_id) DO UPDATE SET found = excluded.found, instrumental = excluded.instrumental, language = excluded.language,
+                       text = excluded.text, source = excluded.source, searched_at = excluded.searched_at",
+                    rusqlite::params![id, found.as_ref().map(|f| !f.instrumental).unwrap_or(false), found.as_ref().map(|f| f.instrumental).unwrap_or(false), language, found.as_ref().map(|f| f.text.clone())],
+                )?;
+                match found {
+                    Some(f) if f.instrumental => report.instrumental.push(*id),
+                    Some(f) => {
+                        let path = lib.track_path(&conn, *id)?;
+                        let old = path.as_deref().and_then(|p| crate::tags::write::read_comment(p).ok().flatten());
+                        let label = language.and_then(|c| opts.names.get(c).cloned()).unwrap_or_default();
+                        let text = super::lyrics::comment_with(old.as_deref(), &opts.word, &label, &super::lyrics::one_line(&f.text));
+                        let changes = crate::tags::write::Changes { comment: Some(Some(text)), ..Default::default() };
+                        let r = lib.edit_each_in(&conn, vec![(*id, changes)], crate::library::edit::Source::Automatic, batch, None)?;
+                        if r.ok > 0 {
+                            keep_analyses(&conn, *id)?;
+                        }
+                        // Paroles gardées et visibles dans le détail même si le fichier n'a pas pu être écrit.
+                        report.written.push(*id);
+                    }
+                    None => report.not_found.push(*id),
+                }
+                task.progress(i as u64 + 1);
+                if i % 5 == 4 {
+                    lib.notify_changed(false);
+                }
+            }
+            crate::history::drop_if_empty(&conn, batch)?;
+            Ok(())
+        })();
+        match res {
+            Ok(()) => task.finish(),
+            Err(e) => task.fail(e.to_string()),
+        }
+        LYRICS_RUNNING.store(false, Ordering::SeqCst);
+        lib.notify_changed(true);
+        lib.emit("lyrics:report", &report);
+    });
+    Ok(true)
+}
+
+static LYRICS_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// Détection des voix sur la sélection : étiquettes « Avec voix » / « Instrumental ».
+#[tauri::command]
+pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: String, no_tag: String) -> Result<bool, AppError> {
     let lib = state.library()?.clone();
     if !super::stems::status(&data_dir(&lib)).installed {
         return Err(AppError::InvalidSetting("stems_missing".into()));
-    }
-    if lyrics.is_some() && !super::lyrics::installed(&data_dir(&lib)) {
-        return Err(AppError::InvalidSetting("lyrics_missing".into()));
     }
     if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
         return Ok(false);
@@ -328,10 +378,8 @@ pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: S
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.vocals", None);
         task.set_total(ids.len() as u64);
-        let mut report = LyricsReport { written: vec![], not_found: vec![] };
         let res = (|| -> Result<(), AppError> {
             let conn = db::open_worker(lib.db_path())?;
-            let batch = crate::history::begin_batch(&conn, "history.lyrics", None)?;
             let yes = crate::djtools::tag_create(&conn, &yes_tag, "blue")?;
             let no = crate::djtools::tag_create(&conn, &no_tag, "gray")?;
             for (i, id) in ids.iter().enumerate() {
@@ -349,13 +397,6 @@ pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: S
                             )?;
                             crate::djtools::tag_apply(&conn, yes, &[*id], ratio >= VOCALS_YES)?;
                             crate::djtools::tag_apply(&conn, no, &[*id], ratio <= VOCALS_NO)?;
-                            if let (Some(opts), true) = (&lyrics, ratio > VOCALS_NO) {
-                                if lyrics_one(&lib, &conn, *id, &p, opts, batch, &|| task.is_cancelled())? {
-                                    report.written.push(*id);
-                                } else if !task.is_cancelled() {
-                                    report.not_found.push(*id);
-                                }
-                            }
                         }
                         Err(e) => log::info!("Détection des voix impossible ({id}) : {e}"),
                     }
@@ -365,58 +406,17 @@ pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: S
                     lib.notify_changed(false);
                 }
             }
-            crate::history::drop_if_empty(&conn, batch)?;
             Ok(())
         })();
-        super::lyrics::release();
         match res {
             Ok(()) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
         STEMS_RUNNING.store(false, Ordering::SeqCst);
         lib.notify_changed(true);
-        if lyrics.is_some() {
-            lib.emit("lyrics:report", &report);
-        }
     });
     Ok(true)
 }
-
-/// Langue et paroles d'un morceau : enregistrées, puis ajoutées au commentaire du fichier
-/// (l'ancien commentaire est gardé devant). Vrai si des paroles ont été écrites.
-fn lyrics_one(
-    lib: &crate::library::Library,
-    conn: &rusqlite::Connection,
-    id: i64,
-    path: &std::path::Path,
-    opts: &LyricsOpts,
-    batch: i64,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<bool, AppError> {
-    let l = match super::lyrics::analyze(&data_dir(lib), path, cancelled, &|_, _| {}) {
-        Ok(l) => l,
-        Err(e) => {
-            log::info!("Paroles impossibles ({id}) : {e}");
-            return Ok(false);
-        }
-    };
-    conn.execute(
-        "UPDATE vocals SET language = ?2, lang_conf = ?3, lyrics = ?4 WHERE track_id = ?1",
-        rusqlite::params![id, l.language, l.confidence as f64, l.text],
-    )?;
-    let Some(code) = l.language.as_deref() else { return Ok(false) };
-    let old = crate::tags::write::read_comment(path).ok().flatten();
-    let label = opts.names.get(code).cloned().unwrap_or_else(|| code.to_string());
-    let text = super::lyrics::comment_with(old.as_deref(), &opts.word, &label, &l.text);
-    let changes = crate::tags::write::Changes { comment: Some(Some(text)), ..Default::default() };
-    let r = lib.edit_each_in(conn, vec![(id, changes)], crate::library::edit::Source::Automatic, batch, None)?;
-    if r.ok == 0 {
-        return Ok(false);
-    }
-    keep_analyses(conn, id)?;
-    Ok(true)
-}
-
 
 /// DJ edit : l'arrangement est écrit dans un nouveau WAV « … (DJ Edit).wav » (annulable),
 /// puis sélectionné dans la bibliothèque.
