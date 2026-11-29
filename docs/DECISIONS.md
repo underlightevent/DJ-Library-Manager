@@ -486,3 +486,8 @@ Calculée à l'ouverture du DJ edit (lecture seule du fichier, pas de cache : un
 
 ### D-829 · Grille plus lisible
 Forme d'onde et arrangeur : la grille est dessinée par-dessus le son, avec trois niveaux (phrase de 4 mesures marquée, mesure, temps selon le zoom) et une bande teintée une phrase sur deux.
+
+## Version 0.9.7 — Raccourcir les extraits de l'arrangeur
+
+### D-830 · Bords des extraits
+Comme dans un logiciel de musique : le bord gauche d'un extrait raccourcit son début (le son restant ne bouge pas dans le temps), le bord droit raccourcit sa fin ; en mode Par mesure, calé sur les temps de la grille du morceau, au milliseconde en mode Libre ; minimum un temps (ou 50 ms). Avec des répétitions, c'est la longueur de chaque répétition qui change (pas de répétition coupée en cours : le moteur ne la gère pas, et la boucle resterait propre). La répétition passe sur une petite poignée ↻ en haut à droite. Champ « Longueur (mesures) » dans les réglages de l'extrait. Une piste vide se retire (« − ») ; une piste qui contient des extraits ne peut pas l'être, pour ne rien perdre.

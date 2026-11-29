@@ -1906,9 +1906,9 @@
       "at": "Marker: {{time}} (bar {{bar}})",
       "lane": "Lane",
       "laneName": "Lane {{n}}",
-      "tlHint": "Click the ruler or a lane to place the red marker. Drag a clip to move it (left / right and between lanes), pull its right edge to repeat it. Double-click: show it in the waveform. Delete: remove it. All lanes are mixed together.",
+      "tlHint": "Click the ruler or a lane to place the red marker. Drag a clip to move it (left / right and between lanes). Drag its left or right edge (white line) to shorten it; drag the small ↻ square at the top right to repeat it. Double-click: load it back into the waveform. Delete: remove it. “−” next to an empty lane: remove it. All lanes are mixed together.",
       "clipHint": "Drag: move · right edge: repeat · double-click: show in the waveform",
-      "repsHandle": "Pull to repeat the clip",
+      "repsHandle": "Drag right to repeat the clip",
       "barsShort": "bars",
       "clip": "Selected clip",
       "position": "Position (bar)",
@@ -1935,7 +1935,13 @@
         "0": "Lows",
         "1": "Mids",
         "2": "Highs"
-      }
+      },
+      "trimL": "Drag to shorten (or extend) the start of the clip",
+      "trimR": "Drag to shorten (or extend) the end of the clip",
+      "length": "Length (bars)",
+      "lengthHint": "Length of one repetition of the clip, in bars (the start does not move).",
+      "laneRemove": "Remove this empty lane",
+      "laneNotEmpty": "Lane {{n}} has clips: move or remove them first."
     }
   },
   "rowMenu": {

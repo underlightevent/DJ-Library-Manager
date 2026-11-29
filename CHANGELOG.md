@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.7 — Raccourcir les extraits de l'arrangeur (à valider)
+
+- DJ edit : raccourcir (ou rallonger) un extrait en tirant son bord gauche ou droit ; longueur en mesures dans ses réglages.
+- DJ edit : la répétition passe sur la poignée ↻ en haut à droite de l'extrait ; une piste vide peut être retirée.
+
 ## 0.9.6 — Précision du DJ edit (à valider)
 
 - DJ edit : grille plus visible (phrases de 4 mesures, mesures, temps), sur la forme d'onde et dans l'arrangeur.

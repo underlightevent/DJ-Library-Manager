@@ -4374,3 +4374,52 @@ body.is-dragging * {
 .djedit-bpm .rm-num {
   width: 76px;
 }
+
+/* 0.9.7 : raccourcir les extraits, retirer une piste */
+.arr-clip-trim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 2;
+}
+.arr-clip-trim.left {
+  left: 0;
+  border-left: 3px solid rgba(255, 255, 255, 0.75);
+}
+.arr-clip-trim.right {
+  border-right: 3px solid rgba(255, 255, 255, 0.75);
+}
+.arr-clip-trim:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+.arr-clip-handle {
+  top: 0;
+  bottom: auto;
+  height: 16px;
+  width: 16px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  border-bottom-left-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 3;
+}
+.arr-lane-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.arr-lane-del {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}

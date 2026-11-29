@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDownToLine, Copy, Hand, Maximize2, Play, Plus, Repeat, RotateCcw, Scissors, Square, Trash2, TriangleAlert, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownToLine, Copy, Hand, Minus, Maximize2, Play, Plus, Repeat, RotateCcw, Scissors, Square, Trash2, TriangleAlert, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { bpmFromTaps } from "./BpmTapDialog";
 import { Modal } from "./Modal";
 import { NumInput } from "./RemasterView";
@@ -25,6 +25,7 @@ import { prepError } from "./PrepDialogs";
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 /** Extrait de l'arrangeur, avec un identifiant pour l'écran. */
 type UClip = Clip & { uid: number };
+type ClipDragKind = "move" | "reps" | "trimL" | "trimR";
 type Gesture = { kind: "new"; anchor: number; x0: number } | { kind: "start" | "end" } | { kind: "move"; offset: number; len: number };
 
 const W = 1000;
@@ -74,7 +75,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const [playing, setPlaying] = useState<{ kind: "arr" | "loop"; from: number; len: number; t0: number } | null>(null);
   const [now, setNow] = useState(0);
   const tl = useRef<HTMLDivElement>(null);
-  const clipDrag = useRef<{ uid: number; kind: "move" | "reps"; x0: number; y0: number; at0: number; lane0: number; reps0: number } | null>(null);
+  const clipDrag = useRef<{ uid: number; kind: ClipDragKind; x0: number; y0: number; at0: number; lane0: number; reps0: number; start0: number; end0: number } | null>(null);
 
   useEffect(() => {
     void waveform(row.id).then(setPeaks).catch(() => setPeaks(null));
@@ -390,7 +391,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     setSelected(c.uid);
   };
 
-  const onClipDown = (e: RPointerEvent<HTMLElement>, c: UClip, kind: "move" | "reps") => {
+  const onClipDown = (e: RPointerEvent<HTMLElement>, c: UClip, kind: ClipDragKind) => {
     e.stopPropagation();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -398,7 +399,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
       /* pointeur simulé */
     }
     setSelected(c.uid);
-    clipDrag.current = { uid: c.uid, kind, x0: e.clientX, y0: e.clientY, at0: c.atMs, lane0: c.lane, reps0: c.reps };
+    clipDrag.current = { uid: c.uid, kind, x0: e.clientX, y0: e.clientY, at0: c.atMs, lane0: c.lane, reps0: c.reps, start0: c.startMs, end0: c.endMs };
   };
   const onClipMove = (e: RPointerEvent<HTMLElement>) => {
     const d = clipDrag.current;
@@ -409,10 +410,34 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     if (d.kind === "move") {
       const lane = Math.max(0, Math.min(lanes - 1, d.lane0 + Math.round((e.clientY - d.y0) / LANE_H)));
       updClip(d.uid, { atMs: snapTl(d.at0 + dx), lane });
-    } else {
+    } else if (d.kind === "reps") {
       const one = c.endMs - c.startMs;
       updClip(d.uid, { reps: Math.max(1, Math.min(64, Math.round((d.reps0 * one + dx) / one))) });
+    } else if (d.kind === "trimL") {
+      // Bord gauche : le début de l'extrait recule ou avance, le son reste à sa place dans le temps.
+      const s = Math.max(0, d.at0 > 0 ? d.start0 - d.at0 : d.start0, Math.min(d.end0 - minTrim, snapSrc(d.start0 + dx)));
+      updClip(d.uid, { startMs: s, atMs: Math.max(0, d.at0 + (s - d.start0)) });
+    } else {
+      // Bord droit : la fin de l'extrait (chaque répétition est raccourcie de la même façon).
+      const end = Math.min(grid?.total ?? d.end0, Math.max(d.start0 + minTrim, snapSrc(d.end0 + dx)));
+      updClip(d.uid, { endMs: end });
     }
+  };
+  /** Raccourcir : sur les temps de la grille du morceau (mode Par mesure) ou au milliseconde (Libre). */
+  const snapSrc = (ms: number) => {
+    if (snap === "free" || !grid) return Math.round(ms);
+    const beat = grid.bar / 4;
+    return grid.first + Math.round((ms - grid.first) / beat) * beat;
+  };
+  const minTrim = snap === "free" || !grid ? 50 : grid.bar / 4;
+  const removeLane = (lane: number) => {
+    if (lanes <= 1) return;
+    if ((clips ?? []).some((c) => c.lane === lane)) {
+      onToast(t("prep.arr.laneNotEmpty", { n: lane + 1 }));
+      return;
+    }
+    setClips((cs) => (cs ? cs.map((c) => (c.lane > lane ? { ...c, lane: c.lane - 1 } : c)) : cs));
+    setLanes((n) => n - 1);
   };
   const onClipUp = () => {
     clipDrag.current = null;
@@ -666,7 +691,14 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
               </div>
               {Array.from({ length: lanes }, (_, lane) => (
                 <div key={lane} className="arr-lane" style={{ top: 22 + lane * LANE_H, height: LANE_H }} onPointerDown={onTimelineClick}>
-                  <span className="arr-lane-name">{t("prep.arr.laneName", { n: lane + 1 })}</span>
+                  <span className="arr-lane-name">
+                    {t("prep.arr.laneName", { n: lane + 1 })}
+                    {lanes > 1 && !(clips ?? []).some((c) => c.lane === lane) && (
+                      <button className="arr-lane-del" onPointerDown={(e) => e.stopPropagation()} onClick={() => removeLane(lane)} title={t("prep.arr.laneRemove")} aria-label={t("prep.arr.laneRemove")}>
+                        <Minus size={11} aria-hidden />
+                      </button>
+                    )}
+                  </span>
                 </div>
               ))}
               {(clips ?? []).map((c) => {
@@ -692,7 +724,11 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                       {t(`prep.arr.sources.${c.source}`)} · {nf(barsOf(one), 2)} {t("prep.arr.barsShort")}
                       {c.reps > 1 ? ` × ${c.reps}` : ""}
                     </span>
-                    <span className="arr-clip-handle" onPointerDown={(e) => onClipDown(e, c, "reps")} onPointerMove={onClipMove} onPointerUp={onClipUp} title={t("prep.arr.repsHandle")} />
+                    <span className="arr-clip-trim left" onPointerDown={(e) => onClipDown(e, c, "trimL")} onPointerMove={onClipMove} onPointerUp={onClipUp} title={t("prep.arr.trimL")} />
+                    <span className="arr-clip-trim right" style={{ left: Math.max(6, one * pxPerMs) - 7 }} onPointerDown={(e) => onClipDown(e, c, "trimR")} onPointerMove={onClipMove} onPointerUp={onClipUp} title={t("prep.arr.trimR")} />
+                    <span className="arr-clip-handle" onPointerDown={(e) => onClipDown(e, c, "reps")} onPointerMove={onClipMove} onPointerUp={onClipUp} title={t("prep.arr.repsHandle")}>
+                      <Repeat size={10} aria-hidden />
+                    </span>
                   </div>
                 );
               })}
@@ -722,6 +758,17 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
               <label className="chip-select">
                 {t("prep.arr.position")}
                 <NumInput label={t("prep.arr.position")} value={barsOf(selClip.atMs) + 1} min={1} max={9999} step={snap === "bar" ? 1 : 0.01} onChange={(v) => updClip(selClip.uid, { atMs: Math.max(0, (v - 1) * bar) })} />
+              </label>
+              <label className="chip-select" title={t("prep.arr.lengthHint")}>
+                {t("prep.arr.length")}
+                <NumInput
+                  label={t("prep.arr.length")}
+                  value={barsOf(selClip.endMs - selClip.startMs)}
+                  min={snap === "bar" ? 0.25 : 0.01}
+                  max={9999}
+                  step={snap === "bar" ? 0.25 : 0.01}
+                  onChange={(n) => updClip(selClip.uid, { endMs: Math.min(grid?.total ?? Infinity, Math.max(selClip.startMs + 50, selClip.startMs + n * bar)) })}
+                />
               </label>
               <label className="chip-select">
                 {t("prep.djedit.reps")}

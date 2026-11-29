@@ -1906,9 +1906,9 @@
       "at": "Repère : {{time}} (mesure {{bar}})",
       "lane": "Piste",
       "laneName": "Piste {{n}}",
-      "tlHint": "Cliquez sur la règle ou une piste pour placer le repère rouge. Glissez un extrait pour le déplacer (à gauche / à droite et d'une piste à l'autre), tirez son bord droit pour le répéter. Double-clic : le reprendre dans la forme d'onde. Suppr : le retirer. Toutes les pistes sont mixées ensemble.",
+      "tlHint": "Cliquez sur la règle ou une piste pour placer le repère rouge. Glissez un extrait pour le déplacer (à gauche / à droite et d'une piste à l'autre). Tirez son bord gauche ou droit (trait blanc) pour le raccourcir ; tirez le petit carré ↻ en haut à droite pour le répéter. Double-clic : le reprendre dans la forme d'onde. Suppr : le retirer. « − » à côté d'une piste vide : la retirer. Toutes les pistes sont mixées ensemble.",
       "clipHint": "Glisser : déplacer · bord droit : répéter · double-clic : revoir dans la forme d'onde",
-      "repsHandle": "Tirer pour répéter l'extrait",
+      "repsHandle": "Tirer vers la droite pour répéter l'extrait",
       "barsShort": "mes.",
       "clip": "Extrait choisi",
       "position": "Position (mesure)",
@@ -1935,7 +1935,13 @@
         "0": "Graves",
         "1": "Médiums",
         "2": "Aigus"
-      }
+      },
+      "trimL": "Tirer pour raccourcir (ou rallonger) le début de l'extrait",
+      "trimR": "Tirer pour raccourcir (ou rallonger) la fin de l'extrait",
+      "length": "Longueur (mesures)",
+      "lengthHint": "Longueur d'une répétition de l'extrait, en mesures (le début ne bouge pas).",
+      "laneRemove": "Retirer cette piste vide",
+      "laneNotEmpty": "La piste {{n}} contient des extraits : déplacez-les ou retirez-les d'abord."
     }
   },
   "rowMenu": {
