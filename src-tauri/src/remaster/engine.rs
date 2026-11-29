@@ -107,8 +107,8 @@ pub fn auto_settings(m: &Measures, preset: &str) -> Settings {
     // retirés de plus de 1,5 dB (un morceau riche en basses est souvent voulu ainsi en club).
     let corr = |i: usize| ((TARGET[i] - m.balance[i]) / 3.0).clamp(-3.0, 3.0);
     s.bands[0].gain_db = ((corr(0) + corr(1)) / 2.0).clamp(-1.5, 3.0);
-    s.bands[3].gain_db = corr(3);
-    s.bands[4].gain_db = corr(4);
+    s.bands[4].gain_db = corr(3);
+    s.bands[5].gain_db = corr(4);
     // Dynamique : morceau très dynamique (crête bien au-dessus du niveau moyen) = compression
     // un peu plus marquée ; sinon légère.
     let crest = m.peak_db - m.rms_db;
@@ -128,11 +128,11 @@ pub fn auto_settings(m: &Measures, preset: &str) -> Settings {
         }
         "warm" => {
             s.bands[0].gain_db = (s.bands[0].gain_db + 1.5).clamp(-6.0, 6.0);
-            s.bands[4].gain_db = (s.bands[4].gain_db - 1.5).clamp(-6.0, 6.0);
+            s.bands[5].gain_db = (s.bands[5].gain_db - 1.5).clamp(-6.0, 6.0);
         }
         "bright" => {
-            s.bands[3].gain_db = (s.bands[3].gain_db + 1.0).clamp(-6.0, 6.0);
-            s.bands[4].gain_db = (s.bands[4].gain_db + 2.0).clamp(-6.0, 6.0);
+            s.bands[4].gain_db = (s.bands[4].gain_db + 1.0).clamp(-6.0, 6.0);
+            s.bands[5].gain_db = (s.bands[5].gain_db + 2.0).clamp(-6.0, 6.0);
         }
         "punch" => {
             s.ratio = 3.0;
@@ -144,7 +144,7 @@ pub fn auto_settings(m: &Measures, preset: &str) -> Settings {
         "soft" => {
             s.comp_on = false;
             s.target_lufs = Some(-12.0);
-            s.bands[4].gain_db = (s.bands[4].gain_db - 1.0).clamp(-6.0, 6.0);
+            s.bands[5].gain_db = (s.bands[5].gain_db - 1.0).clamp(-6.0, 6.0);
         }
         _ => {}
     }
@@ -677,7 +677,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = crate::testdata::write(dir.path(), "t.wav", &crate::testdata::wav_from_samples(&track()));
         let mut s = Settings { limiter_on: false, highpass_hz: 0.0, ..Default::default() };
-        s.bands[3].gain_db = 6.0; // 3,5 kHz
+        s.bands[3].gain_db = 6.0; // 2 kHz
         let c = compare(&p, &s).unwrap();
         assert_eq!(c.freqs.len(), SPEC_BANDS);
         assert_eq!(c.before.bands.len(), SPEC_BANDS);

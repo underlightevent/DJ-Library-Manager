@@ -115,6 +115,8 @@ interface Props {
   onManualSearch: () => void;
   /** Outils de préparation (phase 8) pour le morceau sélectionné. */
   onPrepTool: (kind: "similar" | "djedit" | "stems") => void;
+  /** Conversion du WAV sélectionné en AIFF (pochette lisible par Rekordbox). */
+  onConvert: () => void;
 }
 
 /** Structure du morceau (phase 8) : tempo, netteté de la grille, sections, silences. */
@@ -430,7 +432,12 @@ export function DetailPanel(p: Props) {
       <CoverBox rows={rows} revision={p.revision} onPick={p.onPickCover} onPaste={p.onPasteCover} onRemove={() => edit({ cover: null })} />
       {rows.length > 1 && <p className="detail-count">{t("detail.multiple", { count: p.selectionSize })}</p>}
       {offline && <p className="note-info"><Info size={14} aria-hidden /> {t("detail.offlineReadOnly")}</p>}
-      {single?.format === "wav" && <p className="note-info"><Info size={14} aria-hidden /> {t("badges.wav")}</p>}
+      {single?.format === "wav" && (
+        <p className="note-info">
+          <Info size={14} aria-hidden /> {t("badges.wav")} {t("detail.wavWhy")}{" "}
+          <button className="btn btn-small" onClick={p.onConvert}>{t("detail.wavConvert")}</button>
+        </p>
+      )}
       {single?.status === "unreadable" && <p className="note-info text-error">{single.error ?? t("badges.unreadable")}</p>}
 
       <fieldset className="edit-form" disabled={offline}>

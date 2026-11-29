@@ -63,6 +63,7 @@ import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialo
 import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
+import { HelpView } from "./components/HelpView";
 import { BpmTapDialog } from "./components/BpmTapDialog";
 import { stemsStatus, structureRun, transitionPlay, vocalsDetect } from "./core/prep";
 import { SetsView } from "./components/SetsView";
@@ -415,6 +416,19 @@ export default function App() {
         if (viewRef.current !== "remaster") selectCreated(ids);
       }),
     [selectCreated],
+  );
+  // Bilan d'une analyse : valeurs écrites, morceaux sans BPM ou tonalité trouvables.
+  useEffect(
+    () =>
+      onEvent<{ bpmWritten: number; keyWritten: number; bpmMissing: number[]; keyMissing: number[]; withKey: boolean }>("analysis:report", (r) => {
+        const missing = r.bpmMissing.length + r.keyMissing.length;
+        const head = r.withKey ? t("analysis.report", { bpm: r.bpmWritten, key: r.keyWritten }) : t("analysis.reportStructure", { bpm: r.bpmWritten });
+        if (missing === 0) return toast.show(head);
+        const tail = r.withKey ? t("analysis.reportMissing", { bpm: r.bpmMissing.length, key: r.keyMissing.length }) : t("analysis.reportUnsure", { count: r.bpmMissing.length });
+        const ids = [...new Set([...r.bpmMissing, ...r.keyMissing])];
+        toast.show(`${head} ${tail}`, { label: t("analysis.reportShow"), run: () => selectCreated(ids) });
+      }),
+    [toast, t, selectCreated],
   );
   // Menu du clic droit sur les morceaux.
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number } | null>(null);
@@ -1040,6 +1054,8 @@ export default function App() {
                 setView("library");
               }}
             />
+          ) : view === "help" ? (
+            <HelpView />
           ) : view === "stats" ? (
             <StatsView />
           ) : view === "watch" ? (
@@ -1137,6 +1153,7 @@ export default function App() {
             futureName={futureName}
             onManualSearch={() => setManualSearch(true)}
             onPrepTool={(kind) => selectedRows[0] && setPrepDialog({ kind, row: selectedRows[0] })}
+            onConvert={() => selectedRows[0] && setConvertIds([selectedRows[0].id])}
           />
         )}
       </div>

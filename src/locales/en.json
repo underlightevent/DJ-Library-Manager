@@ -29,7 +29,8 @@
     "sets": "Sets",
     "stats": "Statistics",
     "dropHint": "Drop tracks dragged from the table here",
-    "remaster": "Remaster"
+    "remaster": "Remaster",
+    "help": "Manual"
   },
   "topbar": {
     "searchPlaceholder": "Search the library",
@@ -220,7 +221,9 @@
     "coverDropHint": "Or drop an image onto the window",
     "offlineReadOnly": "Drive disconnected: track is read-only.",
     "futureName": "Name from template",
-    "manualSearch": "Search online…"
+    "manualSearch": "Search online…",
+    "wavWhy": "This is a Rekordbox limitation of the WAV format: the cover is saved in the file (other software and this app see it), but Rekordbox does not read it. In AIFF, the sound stays bit-identical and Rekordbox reads the cover.",
+    "wavConvert": "Convert to AIFF…"
   },
   "folders": {
     "title": "Library folders",
@@ -273,7 +276,8 @@
     "stemsInstall": "Downloading the separation model (MB)",
     "stems": "Stem separation",
     "vocals": "Vocal detection",
-    "drumsCache": "Preparing the drums (DJ edit)"
+    "drumsCache": "Preparing the drums (DJ edit)",
+    "stemsCache": "Stem separation (DJ edit)"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -1418,7 +1422,7 @@
   },
   "analysis": {
     "title": "BPM, key and energy analysis",
-    "hint": "For tracks without BPM or key. Results are shown before being written; an existing value is never replaced (Rekordbox remains the reference). Reliability measured on your library: BPM right 33 times out of 34, key exact about 6 times out of 10 and mix-compatible 3 times out of 4. Energy (1 to 10) is an estimate.",
+    "hint": "For tracks without BPM or key. Values found are written automatically (Ctrl+Z undoes) and a report lists those not found; an existing value is never replaced (Rekordbox remains the reference). Reliability measured on your library: BPM right 33 times out of 34, key exact about 6 times out of 10 and mix-compatible 3 times out of 4. Energy (1 to 10) is an estimate.",
     "run": "Analyze tracks without BPM or key",
     "review": "See results and write them…",
     "started": "Analysis started in the background.",
@@ -1432,7 +1436,13 @@
     "apply_one": "Write for {{count}} track",
     "apply_other": "Write for {{count}} tracks",
     "applied_one": "BPM and key written for {{count}} track.",
-    "applied_other": "BPMs and keys written for {{count}} tracks."
+    "applied_other": "BPMs and keys written for {{count}} tracks.",
+    "report": "Analysis done: {{bpm}} BPM and {{key}} keys added to tracks that had none.",
+    "reportStructure": "Structure analysed: {{bpm}} BPM added to tracks that had none.",
+    "reportMissing": "Not found: {{bpm}} BPM and {{key}} keys. Set them by hand (BPM tool in the player, Key field of the detail panel).",
+    "reportUnsure_one": "{{count}} track has an uncertain BPM, not written: use the BPM tool (BPM button of the player).",
+    "reportUnsure_other": "{{count}} tracks have an uncertain BPM, not written: use the BPM tool (BPM button of the player).",
+    "reportShow": "Show these tracks"
   },
   "dates": {
     "title": "Broken dates",
@@ -1571,7 +1581,20 @@
       "lowMid": "Low mids",
       "mid": "Mids",
       "high": "Highs"
-    }
+    },
+    "eqGraph": "Equaliser: move the points on the spectrum",
+    "eqCurve": "Equalisation",
+    "eqHelp": "Drag a point: frequency ↔, gain ↕ · wheel: width · double-click: reset",
+    "on": "On",
+    "eqFlat": "Flat",
+    "gain": "Gain",
+    "q": "Width (Q)",
+    "bandKinds": {
+      "lowShelf": "Low shelf",
+      "peak": "Bell",
+      "highShelf": "High shelf"
+    },
+    "detailsTitle": "Detailed comparison (difference, stereo, table)"
   },
   "prep": {
     "structure": "Structure",
@@ -1848,7 +1871,59 @@
     },
     "createdHidden_one": "The new file is selected, but hidden by the current search or filters.",
     "createdHidden_other": "The {{count}} new files are selected, but hidden by the current search or filters.",
-    "showAll": "Show all"
+    "showAll": "Show all",
+    "arr": {
+      "step1": "Choose an extract of the track",
+      "step2": "Arrange: place, move, repeat",
+      "source": "Sound",
+      "sources": {
+        "full": "Full sound",
+        "drums": "Drums",
+        "instrumental": "Instrumental",
+        "vocals": "Vocals"
+      },
+      "sourceHint": {
+        "full": "The track as it is",
+        "drums": "Drums only (separated stems)",
+        "instrumental": "Everything but the vocals (separated stems)",
+        "vocals": "Vocals only (separated stems)"
+      },
+      "stems": {
+        "idle": "Separated stems: not prepared yet.",
+        "preparing": "Separating the stems of the whole track (1 to 3 minutes, in the background)… You can carry on with the full sound.",
+        "ready": "Separated stems ready: drums, instrumental and vocals. They will be deleted when the window closes.",
+        "failed": "Stem separation failed."
+      },
+      "waitStems": "The separated stems are being prepared: try again when the message says they are ready.",
+      "loopSel": "Loop the extract",
+      "loopHint": "Endless loop, with the same join as in the result; key L.",
+      "add": "Add to the arrangement",
+      "addHint": "Places the extract at the red marker, on the lane of the selected clip (or the first one).",
+      "replace": "Replace the selected clip",
+      "replaceHint": "The clip selected below takes this passage and this sound.",
+      "selHint": "Drag on the waveform to choose an extract (handles to adjust, inside to move), loop it (L), then “Add to the arrangement”.",
+      "play": "Play from the marker",
+      "at": "Marker: {{time}} (bar {{bar}})",
+      "lane": "Lane",
+      "laneName": "Lane {{n}}",
+      "tlHint": "Click the ruler or a lane to place the red marker. Drag a clip to move it (left / right and between lanes), pull its right edge to repeat it. Double-click: show it in the waveform. Delete: remove it. All lanes are mixed together.",
+      "clipHint": "Drag: move · right edge: repeat · double-click: show in the waveform",
+      "repsHandle": "Pull to repeat the clip",
+      "barsShort": "bars",
+      "clip": "Selected clip",
+      "position": "Position (bar)",
+      "gain": "Volume",
+      "fadeIn": "Fade in",
+      "fadeOut": "Fade out",
+      "from": "passage {{a}} → {{b}}",
+      "mute": "Mute the clip",
+      "unmute": "Unmute",
+      "loopClip": "Loop this clip",
+      "duplicate": "Duplicate (right after)",
+      "remove": "Remove from the arrangement",
+      "noClip": "Click a clip in the arrangement to adjust it (volume, fades, repeats…).",
+      "total": "Result: {{time}} ({{bars}} bars)"
+    }
   },
   "rowMenu": {
     "label": "Track actions",
@@ -1869,5 +1944,14 @@
     "reset": "Start over",
     "save": "Save the BPM",
     "hint": "Tap in rhythm on the button (or with Space, Enter or T) while listening: the BPM shows from the second tap and refines with each tap (average of the last 16). A pause over 2.5 s starts over. ÷ 2 and × 2 fix tapping at half or double. Save writes the BPM to the playing track (locked, undo with Ctrl+Z)."
+  },
+  "help": {
+    "title": "User manual",
+    "search": "Search the manual (e.g. cover, DJ edit, Rekordbox)",
+    "clear": "Clear the search",
+    "hint": "Every feature of the application, explained step by step (in French). Click a section or type a word.",
+    "results_one": "{{count}} section found",
+    "results_other": "{{count}} sections found",
+    "none": "No section contains these words. Try a shorter word or a synonym."
   }
 }

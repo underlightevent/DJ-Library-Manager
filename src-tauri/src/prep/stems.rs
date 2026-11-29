@@ -444,219 +444,73 @@ pub fn vocal_ratio(data_dir: &Path, src: &Path) -> Result<f64, String> {
     Ok(if all > 0.0 { voc / all } else { 0.0 })
 }
 
-// =====================================================================
-// Batterie d'un passage (boucles de DJ edit)
-// =====================================================================
+/// Pistes séparées de morceaux entiers, préparées pour le DJ edit : (morceau, [batterie,
+/// instrumental, voix]) dans le dossier de travail.
+static STEM_FILES: Mutex<Vec<(PathBuf, [PathBuf; 3])>> = Mutex::new(Vec::new());
 
-/// Rééchantillonnage linéaire d'un canal de `from` vers `to` Hz.
-fn resample(v: &[f32], from: u32, to: u32, n: usize) -> Vec<f32> {
-    if from == to {
-        let mut o = v[..n.min(v.len())].to_vec();
-        o.resize(n, 0.0);
-        return o;
-    }
-    let step = from as f64 / to as f64;
-    (0..n)
-        .map(|i| {
-            let p = i as f64 * step;
-            let k = p as usize;
-            let f = (p - k as f64) as f32;
-            let a = v.get(k).copied().unwrap_or(0.0);
-            let b = v.get(k + 1).copied().unwrap_or(a);
-            a + (b - a) * f
-        })
-        .collect()
+/// Pistes déjà préparées pour ce morceau.
+pub fn cached_stems(src: &Path) -> Option<super::arrange::Stems> {
+    let m = STEM_FILES.lock().ok()?;
+    let (_, f) = m.iter().find(|(s, f)| s.as_path() == src && f.iter().all(|p| p.exists()))?;
+    Some(super::arrange::Stems { drums: Some(f[0].clone()), instrumental: Some(f[1].clone()), vocals: Some(f[2].clone()) })
 }
 
-/// Une piste (indice de [`STEMS`]) de tout un passage en mémoire (44,1 kHz).
-fn separate_lr(sess: &Mutex<ort::session::Session>, l: &[f32], r: &[f32], stem: usize) -> Result<(Vec<f32>, Vec<f32>), String> {
-    let n = l.len();
-    let (mut ol, mut or) = (Vec::with_capacity(n), Vec::with_capacity(n));
-    let mut s = 0usize;
-    while s < n {
-        let w0 = s as isize - (HOP / 2) as isize;
-        let out = {
-            let mut g = sess.lock().map_err(|_| "modèle occupé".to_string())?;
-            infer(&mut g, &slice(l, w0), &slice(r, w0))?
-        };
-        let keep = HOP.min(n - s);
-        let off = HOP / 2;
-        ol.extend_from_slice(&out[(stem * 2) * T + off..(stem * 2) * T + off + keep]);
-        or.extend_from_slice(&out[(stem * 2 + 1) * T + off..(stem * 2 + 1) * T + off + keep]);
-        s += keep;
-    }
-    Ok((ol, or))
-}
-
-static DRUMS_CACHE: Mutex<Vec<(String, Vec<f32>)>> = Mutex::new(Vec::new());
-/// Batteries de morceaux entiers préparées pour le DJ edit : (morceau, fichier de travail).
-static DRUMS_FILES: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
-
-/// Passage lu dans la batterie préparée (44,1 kHz stéréo), au format du morceau.
-fn region_from_cache(cache: &Path, src: &Path, start: u64, n: u64, extra: usize) -> Result<Vec<f32>, String> {
-    let (rate, ch) = {
-        let d = Decoder::open(src)?;
-        (d.sample_rate, d.channels.max(1) as usize)
-    };
-    let mut dec = Decoder::open(cache)?;
-    let want = n as usize + extra;
-    let to44 = |f: u64| (f as f64 * SAMPLE_RATE as f64 / rate as f64).round() as u64;
-    let n44 = (want as f64 * SAMPLE_RATE as f64 / rate as f64).ceil() as usize + 2;
-    let raw = super::djedit::read_frames(&mut dec, to44(start), n44)?;
-    let (l, r): (Vec<f32>, Vec<f32>) = raw.chunks(2).map(|f| (f[0], f[1])).unzip();
-    let (bl, br) = (resample(&l, SAMPLE_RATE, rate, want), resample(&r, SAMPLE_RATE, rate, want));
-    let mut out = Vec::with_capacity(want * ch);
-    for i in 0..want {
-        if ch >= 2 {
-            out.push(bl[i]);
-            out.push(br[i]);
-            for _ in 2..ch {
-                out.push(0.0);
-            }
-        } else {
-            out.push((bl[i] + br[i]) * 0.5);
-        }
-    }
-    Ok(out)
-}
-
-/// La batterie de ce morceau est-elle prête ?
-pub fn drums_ready(src: &Path) -> bool {
-    DRUMS_FILES.lock().map(|m| m.iter().any(|(s, c)| s.as_path() == src && c.exists())).unwrap_or(false)
-}
-
-/// Sépare la batterie de tout le morceau dans le dossier de travail (pour des écoutes
-/// instantanées dans le DJ edit). Effacée par [`release_drums`].
-pub fn prepare_drums(data_dir: &Path, src: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(u64, u64)) -> Result<(), String> {
-    if drums_ready(src) {
+/// Sépare tout le morceau (batterie, instrumental, voix) dans le dossier de travail, pour des
+/// écoutes instantanées dans l'arrangeur. Effacé par [`release_stems`].
+pub fn prepare_stems(data_dir: &Path, src: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(u64, u64)) -> Result<(), String> {
+    if cached_stems(src).is_some() {
         return Ok(());
     }
     let work = dir(data_dir).join("work");
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let name = format!("drums-{}.wav", &hex(&Sha256::digest(src.to_string_lossy().as_bytes()))[..16]);
-    let out = work.join(name);
-    let res = separate(data_dir, src, &[0], std::slice::from_ref(&out), cancelled, progress);
+    let key = &hex(&Sha256::digest(src.to_string_lossy().as_bytes()))[..16];
+    let outs = [work.join(format!("stem-{key}-drums.wav")), work.join(format!("stem-{key}-inst.wav")), work.join(format!("stem-{key}-voc.wav"))];
+    let res = separate(data_dir, src, &[0, 4, 3], &outs, cancelled, progress);
     if let Err(e) = res {
-        let _ = std::fs::remove_file(&out);
+        for p in &outs {
+            let _ = std::fs::remove_file(p);
+        }
         return Err(e);
     }
-    if let Ok(mut m) = DRUMS_FILES.lock() {
-        m.push((src.to_path_buf(), out));
+    if let Ok(mut m) = STEM_FILES.lock() {
+        m.push((src.to_path_buf(), outs));
     }
     Ok(())
 }
 
-/// Efface la batterie préparée de ce morceau (fenêtre fermée, export fait ou annulé).
-pub fn release_drums(src: &Path) {
-    if let Ok(mut m) = DRUMS_FILES.lock() {
-        m.retain(|(s, c)| {
+/// Efface les pistes préparées de ce morceau (fenêtre fermée, export fait ou annulé).
+pub fn release_stems(src: &Path) {
+    if let Ok(mut m) = STEM_FILES.lock() {
+        m.retain(|(s, f)| {
             if s.as_path() == src {
-                let _ = std::fs::remove_file(c);
+                for p in f {
+                    let _ = std::fs::remove_file(p);
+                }
                 false
             } else {
                 true
             }
         });
     }
-    let prefix = format!("{}|", src.display());
-    if let Ok(mut g) = DRUMS_CACHE.lock() {
-        g.retain(|(k, _)| !k.starts_with(&prefix));
-    }
 }
 
-/// Fichiers de batterie oubliés (application fermée pendant un DJ edit) : effacés.
+/// Fichiers de travail oubliés (application fermée pendant un DJ edit) : effacés.
 pub fn clean_work(data_dir: &Path) {
-    let keep: Vec<PathBuf> = DRUMS_FILES.lock().map(|m| m.iter().map(|(_, c)| c.clone()).collect()).unwrap_or_default();
+    let keep: Vec<PathBuf> = STEM_FILES.lock().map(|m| m.iter().flat_map(|(_, f)| f.iter().cloned()).collect()).unwrap_or_default();
     if let Ok(rd) = std::fs::read_dir(dir(data_dir).join("work")) {
         for e in rd.flatten() {
             let p = e.path();
-            if e.file_name().to_string_lossy().starts_with("drums-") && !keep.contains(&p) {
+            let n = e.file_name().to_string_lossy().to_string();
+            if (n.starts_with("stem-") || n.starts_with("drums-")) && !keep.contains(&p) {
                 let _ = std::fs::remove_file(p);
             }
         }
     }
 }
 
-/// Batterie seule du passage `start..start + n` (trames du morceau), suivie de `extra` trames,
-/// au format du morceau (fréquence et canaux). Calculée avec quelques secondes de contexte de
-/// chaque côté ; gardée en mémoire pour l'écoute puis l'export.
-pub fn drums_region(data_dir: &Path, src: &Path, start: u64, n: u64, extra: usize) -> Result<Vec<f32>, String> {
-    let key = format!("{}|{start}|{n}|{extra}", src.display());
-    if let Ok(g) = DRUMS_CACHE.lock() {
-        if let Some((_, v)) = g.iter().find(|(k, _)| *k == key) {
-            return Ok(v.clone());
-        }
-    }
-    // Batterie de tout le morceau déjà préparée : lecture directe (instantanée).
-    let cached = DRUMS_FILES.lock().ok().and_then(|m| m.iter().find(|(s, _)| s.as_path() == src).map(|(_, c)| c.clone()));
-    if let Some(cache) = cached.filter(|c| c.exists()) {
-        return region_from_cache(&cache, src, start, n, extra);
-    }
-    let sess = session(data_dir)?;
-    let mut dec = Decoder::open(src)?;
-    let (rate, ch) = (dec.sample_rate, dec.channels.max(1) as usize);
-    let ctx = (4.0 * rate as f64) as u64;
-    let from = start.saturating_sub(ctx);
-    let len = (n as usize + extra) + (start - from) as usize + ctx as usize;
-    let raw = super::djedit::read_frames(&mut dec, from, len)?;
-    let (mut l, mut r) = (Vec::with_capacity(len), Vec::with_capacity(len));
-    for f in raw.chunks(ch) {
-        l.push(f[0]);
-        r.push(if ch >= 2 { f[1] } else { f[0] });
-    }
-    let n44 = (len as f64 * SAMPLE_RATE as f64 / rate as f64).ceil() as usize;
-    let (l44, r44) = (resample(&l, rate, SAMPLE_RATE, n44), resample(&r, rate, SAMPLE_RATE, n44));
-    let (dl, dr) = separate_lr(sess, &l44, &r44, 0)?;
-    // Retour au format du morceau, puis découpe du passage.
-    let (bl, br) = (resample(&dl, SAMPLE_RATE, rate, len), resample(&dr, SAMPLE_RATE, rate, len));
-    let off = (start - from) as usize;
-    let want = n as usize + extra;
-    let mut out = Vec::with_capacity(want * ch);
-    for i in off..off + want {
-        let (a, b) = (bl.get(i).copied().unwrap_or(0.0), br.get(i).copied().unwrap_or(0.0));
-        if ch >= 2 {
-            out.push(a);
-            out.push(b);
-            for _ in 2..ch {
-                out.push(0.0);
-            }
-        } else {
-            out.push((a + b) * 0.5);
-        }
-    }
-    if let Ok(mut g) = DRUMS_CACHE.lock() {
-        g.push((key, out.clone()));
-        let n = g.len();
-        if n > 6 {
-            g.drain(..n - 6);
-        }
-    }
-    Ok(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn batterie_preparee_lue_au_bon_endroit_puis_effacee() {
-        let dir = tempfile::tempdir().unwrap();
-        let src = crate::testdata::write(dir.path(), "t.wav", &crate::testdata::wav_bytes(1));
-        // Batterie « préparée » : une rampe reconnaissable (44,1 kHz stéréo).
-        let cache = dir.path().join("drums-test.wav");
-        let mut w = Wav24::create(&cache, SAMPLE_RATE, 2).unwrap();
-        let ramp: Vec<f32> = (0..20_000).flat_map(|i| { let v = i as f32 / 40_000.0; [v, v] }).collect();
-        w.write(&ramp).unwrap();
-        w.finish().unwrap();
-        DRUMS_FILES.lock().unwrap().push((src.clone(), cache.clone()));
-        assert!(drums_ready(&src));
-        let v = drums_region(dir.path(), &src, 5_000, 1_000, 256).unwrap();
-        assert_eq!(v.len(), (1_000 + 256) * 2);
-        assert!((v[0] - 5_000.0 / 40_000.0).abs() < 1e-4, "{}", v[0]);
-        assert!((v[2 * 999] - 5_999.0 / 40_000.0).abs() < 1e-4);
-        release_drums(&src);
-        assert!(!cache.exists() && !drums_ready(&src));
-    }
 
     #[test]
     fn tfct_aller_retour() {
@@ -672,21 +526,6 @@ mod tests {
         istft_add(&re, &im, &w, ifft.as_ref(), &mut y);
         let err = (5000..T - 5000).map(|i| (x[i] - y[i]).abs()).fold(0.0, f32::max);
         assert!(err < 1e-3, "{err}");
-    }
-
-    /// Batterie d'un passage de 8 mesures à 124 BPM (~15 s), sur un vrai morceau.
-    #[test]
-    #[ignore]
-    fn batterie_reelle() {
-        let (Ok(d), Ok(f)) = (std::env::var("DJLM_STEMS_DIR"), std::env::var("DJLM_DIAG_FILE")) else { return };
-        let t0 = std::time::Instant::now();
-        let n = (15.5 * 44_100.0) as u64;
-        let v = drums_region(Path::new(&d), Path::new(&f), 60 * 44_100, n, 256).unwrap();
-        let mut dec = Decoder::open(Path::new(&f)).unwrap();
-        let orig = crate::prep::djedit::read_frames(&mut dec, 60 * 44_100, n as usize + 256).unwrap();
-        let e = |x: &[f32]| x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>();
-        println!("STEMS batterie {:.1} s ; {} trames ; batterie {:.1} dB sous le mélange", t0.elapsed().as_secs_f64(), v.len() / 2, 10.0 * (e(&v) / e(&orig)).log10());
-        assert_eq!(v.len(), orig.len());
     }
 
     /// Téléchargement réel (pas lancé d'habitude) : DJLM_STEMS_DIR.

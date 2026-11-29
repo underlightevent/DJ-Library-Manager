@@ -277,7 +277,8 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
     }
     let mounts = lib.mounts();
     let mut done = 0;
-    let mut found: Vec<(i64, f64)> = Vec::new();
+    let mut found: Vec<(i64, Option<f64>, Option<String>)> = Vec::new();
+    let (mut bpm_missing, mut key_missing) = (Vec::new(), Vec::new());
     for (i, (id, vol, rel, size, mtime)) in todo.iter().enumerate() {
         if task.map(|t| t.is_cancelled()).unwrap_or(false) {
             break;
@@ -294,19 +295,33 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
                 params![id, size, mtime, a.bpm, a.key, a.energy],
             )?;
             done += 1;
-            // Pas de BPM dans le tag : celui de l'analyse est écrit automatiquement.
-            let tag_bpm: f64 = conn.query_row("SELECT coalesce(bpm, 0) FROM tracks WHERE id = ?1", [id], |r| r.get(0)).unwrap_or(0.0);
-            if let (true, Some(b)) = (tag_bpm <= 0.0, a.bpm) {
-                found.push((*id, b));
+            // BPM ou tonalité absents du tag : ceux de l'analyse sont écrits automatiquement ;
+            // s'ils sont introuvables, le morceau est signalé.
+            let (tag_bpm, tag_key): (f64, String) = conn
+                .query_row("SELECT coalesce(bpm, 0), coalesce(musical_key, '') FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap_or((0.0, String::new()));
+            let b = if tag_bpm <= 0.0 { a.bpm } else { None };
+            let k = if tag_key.is_empty() { a.key.clone() } else { None };
+            if tag_bpm <= 0.0 && a.bpm.is_none() {
+                bpm_missing.push(*id);
+            }
+            if tag_key.is_empty() && a.key.is_none() {
+                key_missing.push(*id);
+            }
+            if b.is_some() || k.is_some() {
+                found.push((*id, b, k));
             }
         }
         if let Some(t) = task {
             t.progress(i as u64 + 1);
         }
     }
-    if let Err(e) = crate::prep::structure::write_missing_bpm(lib, conn, found, None) {
-        log::warn!("BPM automatique : {e}");
+    let bpm_written = found.iter().filter(|f| f.1.is_some()).count();
+    let key_written = found.iter().filter(|f| f.2.is_some()).count();
+    if let Err(e) = crate::prep::structure::write_missing(lib, conn, found, None) {
+        log::warn!("BPM / tonalité automatiques : {e}");
     }
+    lib.emit("analysis:report", crate::prep::structure::AnalysisReport { bpm_written, key_written, bpm_missing, key_missing, with_key: true });
     lib.notify_changed(true);
     Ok(done)
 }

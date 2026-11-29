@@ -61,12 +61,14 @@ pub struct Settings {
 
 /// Les 5 bandes de l'égaliseur, à plat.
 pub fn default_bands() -> Vec<Band> {
+    // Six points d'égalisation (plateau grave, quatre cloches, plateau aigu).
     vec![
-        Band { kind: BandKind::LowShelf, freq: 90.0, gain_db: 0.0, q: 0.7 },
-        Band { kind: BandKind::Peak, freq: 250.0, gain_db: 0.0, q: 1.0 },
-        Band { kind: BandKind::Peak, freq: 1000.0, gain_db: 0.0, q: 1.0 },
-        Band { kind: BandKind::Peak, freq: 3500.0, gain_db: 0.0, q: 1.0 },
-        Band { kind: BandKind::HighShelf, freq: 10000.0, gain_db: 0.0, q: 0.7 },
+        Band { kind: BandKind::LowShelf, freq: 80.0, gain_db: 0.0, q: 0.7 },
+        Band { kind: BandKind::Peak, freq: 220.0, gain_db: 0.0, q: 1.0 },
+        Band { kind: BandKind::Peak, freq: 700.0, gain_db: 0.0, q: 1.0 },
+        Band { kind: BandKind::Peak, freq: 2000.0, gain_db: 0.0, q: 1.0 },
+        Band { kind: BandKind::Peak, freq: 4500.0, gain_db: 0.0, q: 1.0 },
+        Band { kind: BandKind::HighShelf, freq: 11000.0, gain_db: 0.0, q: 0.7 },
     ]
 }
 
@@ -567,13 +569,13 @@ mod tests {
     #[test]
     fn egaliseur_monte_la_bande_visee() {
         let mut s = flat();
-        s.bands[2].gain_db = 6.0; // 1 kHz
+        s.bands[2].gain_db = 6.0; // 700 Hz
         let at = |f: f64| {
             let x = sine(f, 0.1, 1.0, false);
             let y = run(&s, &x, 1);
             20.0 * (rms(&y[22050..]) / rms(&x[22050..])).log10()
         };
-        assert!((at(1000.0) - 6.0).abs() < 0.3, "{}", at(1000.0));
+        assert!((at(700.0) - 6.0).abs() < 0.3, "{}", at(700.0));
         assert!(at(100.0).abs() < 0.5 && at(10_000.0).abs() < 0.5);
         let mut lo = flat();
         lo.bands[0].gain_db = 4.0; // plateau grave

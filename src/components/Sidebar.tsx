@@ -3,6 +3,7 @@ import { useDropTarget } from "../core/dnd";
 import {
   AudioLines,
   BarChart3,
+  BookOpen,
   CopyX,
   Folder,
   HeartPulse,
@@ -33,6 +34,7 @@ export type ViewId =
   | "stats"
   | "watch"
   | "folders"
+  | "help"
   | "settings";
 
 interface NavEntry {
@@ -56,6 +58,7 @@ const TOOLS: NavEntry[] = [
   { id: "watch", icon: Radar },
   { id: "stats", icon: BarChart3 },
   { id: "folders", icon: Folder },
+  { id: "help", icon: BookOpen },
 ];
 
 interface Props {

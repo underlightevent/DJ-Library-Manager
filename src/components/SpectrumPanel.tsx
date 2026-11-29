@@ -50,16 +50,22 @@ const powAvg = (v: number[]) =>
 export function SpectrumPanel({
   id,
   settings,
+  external,
 }: {
   id: number;
   settings: RemasterSettings;
+  /** Mesures déjà calculées ailleurs (écran Remaster) : pas de second calcul. */
+  external?: { data: Compare | null; busy: boolean };
 }) {
   const { t, i18n } = useTranslation();
-  const [data, setData] = useState<Compare | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [own, setData] = useState<Compare | null>(null);
+  const [ownBusy, setBusy] = useState(false);
+  const data = external ? external.data : own;
+  const busy = external ? external.busy : ownBusy;
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(pref("live", "true") === "true");
-  const [pinned, setPinned] = useState(pref("pinned", "true") === "true");
+  const [pinnedPref, setPinned] = useState(pref("pinned", "true") === "true");
+  const pinned = external ? false : pinnedPref;
   const [matched, setMatched] = useState(pref("matched", "true") === "true");
   const [mode, setMode] = useState<Mode>(
     (pref("mode", "curves") as Mode) || "curves",
@@ -94,7 +100,7 @@ export function SpectrumPanel({
 
   // Recalcul : 0,4 s après le dernier changement de réglage (en direct), ou à la demande.
   useEffect(() => {
-    if (!live && manual === 0) return;
+    if (external || (!live && manual === 0)) return;
     const n = ++seq.current;
     const timer = window.setTimeout(
       () => {
@@ -119,7 +125,7 @@ export function SpectrumPanel({
       live ? 400 : 0,
     );
     return () => window.clearTimeout(timer);
-  }, [id, key, live, manual, t]);
+  }, [id, key, live, manual, t, external]);
 
   /** Décalage de l'original pour comparer au même volume perçu. */
   const shift = data && matched ? data.after.lufs - data.before.lufs : 0;

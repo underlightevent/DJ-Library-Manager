@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { FileDown, Info, Play, RotateCcw, Save, Scissors, Square, Trash2, WandSparkles } from "lucide-react";
 import { getSettings, isCoreError, setSetting } from "../core/api";
 import { SpectrumPanel } from "./SpectrumPanel";
+import { EQ_COLORS, EqGraph, useCompare } from "./EqGraph";
+import { Knob } from "./Knob";
+import { toSixBands, SIX_BANDS } from "../core/eqcurve";
 import { structureGet } from "../core/prep";
 import { libraryRows, type TrackRow } from "../core/library";
 import { playerCommand } from "../core/player";
@@ -31,7 +34,6 @@ interface Props {
   onOpenTrack: (id: number) => void;
 }
 
-const BAND_LABELS = ["low", "lowMid", "mid", "highMid", "high"];
 
 const decimals = (step: number) => (String(step).split(".")[1] ?? "").length;
 
@@ -75,33 +77,6 @@ export function NumInput(p: { value: number; min: number; max: number; step: num
   );
 }
 
-/** Curseur avec libellé, champ chiffré modifiable et unité. */
-function Slider(p: { label: string; value: number; min: number; max: number; step: number; unit?: string; disabled?: boolean; onChange: (v: number) => void }) {
-  return (
-    <div className={`rm-slider${p.disabled ? " disabled" : ""}`}>
-      <span className="rm-slider-label">{p.label}</span>
-      <input type="range" aria-label={p.label} min={p.min} max={p.max} step={p.step} value={p.value} disabled={p.disabled} onChange={(e) => p.onChange(Number(e.target.value))} />
-      <NumInput label={p.label} value={p.value} min={p.min} max={p.max} step={p.step} disabled={p.disabled} onChange={p.onChange} />
-      <span className="rm-slider-unit muted">{p.unit ?? ""}</span>
-    </div>
-  );
-}
-
-/** Curseur de fréquence : échelle logarithmique (20 Hz à 20 kHz), saisie exacte en Hz. */
-function FreqSlider(p: { label: string; value: number; disabled?: boolean; onChange: (v: number) => void }) {
-  const lo = Math.log(20);
-  const hi = Math.log(20000);
-  const pos = Math.round(((Math.log(Math.max(20, p.value)) - lo) / (hi - lo)) * 1000);
-  return (
-    <div className={`rm-slider rm-sub${p.disabled ? " disabled" : ""}`}>
-      <span className="rm-slider-label">{p.label}</span>
-      <input type="range" aria-label={p.label} min={0} max={1000} step={1} value={pos} disabled={p.disabled} onChange={(e) => p.onChange(Math.round(Math.exp(lo + (Number(e.target.value) / 1000) * (hi - lo))))} />
-      <NumInput label={p.label} value={p.value} min={20} max={20000} step={1} disabled={p.disabled} onChange={p.onChange} />
-      <span className="rm-slider-unit muted">Hz</span>
-    </div>
-  );
-}
-
 /** 83,4 s → « 1:23,4 ». */
 function clock(sec: number, lang: string) {
   const m = Math.floor(sec / 60);
@@ -123,6 +98,7 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
   const levelTimer = useRef<number | undefined>(undefined);
   const [userPresets, setUserPresets] = useState<UserPreset[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
+  const [band, setBand1] = useState<number | null>(0);
 
   useEffect(() => {
     void getSettings().then((v) => setUserPresets(parseUserPresets(v.remaster_presets)));
@@ -141,7 +117,10 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
     setListening(false);
     if (id == null) return setRow(null);
     void libraryRows([id]).then((r) => setRow(r[0] ?? null));
-    void remasterGet(id).then((saved) => setS(saved ?? DEFAULT_SETTINGS));
+    void remasterGet(id).then((saved) => {
+      const v = saved ?? DEFAULT_SETTINGS;
+      setS({ ...v, bands: toSixBands(v.bands) });
+    });
   }, [id]);
 
   // L'écoute s'arrête si un autre morceau est lancé dans le lecteur.
@@ -151,7 +130,8 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
 
   /** Changement de réglage : appliqué tout de suite à l'écoute, volume recalculé ensuite. */
   const change = useCallback(
-    (next: RemasterSettings) => {
+    (raw: RemasterSettings) => {
+      const next = { ...raw, bands: toSixBands(raw.bands) };
       setS(next);
       if (!listening || id == null) return;
       remasterUpdate(next);
@@ -163,7 +143,8 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
     [listening, id],
   );
   const set = (patch: Partial<RemasterSettings>) => change({ ...s, ...patch });
-  const setBand = (i: number, patch: { gainDb?: number; freq?: number }) => change({ ...s, bands: s.bands.map((b, k) => (k === i ? { ...b, ...patch } : b)) });
+  const setBand = (i: number, patch: { gainDb?: number; freq?: number; q?: number }) => change({ ...s, bands: s.bands.map((b, k) => (k === i ? { ...b, ...patch } : b)) });
+  const cmp = useCompare(id, s);
   const userPreset = preset.startsWith("user:") ? userPresets.find((p) => p.name === preset.slice(5)) ?? null : null;
   const presetLabel = userPreset ? userPreset.name : t(`remaster.presets.${preset}`, { defaultValue: preset });
   /** La coupe (début / fin) est propre au morceau : un préréglage ne la change pas. */
@@ -345,27 +326,50 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
       </div>
       {naming != null && <p className="muted small">{t("remaster.presetHint")}</p>}
 
-      <SpectrumPanel id={id} settings={s} />
+      <section className="rm-card rm-eq">
+        <div className="rm-card-head">
+          <h2>{t("remaster.eq")}</h2>
+          <label className="switch">
+            <input type="checkbox" checked={s.eqOn} onChange={(e) => set({ eqOn: e.target.checked })} /> {s.eqOn ? t("remaster.on") : t("remaster.off")}
+          </label>
+          <span className="spacer" />
+          <button className="btn btn-small" disabled={!s.eqOn} onClick={() => change({ ...s, bands: SIX_BANDS })}>
+            <RotateCcw size={14} aria-hidden /> {t("remaster.eqFlat")}
+          </button>
+        </div>
+        <EqGraph settings={s} data={cmp.data} busy={cmp.busy} selected={band} onSelect={setBand1} onBands={(bands) => change({ ...s, bands })} />
+        {cmp.error && <p className="text-error small">{cmp.error}</p>}
+        <div className="rm-bands">
+          {s.bands.map((b, i) => (
+            <button key={i} className={`rm-band-chip${band === i ? " active" : ""}`} onClick={() => setBand1(i)}>
+              <span className="rm-band-dot" style={{ background: EQ_COLORS[i] }}>{i + 1}</span>
+              <span className="small">{b.freq >= 1000 ? `${nf(b.freq / 1000)} kHz` : `${Math.round(b.freq)} Hz`}</span>
+              <span className={`small tabular ${Math.abs(b.gainDb) < 0.05 ? "muted" : ""}`}>{b.gainDb > 0 ? "+" : ""}{nf(b.gainDb)} dB</span>
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const b = band != null ? s.bands[band] : null;
+          if (!b || band == null) return null;
+          return (
+            <div className="rm-knobs">
+              <span className="rm-knobs-title"><span className="rm-band-dot" style={{ background: EQ_COLORS[band] }}>{band + 1}</span> {t(`remaster.bandKinds.${b.kind}`)}</span>
+              <Knob label={t("remaster.freq")} value={b.freq} min={20} max={20000} step={1} def={SIX_BANDS[band].freq} unit="Hz" log disabled={!s.eqOn} onChange={(v) => setBand(band, { freq: v })} />
+              <Knob label={t("remaster.gain")} value={b.gainDb} min={-12} max={12} step={0.1} def={0} unit="dB" disabled={!s.eqOn} onChange={(v) => setBand(band, { gainDb: v })} />
+              {b.kind === "peak" && <Knob label={t("remaster.q")} value={b.q} min={0.2} max={8} step={0.01} def={1} log disabled={!s.eqOn} onChange={(v) => setBand(band, { q: v })} />}
+              <Knob label={t("remaster.highpass")} value={s.highpassHz} min={0} max={200} step={1} def={25} unit="Hz" onChange={(v) => set({ highpassHz: v })} />
+            </div>
+          );
+        })()}
+      </section>
 
       <div className="rm-grid">
         <section className="rm-card">
-          <h2>
-            <label><input type="checkbox" checked={s.eqOn} onChange={(e) => set({ eqOn: e.target.checked })} /> {t("remaster.eq")}</label>
-          </h2>
-          {s.bands.map((b, i) => (
-            <div key={i} className="rm-band">
-              <Slider label={t(`remaster.bands.${BAND_LABELS[i]}`)} value={b.gainDb} min={-12} max={12} step={0.1} unit="dB" disabled={!s.eqOn} onChange={(v) => setBand(i, { gainDb: v })} />
-              <FreqSlider label={t("remaster.freq")} value={b.freq} disabled={!s.eqOn} onChange={(v) => setBand(i, { freq: v })} />
-            </div>
-          ))}
-          <Slider label={t("remaster.highpass")} value={s.highpassHz} min={0} max={200} step={1} unit="Hz" onChange={(v) => set({ highpassHz: v })} />
-          <p className="muted small">{t("remaster.zeroOff")}</p>
-        </section>
-
-        <section className="rm-card">
           <h2>{t("remaster.stereo")}</h2>
-          <Slider label={t("remaster.width")} value={Math.round(s.width * 100)} min={0} max={150} step={1} unit="%" onChange={(v) => set({ width: v / 100 })} />
-          <Slider label={t("remaster.monoBass")} value={s.monoBassHz} min={0} max={300} step={1} unit="Hz" onChange={(v) => set({ monoBassHz: v })} />
+          <div className="rm-knobs">
+            <Knob label={t("remaster.width")} value={Math.round(s.width * 100)} min={0} max={150} step={1} def={100} unit="%" onChange={(v) => set({ width: v / 100 })} />
+            <Knob label={t("remaster.monoBass")} value={s.monoBassHz} min={0} max={300} step={1} def={0} unit="Hz" onChange={(v) => set({ monoBassHz: v })} />
+          </div>
           <label className="checks">
             <span><input type="checkbox" checked={s.width === 0} onChange={(e) => set({ width: e.target.checked ? 0 : 1 })} /> {t("remaster.fullMono")}</span>
           </label>
@@ -373,35 +377,53 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
         </section>
 
         <section className="rm-card">
-          <h2>
-            <label><input type="checkbox" checked={s.compOn} onChange={(e) => set({ compOn: e.target.checked })} /> {t("remaster.comp")}</label>
-          </h2>
-          <Slider label={t("remaster.threshold")} value={s.thresholdDb} min={-60} max={0} step={0.1} unit="dB" disabled={!s.compOn} onChange={(v) => set({ thresholdDb: v })} />
-          <Slider label={t("remaster.ratio")} value={s.ratio} min={1} max={20} step={0.05} unit=": 1" disabled={!s.compOn} onChange={(v) => set({ ratio: v })} />
-          <Slider label={t("remaster.attack")} value={s.attackMs} min={0.1} max={200} step={0.1} unit="ms" disabled={!s.compOn} onChange={(v) => set({ attackMs: v })} />
-          <Slider label={t("remaster.release")} value={s.releaseMs} min={10} max={2000} step={1} unit="ms" disabled={!s.compOn} onChange={(v) => set({ releaseMs: v })} />
-          <Slider label={t("remaster.makeup")} value={s.makeupDb} min={-12} max={24} step={0.1} unit="dB" disabled={!s.compOn} onChange={(v) => set({ makeupDb: v })} />
+          <div className="rm-card-head">
+            <h2>{t("remaster.comp")}</h2>
+            <label className="switch">
+              <input type="checkbox" checked={s.compOn} onChange={(e) => set({ compOn: e.target.checked })} /> {s.compOn ? t("remaster.on") : t("remaster.off")}
+            </label>
+          </div>
+          <div className="rm-knobs">
+            <Knob label={t("remaster.threshold")} value={s.thresholdDb} min={-60} max={0} step={0.1} def={-18} unit="dB" disabled={!s.compOn} onChange={(v) => set({ thresholdDb: v })} />
+            <Knob label={t("remaster.ratio")} value={s.ratio} min={1} max={20} step={0.05} def={2} unit=": 1" log disabled={!s.compOn} onChange={(v) => set({ ratio: v })} />
+            <Knob label={t("remaster.attack")} value={s.attackMs} min={0.1} max={200} step={0.1} def={20} unit="ms" log disabled={!s.compOn} onChange={(v) => set({ attackMs: v })} />
+            <Knob label={t("remaster.release")} value={s.releaseMs} min={10} max={2000} step={1} def={200} unit="ms" log disabled={!s.compOn} onChange={(v) => set({ releaseMs: v })} />
+            <Knob label={t("remaster.makeup")} value={s.makeupDb} min={-12} max={24} step={0.1} def={0} unit="dB" disabled={!s.compOn} onChange={(v) => set({ makeupDb: v })} />
+          </div>
         </section>
 
         <section className="rm-card">
           <h2>{t("remaster.loudness")}</h2>
+          <div className="rm-knobs">
+            <Knob label={t("remaster.target")} value={s.targetLufs ?? -9} min={-30} max={-4} step={0.1} def={-9} unit="LUFS" disabled={s.targetLufs == null} onChange={(v) => set({ targetLufs: v })} />
+            <Knob label={t("remaster.ceiling")} value={s.ceilingDb} min={-6} max={0} step={0.05} def={-1} unit="dB" disabled={!s.limiterOn} onChange={(v) => set({ ceilingDb: v })} />
+          </div>
           <label className="checks">
             <span><input type="checkbox" checked={s.targetLufs != null} onChange={(e) => set({ targetLufs: e.target.checked ? -9 : null })} /> {t("remaster.targetOn")}</span>
           </label>
-          <Slider label={t("remaster.target")} value={s.targetLufs ?? -9} min={-30} max={-4} step={0.1} unit="LUFS" disabled={s.targetLufs == null} onChange={(v) => set({ targetLufs: v })} />
           <label className="checks">
             <span><input type="checkbox" checked={s.limiterOn} onChange={(e) => set({ limiterOn: e.target.checked })} /> {t("remaster.limiter")}</span>
           </label>
-          <Slider label={t("remaster.ceiling")} value={s.ceilingDb} min={-6} max={0} step={0.05} unit="dB" disabled={!s.limiterOn} onChange={(v) => set({ ceilingDb: v })} />
           <p className="muted small">{t("remaster.loudnessHint")}</p>
         </section>
 
         <section className="rm-card">
           <h2><Scissors size={16} aria-hidden /> {t("remaster.trim")}</h2>
-          <Slider label={t("remaster.start")} value={s.startS} min={0} max={maxT} step={0.1} unit="s" onChange={(v) => set({ startS: v, endS: s.endS > 0 && s.endS <= v ? 0 : s.endS })} />
-          <Slider label={t("remaster.end")} value={s.endS > 0 ? s.endS : dur} min={0} max={maxT} step={0.1} unit="s" onChange={(v) => set({ endS: v >= dur || v <= s.startS ? 0 : v })} />
-          <Slider label={t("remaster.fadeIn")} value={s.fadeInS} min={0} max={30} step={0.1} unit="s" onChange={(v) => set({ fadeInS: v })} />
-          <Slider label={t("remaster.fadeOut")} value={s.fadeOutS} min={0} max={30} step={0.1} unit="s" onChange={(v) => set({ fadeOutS: v })} />
+          <div className="rm-fields">
+            {(
+              [
+                ["start", s.startS, (v: number) => set({ startS: v, endS: s.endS > 0 && s.endS <= v ? 0 : s.endS })],
+                ["end", s.endS > 0 ? s.endS : dur, (v: number) => set({ endS: v >= dur || v <= s.startS ? 0 : v })],
+                ["fadeIn", s.fadeInS, (v: number) => set({ fadeInS: v })],
+                ["fadeOut", s.fadeOutS, (v: number) => set({ fadeOutS: v })],
+              ] as [string, number, (v: number) => void][]
+            ).map(([k, v, on]) => (
+              <label key={k} className="chip-select">
+                {t(`remaster.${k}`)}
+                <NumInput label={t(`remaster.${k}`)} value={v} min={0} max={k.startsWith("fade") ? 30 : maxT} step={0.1} onChange={on} /> s
+              </label>
+            ))}
+          </div>
           <p className="muted small tabular">
             {t("remaster.kept", { from: clock(s.startS, i18n.language), to: s.endS > 0 ? clock(s.endS, i18n.language) : t("remaster.toEnd"), len: clock(keptS, i18n.language) })}
           </p>
@@ -423,6 +445,11 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
           <p className="muted small">{t("remaster.trimHint")}</p>
         </section>
       </div>
+
+      <details className="rm-details">
+        <summary>{t("remaster.detailsTitle")}</summary>
+        <SpectrumPanel id={id} settings={s} external={{ data: cmp.data, busy: cmp.busy }} />
+      </details>
 
       <div className="folder-actions rm-export">
         <button className="btn btn-primary" disabled={busy != null} onClick={() => void exportWav()}>

@@ -79,6 +79,8 @@ Chaque modification affiche une notification avec **Annuler**.
 Le son n'est jamais modifié. L'application écrit dans une copie, relit cette copie (tags et son), puis remplace l'original. Au moindre problème, l'original reste intact et un message explique pourquoi. Les données des autres logiciels (Serato, Rekordbox, Beatport, commentaires…) sont conservées.
 
 ### Fichiers WAV et Rekordbox
+
+Pourquoi le message « Rekordbox lira titre, artiste… mais pas la pochette » sur un WAV ? C'est une limite de Rekordbox : il ne lit pas la pochette d'un fichier WAV, même si elle y est bien enregistrée (l'application et les autres logiciels la voient). Le bouton **Convertir en AIFF…** à côté du message règle le problème : en AIFF, le son reste identique au bit près et Rekordbox lit la pochette.
 Les WAV reçoivent deux blocs de tags identiques (RIFF INFO, lu par Rekordbox, et ID3). Rekordbox n'affiche que titre, artiste, album, genre et commentaire d'un WAV, et **pas la pochette**.
 
 ## Annuler
@@ -285,21 +287,20 @@ L'écran **Sets** prépare l'ordre d'une soirée.
 
 **Repères dans Rekordbox.** Dans **Réglages › Préparation avancée**, « Repères dans l'export Rekordbox » ajoute la grille et les repères proposés à l'export XML. Désactivé par défaut : pour un morceau déjà dans Rekordbox, l'import peut remplacer vos propres repères. Essayez d'abord sur une copie et sauvegardez Rekordbox.
 
-**BPM.** Après une analyse (… › Analyser la structure, ou l'analyse BPM / tonalité), le BPM trouvé est écrit automatiquement dans les morceaux qui n'en ont pas (jamais à la place d'un BPM existant ; Ctrl+Z annule). Si l'analyse n'est pas sûre, utilisez l'**outil BPM** : lancez le morceau, cliquez sur **BPM** dans le lecteur du bas, tapez en rythme sur le gros bouton (ou Espace) ; le BPM s'affiche et s'affine à chaque tap ; ÷ 2 / × 2 si vous tapez à la moitié ou au double ; **Enregistrer le BPM** l'écrit dans le morceau en lecture.
+**BPM et tonalité.** Après l'analyse BPM / tonalité (… › Analyser), le BPM et la tonalité trouvés sont écrits automatiquement dans les morceaux qui n'en ont pas (jamais à la place d'une valeur existante ; Ctrl+Z annule) ; l'analyse de structure écrit aussi le BPM quand sa grille est nette. À la fin, un message dit combien de valeurs ont été ajoutées et combien sont introuvables, avec « Voir ces morceaux ». La tonalité trouvée est juste environ 6 fois sur 10 : vérifiez-la à l'oreille si besoin. Si l'analyse n'est pas sûre, utilisez l'**outil BPM** : lancez le morceau, cliquez sur **BPM** dans le lecteur du bas, tapez en rythme sur le gros bouton (ou Espace) ; le BPM s'affiche et s'affine à chaque tap ; ÷ 2 / × 2 si vous tapez à la moitié ou au double ; **Enregistrer le BPM** l'écrit dans le morceau en lecture.
 
 **Morceaux similaires.** Bouton **Similaires** du panneau de détail : les morceaux les plus proches (tempo, tonalité compatible, énergie, genre, couleur du son). ▶ écoute, ⇄ essaie l'enchaînement.
 
 **Essai d'enchaînement.** Sélectionnez deux morceaux puis clic droit (ou **…**) › **Essayer l'enchaînement** : le premier affiché enchaîne sur le second ; dans un set, utilisez ⇄. Ce que vous entendez dans le lecteur du bas : les 8 dernières mesures avant le point de mélange du premier morceau (début de son outro), puis le second entre en fondu pendant 16 mesures (32 dans les sets si vous le choisissez), calé sur les temps et accéléré ou ralenti pour suivre le tempo du premier (la hauteur suit, comme une platine sans « master tempo »), puis encore 16 mesures du second. Rien n'est enregistré. Les tempos doivent être à moins de 16 % l'un de l'autre (le double ou la moitié compte : 87 et 174 BPM vont ensemble) ; sinon un message donne les deux tempos.
 
-**DJ edit.** Bouton **DJ edit** du panneau de détail (ou clic droit › DJ edit) :
-1. Choisissez le mode de sélection : **Par mesure** (calé sur la grille) ou **Libre** (au millième de seconde).
-2. Cliquez sur l'onglet du passage à modifier (« Boucle d'intro », « Batterie d'intro », « Boucle d'outro », « Batterie d'outro »), puis sur la forme d'onde : glissez dans le vide pour une nouvelle sélection, tirez une **poignée** (bord) pour ajuster le début ou la fin, glissez l'intérieur pour déplacer. Zoom : boutons loupe ou **Ctrl + molette** ; molette ou barre du dessous pour défiler ; « Zoom sur le passage ». Réglage fin : champs **Début** / **Fin** (au millième), boutons **Déplacer** et **Longueur**.
-   **Espace** (ou double-clic, ou « Écouter ce passage en boucle ») : le passage tourne en boucle sans fin, avec les mêmes raccords que le fichier final, et reprend tout seul quand vous l'ajustez. Espace à nouveau : arrêt.
-3. **Batterie** (option, il faut le modèle de séparation) : cochez « Batterie d'intro » ou « Batterie d'outro » et sélectionnez un **autre passage** (par exemple le drop) ; sa batterie est répétée et ajoutée par-dessus la boucle, avec son propre volume. Sans boucle principale, la batterie est seule.
-   **Longueur (mesures)** : tapez un nombre de mesures, la fin se place toute seule d'après le tempo du morceau (vous pouvez encore l'ajuster).
-   Onglets **Reprise de la musique** et **Début de l'outro** : cliquez sur la forme d'onde pour choisir où le morceau reprend après l'intro ajoutée (ce qui précède est retiré) et où commence l'outro ajoutée (la suite est retirée, fin en fondu). « Valeur par défaut » : premier temps et dernière mesure.
-   Batterie : dès que vous l'utilisez, la batterie de tout le morceau est préparée en tâche de fond (1 à 3 minutes) ; ensuite les écoutes sont instantanées. Elle est effacée à la fermeture de la fenêtre.
-4. Choisissez le nombre de **répétitions**, puis **Écouter l'ajout** (tel qu'il sera inséré) et **Écouter le début / la fin du DJ edit** (le résultat complet, avant enregistrement).
+**DJ edit (arrangeur).** Bouton **DJ edit** du panneau de détail (ou clic droit › DJ edit). Comme dans un logiciel de musique : on choisit des extraits du morceau et on les pose où l'on veut sur des pistes ; tout est mixé ensemble.
+1. **Choisir un extrait** (en haut) : choisissez le **son** — Son complet, Batterie, Instrumental (tout sauf la voix) ou Voix — et le mode **Par mesure** (calé sur la grille) ou **Libre** (au millième). Glissez sur la forme d'onde pour sélectionner ; tirez une poignée (bord) pour ajuster ; glissez l'intérieur pour déplacer ; **Longueur (mesures)** place la fin d'après le tempo. Zoom : loupes ou **Ctrl + molette**.
+   **Écouter l'extrait en boucle** (touche **L**, ou double-clic) : boucle sans fin, avec le même raccord que dans le résultat.
+   Batterie, Instrumental et Voix : la première fois, les pistes séparées de tout le morceau sont préparées en tâche de fond (1 à 3 minutes, il faut le modèle de séparation). Elles sont effacées à la fermeture de la fenêtre.
+2. **Ajouter à l'arrangement** : l'extrait se pose au **repère rouge** (cliquez sur la règle ou une piste pour le placer).
+3. **Arranger** (en bas) : glissez un extrait pour le déplacer (à gauche / à droite, et d'une piste à l'autre : les pistes se superposent, par exemple une batterie sous une boucle) ; tirez son **bord droit** pour le répéter ; cliquez dessus pour régler sa position (en mesures), ses répétitions, son volume, ses fondus, le couper, le dupliquer ou le retirer (Suppr). « Remplacer l'extrait choisi » lui donne le passage sélectionné en haut ; double-clic sur un extrait : le revoir en haut.
+   Par défaut, l'arrangement contient l'intro (8 premières mesures, deux fois) puis le morceau : déplacez ou raccourcissez à volonté.
+4. **Écouter depuis le repère** (**Espace**) : le résultat se calcule et joue à partir du repère (2 minutes au plus).
 5. **Créer le DJ edit** : un nouveau fichier « … (DJ Edit).wav » est créé à côté de l'original, **sélectionné dans la bibliothèque** ; **Ctrl+Z** l'envoie en quarantaine.
 
 Après une séparation (instrumental, acapella, 4 pistes), les nouveaux fichiers sont eux aussi sélectionnés dans la bibliothèque.
@@ -325,14 +326,14 @@ L'écran **Remaster** améliore le son d'un morceau et l'exporte dans un **nouve
 2. Choisissez un **préréglage** (Automatique, Club fort, Chaud, Brillant, Punch, Doux) puis **Analyser et appliquer** : l'application mesure le morceau et propose des réglages doux.
 3. **Écouter le résultat** : le morceau joue dans le lecteur du bas avec les réglages. **Avant / Après** compare au **même volume** (on juge la qualité, pas le volume). Les réglages s'entendent en direct.
 4. Ajustez à la main si besoin :
-   - **Égaliseur** : graves, bas-médiums, médiums, hauts-médiums, aigus (±12 dB), coupe des infra-graves ;
+   - **Égaliseur sur le spectre** : 6 points numérotés posés sur le spectre (l'original en gris, le résultat en trait, la courbe d'égalisation en couleur). Glissez un point : à gauche / à droite pour la fréquence, en haut / en bas pour le gain (±12 dB) ; molette sur un point : largeur de la cloche ; double-clic : retour à 0. Sous le graphique, les boutons rotatifs du point choisi (fréquence, gain, largeur) et la coupe des infra-graves ;
    - **Mono / stéréo** : largeur stéréo, **graves en mono** sous une fréquence (plus puissant en club), tout en mono ;
    - **Compresseur** : seuil, taux, attaque, relâchement, gain de compensation ;
    - **Volume et limiteur** : volume cible (−7 à −8 LUFS pour le club), plafond de crête (−1 dB) : le son ne sature jamais ;
    - **Coupe et fondus** : début et fin du morceau gardés, au dixième de seconde, et fondu d'entrée / de sortie en secondes (0 = aucun). Tout s'entend à l'écoute.
 
-   Pour être précis : chaque curseur a une case chiffrée. Cliquez dedans, tapez la valeur (virgule acceptée) puis **Entrée**, ou utilisez les flèches **↑ ↓** du clavier (**Maj** + flèche = pas plus grand). La fréquence de chaque bande de l'égaliseur se règle aussi.
-5. **Comparaison original / résultat** (en haut, mise à jour en direct à chaque réglage) :
+   Les réglages sont des **boutons rotatifs** : glissez vers le haut ou le bas (Maj : plus fin), molette, double-clic pour revenir à la valeur par défaut. Sous chaque bouton, une case chiffrée : tapez la valeur (virgule acceptée) puis **Entrée**.
+5. **Comparaison détaillée** (en dépliant « Comparaison détaillée » ; mise à jour en direct à chaque réglage) :
    - **Spectre** : l'original en gris, le résultat en couleur. Passez la souris sur le graphique pour lire les valeurs exactes d'une fréquence ;
    - **Écart** : des barres montrent ce que vos réglages ajoutent (au-dessus de 0) ou retirent (en dessous) ;
    - **Stéréo** : la largeur stéréo par fréquence (avec « graves en mono », la courbe plonge dans les graves) ;
@@ -348,6 +349,10 @@ Plusieurs morceaux sélectionnés : **Remaster automatique de N morceaux** appli
 Sur un morceau déjà très fort, le volume cible peut ne pas être atteint : Remaster refuse d'écraser le son pour gagner un demi-point de volume et affiche le volume réellement obtenu.
 
 Ce que Remaster ne fait pas : recréer les aigus perdus d'un MP3 de basse qualité. Comparez toujours avant / après.
+
+## Notice
+
+Écran **Notice** (barre latérale, rubrique Outils) : ce guide complet dans l'application, avec un sommaire et une **recherche** (par exemple « pochette », « DJ edit », « Rekordbox ») qui surligne les mots trouvés.
 
 ## Statistiques
 

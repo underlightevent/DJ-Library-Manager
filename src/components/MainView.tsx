@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { WandSparkles, BarChart3, CopyX, HeartPulse, Inbox, ListChecks, ListMusic, ListOrdered, Radar, ShieldAlert, type LucideIcon } from "lucide-react";
+import { BookOpen, WandSparkles, BarChart3, CopyX, HeartPulse, Inbox, ListChecks, ListMusic, ListOrdered, Radar, ShieldAlert, type LucideIcon } from "lucide-react";
 import type { ViewId } from "./Sidebar";
 import { SettingsView, type SettingsProps } from "./SettingsView";
 
@@ -14,6 +14,7 @@ const EMPTY: Record<Exclude<ViewId, "library" | "settings" | "folders">, { icon:
   sets: { icon: ListOrdered, phase: 6 },
   stats: { icon: BarChart3, phase: 6 },
   remaster: { icon: WandSparkles, phase: 7 },
+  help: { icon: BookOpen, phase: 8 },
 };
 
 /** Écrans pas encore disponibles, et Réglages. */

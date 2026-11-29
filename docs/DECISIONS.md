@@ -455,3 +455,20 @@ Dès qu'un passage de batterie est utilisé dans le DJ edit, la batterie de tout
 
 ### D-820 · BPM automatique et outil BPM
 Après une analyse (structure ou BPM / tonalité), le BPM trouvé est écrit automatiquement dans les morceaux qui n'en ont pas (demande de l'utilisateur ; jamais de remplacement, champ verrouillé respecté, annulable en un lot « le BPM trouvé par l'analyse »). Pour l'analyse de structure, seulement quand la grille est nette (netteté ≥ 0,35) : sur les morceaux de l'utilisateur, les erreurs de moitié / double avaient une netteté inférieure à 0,15. Sinon, l'« Outil BPM » (bouton BPM du lecteur, ou menu …) : gros bouton à taper en rythme (ou Espace, Entrée, T), BPM en direct (moyenne des 16 derniers intervalles, remise à zéro après 2,5 s de pause), régularité affichée, ÷ 2 / × 2, arrondi ; « Enregistrer le BPM » l'écrit dans le morceau en lecture (modification manuelle : champ verrouillé, annulable).
+
+## Version 0.9.5 — Notice, arrangeur, Remaster moderne
+
+### D-821 · Notice dans l'application
+Écran « Notice » : le guide utilisateur (docs/GUIDE_UTILISATEUR.md) intégré à la compilation et affiché par rubriques, avec sommaire et recherche (sans accents ni majuscules, mots surlignés). Une seule source : le guide est tenu à jour à chaque version, l'écran suit. Les captures d'écran du guide ne sont pas reprises.
+
+### D-822 · Pochette d'un WAV dans Rekordbox
+Pas de correction possible côté application : Rekordbox ne lit aucune pochette dans un WAV (seulement 5 champs RIFF INFO), et l'export XML ne transporte pas de pochette. La pochette trouvée en ligne est bien écrite dans le fichier (ID3). Le message l'explique désormais et propose directement « Convertir en AIFF… » (son identique au bit près, pochette lue par Rekordbox).
+
+### D-823 · Tonalité automatique et bilan d'analyse
+L'analyse BPM / tonalité écrit maintenant aussi la tonalité quand elle manque (même règle que le BPM : jamais de remplacement, verrous respectés, un lot annulable « le BPM trouvé par l'analyse »). Un bilan s'affiche à la fin : valeurs ajoutées, morceaux sans BPM ou sans tonalité trouvables (ou au BPM incertain pour l'analyse de structure), avec « Voir ces morceaux ». La tonalité automatique est exacte environ 6 fois sur 10 (mesure de la phase 6) : signalé dans la notice.
+
+### D-824 · Remaster : égaliseur sur le spectre, boutons rotatifs
+Six points d'égalisation (plateau grave 80 Hz, cloches 220 / 700 / 2 000 / 4 500 Hz, plateau aigu 11 kHz) au lieu de cinq ; les anciens réglages à 5 points sont convertis (chaque point reprend le gain de la bande la plus proche). Le graphique montre le spectre de l'original et du résultat (mesures partagées avec la comparaison détaillée : un seul calcul) et la courbe d'égalisation calculée dans l'interface avec les mêmes formules que le cœur. Les curseurs sont remplacés par des boutons rotatifs (glisser vertical, molette, double-clic : valeur par défaut, case chiffrée en dessous).
+
+### D-825 · DJ edit en arrangeur
+Le DJ edit devient un arrangement d'extraits (comme les pistes d'un logiciel de musique) : chaque extrait a une origine (son complet, batterie, instrumental, voix), un passage, une position, des répétitions, un volume, des fondus (5 ms par défaut, contre les clics) et peut être coupé. Toutes les pistes sont mixées (limite douce contre la saturation). Les répétitions s'enchaînent avec le même fondu de 256 trames qu'à l'écoute en boucle. Les trois pistes séparées sont calculées une fois pour tout le morceau dans le dossier de travail (1 à 3 minutes) et effacées à la fermeture de la fenêtre ; un extrait de piste séparée n'est utilisable qu'une fois ce calcul fini. Le rendu se fait par blocs, en lisant les sources à la suite (pas d'audio complet en mémoire). Écoute : depuis le repère (2 minutes au plus, fichier de travail) ou boucle sans fin d'un extrait. Remplace les repères « reprise » / « début d'outro » de la 0.9.4, qui deviennent simplement la position et la longueur des extraits.

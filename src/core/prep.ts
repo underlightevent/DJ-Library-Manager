@@ -60,28 +60,27 @@ export interface TransitionPlan {
   bars: number;
 }
 
-/** Passage du morceau (ms, précision libre). */
-export interface Zone {
+/** Origine du son d'un extrait : morceau complet, ou piste séparée. */
+export type ClipSource = "full" | "drums" | "instrumental" | "vocals";
+
+/** Extrait posé dans l'arrangeur du DJ edit. */
+export interface Clip {
+  source: ClipSource;
+  /** Passage du morceau (ms). */
   startMs: number;
   endMs: number;
-}
-
-/** Ajout au début ou à la fin : boucle principale et / ou batterie d'un autre passage. */
-export interface PartPlan {
-  /** Nombre de répétitions (0 = pas d'ajout). */
+  /** Position dans le résultat (ms). */
+  atMs: number;
+  lane: number;
   reps: number;
-  main: Zone | null;
-  drums: Zone | null;
-  drumsGainDb: number;
+  gainDb: number;
+  fadeInMs: number;
+  fadeOutMs: number;
+  muted: boolean;
 }
 
-export interface EditPlan {
-  intro: PartPlan;
-  outro: PartPlan;
-  /** Où la musique reprend après l'ajout d'intro (ms) ; null = premier temps. */
-  resumeMs?: number | null;
-  /** Où commence l'ajout d'outro (ms) ; null = fin de la dernière mesure. */
-  outroAtMs?: number | null;
+export interface Arrangement {
+  clips: Clip[];
 }
 
 export interface EditResult {
@@ -172,35 +171,33 @@ export async function transitionPlay(a: number, b: number, bars: number): Promis
   return invoke<TransitionPlan>("transition_play", { a, b, bars });
 }
 
-export async function djeditExport(id: number, plan: EditPlan): Promise<EditResult> {
+export async function djeditExport(id: number, arr: Arrangement): Promise<EditResult> {
   if (!inTauri) return { trackId: id, fileName: "Morceau (DJ Edit).wav", durationMs: 420_000 };
-  return invoke<EditResult>("djedit_export", { id, plan });
+  return invoke<EditResult>("djedit_export", { id, arr });
 }
 
-/** Écoute en boucle (jusqu'à l'arrêt) d'un ajout ou d'un passage ; renvoie [début, longueur] en ms. */
-export async function djeditPartPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<[number, number]> {
-  const p = part === "outro" ? plan.outro : plan.intro;
-  const z = p.main ?? p.drums;
-  if (!inTauri) return [z?.startMs ?? 0, z ? z.endMs - z.startMs : 0];
-  return invoke<[number, number]>("djedit_part_preview", { id, plan, part });
+/** Écoute en boucle sans fin d'un extrait ; renvoie la longueur de la boucle (ms). */
+export async function djeditClipLoop(id: number, clip: Clip): Promise<number> {
+  if (!inTauri) return clip.endMs - clip.startMs;
+  return invoke<number>("djedit_clip_loop", { id, clip });
 }
 
-/** Écoute du DJ edit calculé, depuis le début (« intro ») ou avant la boucle d'outro. */
-export async function djeditPreview(id: number, plan: EditPlan, part: "intro" | "outro"): Promise<void> {
-  if (!inTauri) return;
-  return invoke<void>("djedit_preview", { id, plan, part });
+/** Écoute de l'arrangement depuis une position (2 minutes au plus) ; renvoie la durée jouée. */
+export async function djeditPlay(id: number, arr: Arrangement, fromMs: number): Promise<number> {
+  if (!inTauri) return 120_000;
+  return invoke<number>("djedit_play", { id, arr, fromMs });
 }
 
-/** Prépare en tâche de fond la batterie de tout le morceau (événement « drums:ready »). */
-export async function djeditDrumsPrepare(id: number): Promise<boolean> {
+/** Prépare les pistes séparées de tout le morceau (événement « stems:ready »). */
+export async function djeditStemsPrepare(id: number): Promise<boolean> {
   if (!inTauri) return true;
-  return invoke<boolean>("djedit_drums_prepare", { id });
+  return invoke<boolean>("djedit_stems_prepare", { id });
 }
 
-/** Efface la batterie préparée (fenêtre fermée). */
-export async function djeditDrumsRelease(id: number): Promise<void> {
+/** Efface les pistes préparées (fenêtre fermée). */
+export async function djeditStemsRelease(id: number): Promise<void> {
   if (!inTauri) return;
-  return invoke<void>("djedit_drums_release", { id });
+  return invoke<void>("djedit_stems_release", { id });
 }
 
 let demoInstalled = false;

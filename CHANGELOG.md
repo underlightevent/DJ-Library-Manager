@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.9.5 — Notice, arrangeur du DJ edit, Remaster moderne (à valider)
+
+- Nouvel écran **Notice** : le guide complet dans l'application, avec recherche.
+- WAV et Rekordbox : explication de la pochette non lue et bouton « Convertir en AIFF… ».
+- Analyse : la tonalité est aussi écrite quand elle manque ; bilan des valeurs ajoutées et introuvables.
+- Remaster : égaliseur à 6 points directement sur le spectre, boutons rotatifs à la place des curseurs.
+- DJ edit : arrangeur à pistes (extraits en son complet, batterie, instrumental ou voix ; déplacer, répéter, superposer, volume, fondus).
+
 ## 0.9.4 — Repères du DJ edit, batterie en cache, BPM (à valider)
 
 - DJ edit : repères « Reprise de la musique » et « Début de l'outro » ; longueur des passages en mesures (d'après le tempo), fin ajustable.

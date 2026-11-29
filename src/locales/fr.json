@@ -29,7 +29,8 @@
     "sets": "Sets",
     "stats": "Statistiques",
     "dropHint": "Déposez ici des morceaux glissés depuis le tableau",
-    "remaster": "Remaster"
+    "remaster": "Remaster",
+    "help": "Notice"
   },
   "topbar": {
     "searchPlaceholder": "Rechercher dans la bibliothèque",
@@ -220,7 +221,9 @@
     "coverDropHint": "Ou glissez une image sur la fenêtre",
     "offlineReadOnly": "Disque déconnecté : morceau en lecture seule.",
     "futureName": "Nom selon le modèle",
-    "manualSearch": "Rechercher en ligne…"
+    "manualSearch": "Rechercher en ligne…",
+    "wavWhy": "C'est une limite de Rekordbox pour le format WAV : la pochette est bien enregistrée dans le fichier (les autres logiciels et l'application la voient), mais Rekordbox ne la lit pas. En AIFF, le son reste identique au bit près et Rekordbox lit la pochette.",
+    "wavConvert": "Convertir en AIFF…"
   },
   "folders": {
     "title": "Dossiers de la bibliothèque",
@@ -273,7 +276,8 @@
     "stemsInstall": "Téléchargement du modèle de séparation (Mo)",
     "stems": "Séparation des pistes",
     "vocals": "Détection des voix",
-    "drumsCache": "Préparation de la batterie (DJ edit)"
+    "drumsCache": "Préparation de la batterie (DJ edit)",
+    "stemsCache": "Séparation des pistes (DJ edit)"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -1418,7 +1422,7 @@
   },
   "analysis": {
     "title": "Analyse BPM, tonalité et énergie",
-    "hint": "Pour les morceaux sans BPM ou sans tonalité. Les résultats sont proposés avant d'être écrits ; une valeur existante n'est jamais remplacée (Rekordbox reste la référence). Fiabilité mesurée sur votre bibliothèque : BPM juste 33 fois sur 34, tonalité exacte environ 6 fois sur 10 et compatible pour le mixage 3 fois sur 4. L'énergie (1 à 10) est une estimation.",
+    "hint": "Pour les morceaux sans BPM ou sans tonalité. Les valeurs trouvées sont écrites automatiquement (Ctrl+Z annule) et un bilan signale celles introuvables ; une valeur existante n'est jamais remplacée (Rekordbox reste la référence). Fiabilité mesurée sur votre bibliothèque : BPM juste 33 fois sur 34, tonalité exacte environ 6 fois sur 10 et compatible pour le mixage 3 fois sur 4. L'énergie (1 à 10) est une estimation.",
     "run": "Analyser les morceaux sans BPM ou sans tonalité",
     "review": "Voir les résultats et les écrire…",
     "started": "Analyse lancée en tâche de fond.",
@@ -1432,7 +1436,13 @@
     "apply_one": "Écrire pour {{count}} morceau",
     "apply_other": "Écrire pour {{count}} morceaux",
     "applied_one": "BPM et tonalité écrits pour {{count}} morceau.",
-    "applied_other": "BPM et tonalités écrits pour {{count}} morceaux."
+    "applied_other": "BPM et tonalités écrits pour {{count}} morceaux.",
+    "report": "Analyse terminée : {{bpm}} BPM et {{key}} tonalités ajoutés aux morceaux qui n'en avaient pas.",
+    "reportStructure": "Structure analysée : {{bpm}} BPM ajoutés aux morceaux qui n'en avaient pas.",
+    "reportMissing": "Introuvables : {{bpm}} BPM et {{key}} tonalités. Réglez-les à la main (outil BPM dans le lecteur, champ Tonalité du panneau de détail).",
+    "reportUnsure_one": "{{count}} morceau a un BPM incertain, non écrit : utilisez l'outil BPM (bouton BPM du lecteur).",
+    "reportUnsure_other": "{{count}} morceaux ont un BPM incertain, non écrit : utilisez l'outil BPM (bouton BPM du lecteur).",
+    "reportShow": "Voir ces morceaux"
   },
   "dates": {
     "title": "Dates abîmées",
@@ -1571,7 +1581,20 @@
       "lowMid": "Bas-médiums",
       "mid": "Médiums",
       "high": "Aigus"
-    }
+    },
+    "eqGraph": "Égaliseur : déplacez les points sur le spectre",
+    "eqCurve": "Égalisation",
+    "eqHelp": "Glissez un point : fréquence ↔, gain ↕ · molette : largeur · double-clic : remise à zéro",
+    "on": "Activé",
+    "eqFlat": "Tout à zéro",
+    "gain": "Gain",
+    "q": "Largeur (Q)",
+    "bandKinds": {
+      "lowShelf": "Plateau grave",
+      "peak": "Cloche",
+      "highShelf": "Plateau aigu"
+    },
+    "detailsTitle": "Comparaison détaillée (écart, stéréo, tableau)"
   },
   "prep": {
     "structure": "Structure",
@@ -1848,7 +1871,59 @@
     },
     "createdHidden_one": "Le nouveau fichier est sélectionné, mais masqué par la recherche ou les filtres en cours.",
     "createdHidden_other": "Les {{count}} nouveaux fichiers sont sélectionnés, mais masqués par la recherche ou les filtres en cours.",
-    "showAll": "Tout afficher"
+    "showAll": "Tout afficher",
+    "arr": {
+      "step1": "Choisir un extrait du morceau",
+      "step2": "Arranger : placer, déplacer, répéter",
+      "source": "Son",
+      "sources": {
+        "full": "Son complet",
+        "drums": "Batterie",
+        "instrumental": "Instrumental",
+        "vocals": "Voix"
+      },
+      "sourceHint": {
+        "full": "Le morceau tel quel",
+        "drums": "Seulement la batterie (pistes séparées)",
+        "instrumental": "Tout sauf la voix (pistes séparées)",
+        "vocals": "Seulement la voix (pistes séparées)"
+      },
+      "stems": {
+        "idle": "Pistes séparées : pas encore préparées.",
+        "preparing": "Séparation des pistes de tout le morceau (1 à 3 minutes, en tâche de fond)… Vous pouvez continuer avec le son complet.",
+        "ready": "Pistes séparées prêtes : batterie, instrumental et voix. Elles seront effacées à la fermeture de la fenêtre.",
+        "failed": "La séparation des pistes a échoué."
+      },
+      "waitStems": "Les pistes séparées sont en cours de préparation : réessayez quand le message indique qu'elles sont prêtes.",
+      "loopSel": "Écouter l'extrait en boucle",
+      "loopHint": "Boucle sans fin, avec le même raccord que dans le résultat ; touche L.",
+      "add": "Ajouter à l'arrangement",
+      "addHint": "Pose l'extrait au repère rouge, sur la piste de l'extrait choisi (ou la première).",
+      "replace": "Remplacer l'extrait choisi",
+      "replaceHint": "L'extrait choisi en bas prend ce passage et ce son.",
+      "selHint": "Glissez sur la forme d'onde pour choisir un extrait (poignées pour ajuster, intérieur pour déplacer), écoutez-le en boucle (L), puis « Ajouter à l'arrangement ».",
+      "play": "Écouter depuis le repère",
+      "at": "Repère : {{time}} (mesure {{bar}})",
+      "lane": "Piste",
+      "laneName": "Piste {{n}}",
+      "tlHint": "Cliquez sur la règle ou une piste pour placer le repère rouge. Glissez un extrait pour le déplacer (à gauche / à droite et d'une piste à l'autre), tirez son bord droit pour le répéter. Double-clic : le reprendre dans la forme d'onde. Suppr : le retirer. Toutes les pistes sont mixées ensemble.",
+      "clipHint": "Glisser : déplacer · bord droit : répéter · double-clic : revoir dans la forme d'onde",
+      "repsHandle": "Tirer pour répéter l'extrait",
+      "barsShort": "mes.",
+      "clip": "Extrait choisi",
+      "position": "Position (mesure)",
+      "gain": "Volume",
+      "fadeIn": "Fondu d'entrée",
+      "fadeOut": "Fondu de sortie",
+      "from": "passage {{a}} → {{b}}",
+      "mute": "Couper le son de l'extrait",
+      "unmute": "Rétablir le son",
+      "loopClip": "Écouter cet extrait en boucle",
+      "duplicate": "Dupliquer (à la suite)",
+      "remove": "Retirer de l'arrangement",
+      "noClip": "Cliquez sur un extrait de l'arrangement pour le régler (volume, fondus, répétitions…).",
+      "total": "Résultat : {{time}} ({{bars}} mesures)"
+    }
   },
   "rowMenu": {
     "label": "Actions sur les morceaux",
@@ -1869,5 +1944,14 @@
     "reset": "Recommencer",
     "save": "Enregistrer le BPM",
     "hint": "Tapez en rythme sur le bouton (ou avec Espace, Entrée ou T) en écoutant le morceau : le BPM s'affiche dès le deuxième tap et s'affine à chaque tap (moyenne des 16 derniers). Une pause de plus de 2,5 s recommence. ÷ 2 et × 2 corrigent si vous tapez à la moitié ou au double. Enregistrer écrit le BPM dans le morceau en lecture (verrouillé, annulable avec Ctrl+Z)."
+  },
+  "help": {
+    "title": "Notice d'utilisation",
+    "search": "Rechercher dans la notice (ex. : pochette, DJ edit, Rekordbox)",
+    "clear": "Effacer la recherche",
+    "hint": "Toutes les fonctions de l'application, expliquées pas à pas. Cliquez sur une rubrique ou tapez un mot.",
+    "results_one": "{{count}} rubrique trouvée",
+    "results_other": "{{count}} rubriques trouvées",
+    "none": "Aucune rubrique ne contient ces mots. Essayez un mot plus court ou un synonyme."
   }
 }

@@ -428,16 +428,38 @@ fn pending(conn: &Connection, ids: Option<&[i64]>) -> Result<Vec<(i64, i64, Stri
     })
 }
 
+/// Bilan d'une analyse pour l'interface : valeurs écrites, morceaux restés sans valeur.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalysisReport {
+    pub bpm_written: usize,
+    pub key_written: usize,
+    /// Morceaux toujours sans BPM (non trouvé ou pas assez sûr).
+    pub bpm_missing: Vec<i64>,
+    pub key_missing: Vec<i64>,
+    /// L'analyse cherchait aussi la tonalité.
+    pub with_key: bool,
+}
+
 /// Netteté minimale de la grille pour écrire un BPM trouvé par l'analyse.
 pub const BPM_AUTO_CONFIDENCE: f64 = 0.35;
 
 /// Écrit le BPM trouvé dans les morceaux qui n'en ont pas (jamais de remplacement, champs
 /// verrouillés respectés, annulable en un lot). Les résultats d'analyse restent à jour.
 pub fn write_missing_bpm(lib: &Library, conn: &Connection, items: Vec<(i64, f64)>, task: Option<&TaskHandle>) -> Result<usize, AppError> {
+    write_missing(lib, conn, items.into_iter().map(|(id, b)| (id, Some(b), None)).collect(), task)
+}
+
+/// Écrit le BPM et / ou la tonalité trouvés dans les morceaux où ils manquent (jamais de
+/// remplacement, champs verrouillés respectés, un seul lot annulable).
+pub fn write_missing(lib: &Library, conn: &Connection, items: Vec<(i64, Option<f64>, Option<String>)>, task: Option<&TaskHandle>) -> Result<usize, AppError> {
     let items: Vec<(i64, crate::tags::write::Changes)> = items
         .into_iter()
-        .filter(|(_, b)| (60.0..=200.0).contains(b))
-        .map(|(id, b)| (id, crate::tags::write::Changes { bpm: Some(Some((b * 100.0).round() / 100.0)), ..Default::default() }))
+        .map(|(id, b, k)| {
+            let bpm = b.filter(|b| (60.0..=200.0).contains(b)).map(|b| Some((b * 100.0).round() / 100.0));
+            (id, crate::tags::write::Changes { bpm, key: k.map(Some), ..Default::default() })
+        })
+        .filter(|(_, c)| c.bpm.is_some() || c.key.is_some())
         .collect();
     if items.is_empty() {
         return Ok(0);
@@ -461,6 +483,7 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
     let mounts = lib.mounts();
     let mut done = 0;
     let mut found: Vec<(i64, f64)> = Vec::new();
+    let mut unsure: Vec<i64> = Vec::new();
     for (i, (id, vol, rel, size, mtime, bpm)) in todo.iter().enumerate() {
         if task.map(|t| t.is_cancelled()).unwrap_or(false) {
             break;
@@ -470,8 +493,12 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
                 Ok(s) => {
                     save(conn, *id, *size, *mtime, &s)?;
                     done += 1;
-                    if bpm.unwrap_or(0.0) <= 0.0 && s.confidence >= BPM_AUTO_CONFIDENCE {
-                        found.push((*id, s.bpm));
+                    if bpm.unwrap_or(0.0) <= 0.0 {
+                        if s.confidence >= BPM_AUTO_CONFIDENCE {
+                            found.push((*id, s.bpm));
+                        } else {
+                            unsure.push(*id);
+                        }
                     }
                 }
                 Err(e) => log::info!("Structure impossible ({rel}) : {e}"),
@@ -484,10 +511,12 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
             }
         }
     }
-    // BPM trouvé et sûr : écrit dans les morceaux qui n'en avaient pas.
+    // BPM trouvé et sûr : écrit dans les morceaux qui n'en avaient pas ; les autres sont signalés.
+    let written = found.len();
     if let Err(e) = write_missing_bpm(lib, conn, found, None) {
         log::warn!("BPM automatique : {e}");
     }
+    lib.emit("analysis:report", AnalysisReport { bpm_written: written, key_written: 0, bpm_missing: unsure, key_missing: Vec::new(), with_key: false });
     lib.notify_changed(true);
     Ok(done)
 }

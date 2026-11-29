@@ -10,3 +10,4 @@ pub mod djedit;
 pub mod usbcheck;
 pub mod stems;
 pub mod downloads;
+pub mod arrange;
