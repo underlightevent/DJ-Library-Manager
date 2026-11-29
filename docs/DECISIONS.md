@@ -563,3 +563,8 @@ Fichier « en ligne seulement » reconnu par ses attributs (Windows : OFFLINE, R
 
 ### D-847 · Bibliothèque partagée par fichiers, un par ordinateur
 Une base SQLite dans un dossier synchronisé s'abîme si deux ordinateurs l'utilisent ; chaque ordinateur écrit donc seulement son fichier `.djlm/partage-<ordinateur>.json` (identifiant d'ordinateur créé une fois) et lit ceux des autres : aucun conflit d'écriture. Morceaux désignés par l'identifiant du dossier partagé (`.djlm/racine.json`) et leur chemin dans ce dossier : le dossier peut être à des endroits différents selon l'ordinateur. Fusion : morceau repris s'il n'a pas pu être lu ici (ou déjà repris et plus récent), pour le même fichier (taille, date à 2 s près) ; étiquettes ajoutées, jamais retirées (limite connue) ; playlists et sets identifiés (nouvel identifiant, date de modification tenue par la base) : le plus récent l'emporte, suppressions retenues ; analyses et paroles reprises si absentes ici. Écriture seulement quand le contenu a changé (empreinte), synchronisation chaque minute. Morceaux des playlists hors dossiers cloud : ni partagés, ni retirés. Migration 17.
+
+## Version 0.9.15 — Logo définitif
+
+### D-848 · Un seul logo partout
+Logo définitif fourni par l'utilisateur (marque géométrique en dégradé rouge → orange, fond transparent), utilisé partout et remplaçant D-843 et D-844 : icône de l'application et de l'installateur (fond transparent, la marque occupe 88 % du carré ; le dégradé reste visible sur une barre des tâches claire ou sombre), barre latérale, écran d'accueil, Notice, README. Fichier source : `src-tauri/icons/logo-source.png`.

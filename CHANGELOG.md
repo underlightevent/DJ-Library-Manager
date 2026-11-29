@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.9.15 — Logo définitif (à valider)
+
+- Logo définitif partout : icône de l'application et de l'installateur, barre latérale, écran d'accueil, Notice, README.
+
 ## 0.9.14 — Dossiers cloud et bibliothèque partagée (à valider)
 
 - Dossiers › Ajouter un dossier cloud… : musique dans Google Drive, OneDrive, Dropbox, iCloud Drive ou un NAS, parcourue sans téléchargement, écoutée en continu.
