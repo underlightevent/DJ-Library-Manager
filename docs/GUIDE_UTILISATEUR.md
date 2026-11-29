@@ -64,6 +64,7 @@ Le thème sombre (bouton lune en haut à droite, ou Réglages › Apparence) :
 ## Modifier les informations
 
 Sélectionnez un ou plusieurs morceaux, puis modifiez dans le panneau de détail :
+- Un clic à côté d'une fenêtre ouverte ne la ferme pas (pour ne rien perdre par erreur) : fermez-la avec **×**, **Annuler** ou **Échap**.
 - Un champ se valide avec **Entrée** ou en le quittant ; **Échap** annule. **F2** place le curseur dans le titre.
 - **Plusieurs morceaux** : un champ aux valeurs différentes affiche « Valeurs multiples » et n'est changé que si vous y touchez.
 - **Artistes** : chaque artiste est une étiquette. L'étoile marque l'artiste principal (cliquez sur l'étoile d'un autre pour le mettre en premier). Glissez les étiquettes pour changer l'ordre. × pour retirer, champ « Ajouter un artiste… » puis Entrée.
@@ -295,6 +296,8 @@ L'écran **Sets** prépare l'ordre d'une soirée.
 
 **DJ edit (arrangeur).** Bouton **DJ edit** du panneau de détail (ou clic droit › DJ edit). Comme dans un logiciel de musique : on choisit des extraits du morceau et on les pose où l'on veut sur des pistes ; tout est mixé ensemble.
 1. **Choisir un extrait** (en haut) : choisissez le **son** — Son complet, Batterie, Instrumental (tout sauf la voix) ou Voix — et le mode **Par mesure** (calé sur la grille) ou **Libre** (au millième). Glissez sur la forme d'onde pour sélectionner ; tirez une poignée (bord) pour ajuster ; glissez l'intérieur pour déplacer ; **Longueur (mesures)** place la fin d'après le tempo. Zoom : loupes ou **Ctrl + molette**.
+   **Forme d'onde en couleurs** : bleu = graves (kick, basse), orange = médiums (voix, synthés, caisse claire), clair ou foncé selon le thème = aigus (charleston, cymbales). Pratique pour repérer un passage sans kick ou une montée.
+   **Grille** : un trait marqué toutes les 4 mesures (une phrase, avec une bande teintée une phrase sur deux), un trait par mesure, et les temps quand on zoome. Si la grille ne tombe pas sur les kicks, corrigez le **BPM de l'edit** : tapez la valeur, ajustez par **−0,1 / +0,1**, **÷2 / ×2**, ou cliquez **Taper** (touche **T**) en rythme (le BPM suit dès le 4e clic). Ce BPM ne sert qu'à cet edit : le morceau original garde le sien, le nouveau fichier reçoit celui choisi. **Revenir à … (analyse)** annule. Les extraits déjà posés gardent leur place.
    **Écouter l'extrait en boucle** (touche **L**, ou double-clic) : boucle sans fin, avec le même raccord que dans le résultat.
    Batterie, Instrumental et Voix : la première fois, les pistes séparées de tout le morceau sont préparées en tâche de fond (1 à 3 minutes, il faut le modèle de séparation). Elles sont effacées à la fermeture de la fenêtre.
 2. **Ajouter à l'arrangement** : l'extrait se pose au **repère rouge** (cliquez sur la règle ou une piste pour le placer).

@@ -1941,6 +1941,7 @@ pub fn run() {
             prep::commands::set_generate,
             prep::commands::transition_play,
             prep::commands::djedit_export,
+            prep::commands::djedit_waveform,
             prep::commands::djedit_clip_loop,
             prep::commands::djedit_play,
             prep::commands::djedit_stems_prepare,

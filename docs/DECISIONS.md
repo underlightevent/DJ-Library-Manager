@@ -472,3 +472,17 @@ Six points d'égalisation (plateau grave 80 Hz, cloches 220 / 700 / 2 000 / 4 50
 
 ### D-825 · DJ edit en arrangeur
 Le DJ edit devient un arrangement d'extraits (comme les pistes d'un logiciel de musique) : chaque extrait a une origine (son complet, batterie, instrumental, voix), un passage, une position, des répétitions, un volume, des fondus (5 ms par défaut, contre les clics) et peut être coupé. Toutes les pistes sont mixées (limite douce contre la saturation). Les répétitions s'enchaînent avec le même fondu de 256 trames qu'à l'écoute en boucle. Les trois pistes séparées sont calculées une fois pour tout le morceau dans le dossier de travail (1 à 3 minutes) et effacées à la fermeture de la fenêtre ; un extrait de piste séparée n'est utilisable qu'une fois ce calcul fini. Le rendu se fait par blocs, en lisant les sources à la suite (pas d'audio complet en mémoire). Écoute : depuis le repère (2 minutes au plus, fichier de travail) ou boucle sans fin d'un extrait. Remplace les repères « reprise » / « début d'outro » de la 0.9.4, qui deviennent simplement la position et la longueur des extraits.
+
+## Version 0.9.6 — Précision du DJ edit
+
+### D-826 · BPM propre au DJ edit
+Le BPM de la fenêtre DJ edit se modifie (saisie, ±0,1, ÷2 / ×2, tap) sans toucher au fichier original : il ne change que la grille, l'aimantation et le calcul en mesures. Il est envoyé avec l'arrangement et écrit seulement dans le nouveau fichier (tags recopiés de l'original, sauf ce BPM ; limité à 40–250, arrondi au centième). Le premier temps reste celui de l'analyse (le caler à la main : docs/IDEES.md). Les extraits déjà posés gardent leur position en millisecondes : les déplacer d'office risquerait de casser un arrangement réglé à l'oreille.
+
+### D-827 · Clic à côté d'une fenêtre
+Le fond des fenêtres (composant Modal, et la confirmation de retrait d'un dossier) ne ferme plus la fenêtre : on ne perd plus un DJ edit ou un réglage en cours par un clic de travers. Fermeture : ×, Annuler ou Échap. Les menus (clic droit, « … »), la palette de commandes et le panneau des tâches gardent la fermeture au clic à côté, comme partout ailleurs.
+
+### D-828 · Forme d'onde en 3 bandes
+Calculée à l'ouverture du DJ edit (lecture seule du fichier, pas de cache : un décodage complet, comme la forme d'onde simple) : signal mis en mono, séparé par filtres en cascade (2 × 12 dB/octave) à 200 Hz et 2 500 Hz, crête par colonne de 10 ms. Échelle commune aux trois bandes, médiums × 1,6 et aigus × 3 (naturellement plus faibles), racine carrée pour garder visibles les passages calmes. Dessin superposé graves (bleu), médiums (orange), aigus (clair en thème sombre, foncé en thème clair). Sans ces données, l'ancienne forme d'onde simple s'affiche.
+
+### D-829 · Grille plus lisible
+Forme d'onde et arrangeur : la grille est dessinée par-dessus le son, avec trois niveaux (phrase de 4 mesures marquée, mesure, temps selon le zoom) et une bande teintée une phrase sur deux.

@@ -156,6 +156,13 @@ impl Biquad {
         Biquad::new((1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0, 1.0 + alpha, -2.0 * c, 1.0 - alpha)
     }
 
+    pub fn lowpass(rate: f64, f: f64, q: f64) -> Biquad {
+        let w = 2.0 * PI * f / rate;
+        let (c, s) = (w.cos(), w.sin());
+        let alpha = s / (2.0 * q);
+        Biquad::new((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0, 1.0 + alpha, -2.0 * c, 1.0 - alpha)
+    }
+
     pub fn band(rate: f64, b: &Band) -> Biquad {
         let a = 10f64.powf(b.gain_db / 40.0);
         let w = 2.0 * PI * b.freq.min(rate * 0.45) / rate;

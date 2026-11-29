@@ -81,6 +81,8 @@ export interface Clip {
 
 export interface Arrangement {
   clips: Clip[];
+  /** BPM choisi pour l'edit : écrit dans le nouveau fichier seulement (absent : celui de l'original). */
+  bpm?: number | null;
 }
 
 export interface EditResult {
@@ -195,6 +197,19 @@ export async function djeditStemsPrepare(id: number): Promise<boolean> {
 }
 
 /** Efface les pistes préparées (fenêtre fermée). */
+/** Forme d'onde détaillée en 3 bandes : [graves, médiums, aigus] par colonne de 10 ms (0 à 255). */
+export async function djeditWaveform(id: number): Promise<number[] | null> {
+  if (!inTauri) {
+    return Array.from({ length: 42_000 * 3 }, (_, i) => {
+      const c = Math.floor(i / 3);
+      const k = i % 3;
+      const beat = Math.exp(-((c % 48) / 9));
+      return Math.round(255 * Math.min(1, k === 0 ? 0.25 + 0.75 * beat : k === 1 ? 0.45 + 0.25 * Math.sin(c / 70) ** 2 : 0.2 + (0.5 * ((c * 7919) % 13)) / 13));
+    });
+  }
+  return invoke<number[] | null>("djedit_waveform", { id });
+}
+
 export async function djeditStemsRelease(id: number): Promise<void> {
   if (!inTauri) return;
   return invoke<void>("djedit_stems_release", { id });

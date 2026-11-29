@@ -575,7 +575,7 @@ pub fn load_settings(conn: &Connection, id: i64) -> Result<Option<Settings>, App
 /// Exporte le morceau traité avec les réglages donnés dans un nouveau WAV, ajouté à la bibliothèque.
 pub fn export(lib: &Library, conn: &Connection, id: i64, s: &Settings, batch: i64, task: Option<&TaskHandle>) -> Result<ExportResult, AppError> {
     let s = s.clamped();
-    let (d, result) = crate::prep::derive::derive(lib, conn, id, "Remaster", "remaster", batch, |src, tmp| {
+    let (d, result) = crate::prep::derive::derive(lib, conn, id, "Remaster", "remaster", batch, None, |src, tmp| {
         let (rate, channels) = {
             let d = Decoder::open(src)?;
             (d.sample_rate, d.channels)

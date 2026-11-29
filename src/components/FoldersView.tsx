@@ -65,7 +65,7 @@ export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
 
       {confirm && (
         <>
-          <div className="menu-backdrop dim" onClick={() => setConfirm(null)} />
+          <div className="menu-backdrop dim" />
           <div className="dialog" role="alertdialog" aria-modal aria-labelledby="rm-title">
             <h2 id="rm-title">{t("folders.removeTitle")}</h2>
             <p>{t("folders.removeText", { path: confirm.path ?? confirm.relPath })}</p>

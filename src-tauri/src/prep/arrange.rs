@@ -53,6 +53,9 @@ impl Default for Clip {
 #[serde(rename_all = "camelCase", default)]
 pub struct Arrangement {
     pub clips: Vec<Clip>,
+    /// BPM choisi pour l'edit (grille de la fenêtre) : écrit dans le nouveau fichier seulement,
+    /// jamais dans l'original. Absent : celui de l'original.
+    pub bpm: Option<f64>,
 }
 
 /// Lecture suivie d'un fichier (sans nouveau saut si on lit à la suite).
@@ -338,7 +341,7 @@ pub fn clip_loop(src: &Path, stems: &Stems, clip: &Clip) -> Result<(Vec<f32>, u3
     let extra_ms = XFADE as f64 * 1000.0 / rate as f64;
     c.end_ms += extra_ms;
     let mut v = Vec::new();
-    render(src, stems, &Arrangement { clips: vec![c] }, 0.0, None, |b| {
+    render(src, stems, &Arrangement { clips: vec![c], bpm: None }, 0.0, None, |b| {
         v.extend_from_slice(b);
         Ok(())
     })?;
@@ -377,6 +380,7 @@ mod tests {
                 Clip { start_ms: f, end_ms: f + 8.0 * bar, at_ms: 0.0, reps: 2, ..Default::default() },
                 Clip { start_ms: f, end_ms: f + 64.0 * bar, at_ms: 16.0 * bar, ..Default::default() },
             ],
+            bpm: None,
         };
         assert!((length_ms(&arr) - 80.0 * bar).abs() < 1e-6);
         let out = render_left(&src, &Stems::default(), &arr);
@@ -407,6 +411,7 @@ mod tests {
                 Clip { source: Source::Drums, start_ms: 0.0, end_ms: 1000.0, at_ms: 0.0, reps: 4, gain_db: -6.0, lane: 1, ..Default::default() },
                 Clip { start_ms: 1000.0, end_ms: 2000.0, at_ms: 0.0, muted: true, ..Default::default() },
             ],
+            bpm: None,
         };
         let out = render_left(&src, &stems, &arr);
         let i = 2000 * 44; // 2 s

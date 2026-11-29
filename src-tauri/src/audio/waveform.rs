@@ -48,6 +48,66 @@ pub fn compute(path: &Path) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Colonnes par seconde de la forme d'onde en 3 bandes (une toutes les 10 ms).
+pub const BANDS_PER_SEC: usize = 100;
+/// Limites des bandes : graves < 200 Hz < médiums < 2 500 Hz < aigus.
+const LOW_HZ: f64 = 200.0;
+const HIGH_HZ: f64 = 2500.0;
+
+/// Forme d'onde détaillée en 3 bandes (graves, médiums, aigus), pour l'affichage en
+/// couleurs du DJ edit : 3 octets par colonne de 10 ms (0 à 255, échelle commune ; médiums et
+/// aigus, naturellement plus faibles, sont amplifiés pour rester visibles). Lecture seule du fichier.
+pub fn compute_bands(path: &Path) -> Result<Vec<u8>, String> {
+    use crate::remaster::dsp::Biquad;
+    let mut dec = Decoder::open(path)?;
+    let ch = dec.channels.max(1) as usize;
+    let rate = dec.sample_rate.max(1) as f64;
+    let q = std::f64::consts::FRAC_1_SQRT_2;
+    // Deux filtres à la suite pour chaque limite : séparation plus nette (24 dB par octave).
+    let mut low = [Biquad::lowpass(rate, LOW_HZ, q), Biquad::lowpass(rate, LOW_HZ, q)];
+    let mut mid = [
+        Biquad::highpass(rate, LOW_HZ, q),
+        Biquad::highpass(rate, LOW_HZ, q),
+        Biquad::lowpass(rate, HIGH_HZ, q),
+        Biquad::lowpass(rate, HIGH_HZ, q),
+    ];
+    let mut high = [Biquad::highpass(rate, HIGH_HZ, q), Biquad::highpass(rate, HIGH_HZ, q)];
+    let per_col = ((rate as usize) / BANDS_PER_SEC).max(1);
+    let mut cols: Vec<[f32; 3]> = Vec::new();
+    let mut cur = [0f32; 3];
+    let mut n = 0usize;
+    let mut buf = Vec::new();
+    while dec.next_block(&mut buf)? {
+        for frame in buf.chunks(ch) {
+            let x = frame.iter().map(|v| *v as f64).sum::<f64>() / frame.len() as f64;
+            let l = low.iter_mut().fold(x, |v, f| f.process(v));
+            let m = mid.iter_mut().fold(x, |v, f| f.process(v));
+            let h = high.iter_mut().fold(x, |v, f| f.process(v));
+            cur[0] = cur[0].max(l.abs() as f32);
+            cur[1] = cur[1].max(m.abs() as f32);
+            cur[2] = cur[2].max(h.abs() as f32);
+            n += 1;
+            if n == per_col {
+                cols.push(cur);
+                cur = [0.0; 3];
+                n = 0;
+            }
+        }
+    }
+    if n > 0 {
+        cols.push(cur);
+    }
+    const WEIGHT: [f32; 3] = [1.0, 1.6, 3.0];
+    let max = cols.iter().flat_map(|c| (0..3).map(move |k| c[k] * WEIGHT[k])).fold(1e-6f32, f32::max);
+    let mut out = Vec::with_capacity(cols.len() * 3);
+    for c in &cols {
+        for k in 0..3 {
+            out.push(((c[k] * WEIGHT[k] / max).sqrt() * 255.0).round().min(255.0) as u8);
+        }
+    }
+    Ok(out)
+}
+
 /// Forme d'onde en cache, si elle correspond toujours au fichier (taille et date).
 pub fn cached(conn: &Connection, track_id: i64) -> Result<Option<Vec<u8>>, AppError> {
     Ok(conn
@@ -83,6 +143,29 @@ mod tests {
             if !p.to_string_lossy().ends_with(".mp3") {
                 // Le MP3 de test est du silence ; les autres contiennent une onde.
                 assert!(w.iter().any(|v| *v > 100), "{}", p.display());
+            }
+        }
+    }
+
+    #[test]
+    fn bandes_separees() {
+        // 60 Hz seul : les graves dominent ; 1 kHz : les médiums ; 8 kHz : les aigus.
+        let dir = tempfile::tempdir().unwrap();
+        for (hz, strong) in [(60.0f64, 0usize), (1000.0, 1), (8000.0, 2)] {
+            let s: Vec<i16> = (0..44_100usize)
+                .flat_map(|i| {
+                    let v = ((i as f64 * hz * std::f64::consts::TAU / 44_100.0).sin() * 16_000.0) as i16;
+                    [v, v]
+                })
+                .collect();
+            let p = crate::testdata::write(dir.path(), &format!("s{hz}.wav"), &crate::testdata::wav_from_samples(&s));
+            let b = compute_bands(&p).unwrap();
+            assert!(b.len() >= 99 * 3, "{}", b.len());
+            let col = &b[150..153];
+            for k in 0..3 {
+                if k != strong {
+                    assert!(col[strong] > col[k] * 2, "{hz} Hz : {col:?}");
+                }
             }
         }
     }

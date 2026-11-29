@@ -1922,7 +1922,20 @@
       "duplicate": "Dupliquer (à la suite)",
       "remove": "Retirer de l'arrangement",
       "noClip": "Cliquez sur un extrait de l'arrangement pour le régler (volume, fondus, répétitions…).",
-      "total": "Résultat : {{time}} ({{bars}} mesures)"
+      "total": "Résultat : {{time}} ({{bars}} mesures)",
+      "bpm": "BPM de l'edit",
+      "bpmHint": "Tempo de la grille de cette fenêtre. Tapez une valeur (virgule acceptée) ou utilisez les boutons. Le morceau original n'est jamais modifié.",
+      "bpmFine": "Ajuster finement la grille (0,1 BPM)",
+      "tap": "Taper",
+      "tapHint": "Cliquez (ou touche T) en rythme sur les temps : le BPM se met à jour à chaque clic, dès le 4e.",
+      "tapMore": "encore {{n}} clic(s)…",
+      "bpmReset": "Revenir à {{bpm}} (analyse)",
+      "bpmOnlyEdit": "Ce BPM sert seulement à cet edit : la grille et les mesures le suivent, le nouveau fichier le reçoit, l'original garde le sien. Les extraits déjà posés gardent leur place.",
+      "band": {
+        "0": "Graves",
+        "1": "Médiums",
+        "2": "Aigus"
+      }
     }
   },
   "rowMenu": {

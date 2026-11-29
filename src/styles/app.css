@@ -4337,3 +4337,40 @@ body.is-dragging * {
 .modal .segmented button {
   white-space: nowrap;
 }
+
+/* 0.9.6 : DJ edit, forme d'onde en 3 bandes et grille */
+:root {
+  --wave-low: #2563eb;
+  --wave-mid: #ea8a0c;
+  --wave-high: #334155;
+  --grid-phrase: color-mix(in srgb, var(--color-text) 55%, transparent);
+  --grid-bar: color-mix(in srgb, var(--color-text) 22%, transparent);
+  --grid-beat: color-mix(in srgb, var(--color-text) 9%, transparent);
+}
+:root[data-theme="dark"] {
+  --wave-low: #3b82f6;
+  --wave-mid: #f59e0b;
+  --wave-high: #f1f5f9;
+}
+.djedit-bpm {
+  margin-top: var(--space-1);
+}
+.djedit-legend {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.djedit-legend > span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.arr-lane:nth-child(even) {
+  background: color-mix(in srgb, var(--color-surface-hover) 25%, transparent);
+}
+.djedit-bpm .chip-select {
+  white-space: nowrap;
+}
+.djedit-bpm .rm-num {
+  width: 76px;
+}

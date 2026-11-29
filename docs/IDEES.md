@@ -28,3 +28,4 @@ Idées notées en chemin, à discuter avant de les réaliser.
 - Phase 8 : séparation des pistes accélérée par la carte graphique (DirectML sous Windows, CoreML sur Mac) ; fondu entre fenêtres de 7,8 s.
 - Phase 8 : vérifier sur une copie de bibliothèque Rekordbox ce que l'import XML fait des repères d'un morceau déjà présent.
 - Phase 8 : grille à tempo variable (morceaux joués par des musiciens) ; détection du premier temps quand le morceau ne commence pas sur une mesure.
+- DJ edit : caler le début de la grille à la main (« le premier temps est ici »), en plus du BPM de l'edit ; grille à tempo variable.

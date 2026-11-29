@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.6 — Précision du DJ edit (à valider)
+
+- DJ edit : grille plus visible (phrases de 4 mesures, mesures, temps), sur la forme d'onde et dans l'arrangeur.
+- DJ edit : BPM modifiable pour l'edit seulement (saisie, ±0,1, ÷2 / ×2, tap) ; l'original n'est pas modifié, le nouveau fichier reçoit ce BPM.
+- DJ edit : forme d'onde en 3 couleurs (graves, médiums, aigus).
+- Un clic à côté d'une fenêtre ouverte ne la ferme plus.
+
 ## 0.9.5 — Notice, arrangeur du DJ edit, Remaster moderne (à valider)
 
 - Nouvel écran **Notice** : le guide complet dans l'application, avec recherche.

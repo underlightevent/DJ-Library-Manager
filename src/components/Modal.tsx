@@ -49,7 +49,8 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
   }, []);
   return (
     <>
-      <div className="menu-backdrop dim" onClick={onClose} />
+      {/* Un clic à côté de la fenêtre ne la ferme pas (rien de perdu par erreur) : bouton ×, Annuler ou Échap. */}
+      <div className="menu-backdrop dim" />
       <div ref={ref} className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>

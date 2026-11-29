@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDownToLine, Copy, Maximize2, Play, Plus, Repeat, Scissors, Square, Trash2, TriangleAlert, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownToLine, Copy, Hand, Maximize2, Play, Plus, Repeat, RotateCcw, Scissors, Square, Trash2, TriangleAlert, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { bpmFromTaps } from "./BpmTapDialog";
 import { Modal } from "./Modal";
 import { NumInput } from "./RemasterView";
 import { onEvent, type TrackRow } from "../core/library";
@@ -11,6 +12,7 @@ import {
   djeditPlay,
   djeditStemsPrepare,
   djeditStemsRelease,
+  djeditWaveform,
   stemsStatus,
   structureGet,
   structureRun,
@@ -32,6 +34,9 @@ const BOTTOM = H - 8;
 const SOURCES: ClipSource[] = ["full", "drums", "instrumental", "vocals"];
 const SRC_COLOR: Record<ClipSource, string> = { full: "--color-accent", drums: "--section-build", instrumental: "--section-break", vocals: "--zone-pink" };
 const LANE_H = 46;
+/** Colonnes de la forme d'onde en 3 bandes : une toutes les 10 ms. */
+const BAND_MS = 10;
+const BAND_COLORS = ["--wave-low", "--wave-mid", "--wave-high"] as const;
 let uidSeq = 1;
 
 const label = (r: TrackRow) => `${r.mainArtist ? `${r.mainArtist} – ` : ""}${r.title ?? r.fileName}${r.version ? ` (${r.version})` : ""}`;
@@ -42,6 +47,11 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const { t, i18n } = useTranslation();
   const [st, setSt] = useState<Structure | null | undefined>(undefined);
   const [peaks, setPeaks] = useState<number[] | null>(null);
+  const [bands, setBands] = useState<number[] | null>(null);
+  // BPM propre à l'edit (grille de la fenêtre) ; null : celui de l'analyse.
+  const [bpmEdit, setBpmEdit] = useState<number | null>(null);
+  const taps = useRef<number[]>([]);
+  const [tapN, setTapN] = useState(0);
   const [modelReady, setModelReady] = useState(false);
   const [stems, setStems] = useState<"idle" | "preparing" | "ready" | "failed">("idle");
   const [tick, setTick] = useState(0);
@@ -68,6 +78,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
 
   useEffect(() => {
     void waveform(row.id).then(setPeaks).catch(() => setPeaks(null));
+    void djeditWaveform(row.id).then(setBands).catch(() => setBands(null));
     void stemsStatus().then((s) => setModelReady(s.installed)).catch(() => {});
   }, [row.id]);
   useEffect(() => onEvent("library:changed", () => setTick((n) => n + 1)), []);
@@ -102,13 +113,27 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
     return () => cancelAnimationFrame(raf);
   }, [playing]);
 
+  const bpm = bpmEdit ?? st?.bpm ?? 120;
   const grid = useMemo(() => {
     if (!st) return null;
-    const bar = 240_000 / st.bpm;
+    const bar = 240_000 / (bpmEdit ?? st.bpm);
     const musicEnd = st.durationMs - st.tailSilenceMs;
     const bars = Math.max(1, Math.floor((musicEnd - st.firstBeatMs) / bar));
     return { bar, bars, first: st.firstBeatMs, total: st.durationMs };
-  }, [st]);
+  }, [st, bpmEdit]);
+  const setBpm = (v: number) => {
+    const b = Math.round(Math.max(40, Math.min(250, v)) * 100) / 100;
+    setBpmEdit(st && Math.abs(b - st.bpm) < 0.005 ? null : b);
+  };
+  /** Taper en rythme : le BPM suit à chaque clic (pause de plus de 2 s : on recommence). */
+  const tap = () => {
+    const t0 = performance.now();
+    const prev = taps.current;
+    taps.current = prev.length && t0 - prev[prev.length - 1] > 2000 ? [t0] : [...prev, t0];
+    setTapN(taps.current.length);
+    const b = bpmFromTaps(taps.current);
+    if (b && taps.current.length >= 4) setBpm(b);
+  };
   const barMs = useCallback((b: number) => (grid ? grid.first + b * grid.bar : 0), [grid]);
 
   // Arrangement par défaut : intro (8 premières mesures × 2) puis le morceau.
@@ -183,25 +208,37 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
       for (const x of [a, b]) ctx.fillRect(x - 5, TOP + (BOTTOM - TOP) / 2 - 12, 10, 24);
     }
     const ppb = (grid.bar / span) * W;
-    const step = [1, 2, 4, 8, 16, 32].find((s) => s * ppb >= 28) ?? 64;
-    ctx.font = "10px system-ui, sans-serif";
-    for (let b = 0; b <= grid.bars; b++) {
-      const x = xOf(barMs(b));
-      if (x < -2 || x > W + 2) continue;
-      if (b % step === 0) {
-        ctx.fillStyle = col("--color-border", "#ccc");
-        ctx.fillRect(x, TOP, 1, BOTTOM - TOP);
-        ctx.fillStyle = col("--color-text-secondary", "#777");
-        ctx.fillText(String(b + 1), x + 2, 10);
-      } else if (ppb >= 6) {
-        ctx.fillStyle = col("--color-border", "#ccc");
-        ctx.globalAlpha = 0.5;
-        ctx.fillRect(x, TOP, 0.6, BOTTOM - TOP);
-        ctx.globalAlpha = 1;
-      }
+    // Fond : une phrase (4 mesures) sur deux légèrement teintée.
+    const b0 = Math.max(0, Math.floor((vStart - grid.first) / grid.bar) - 1);
+    const b1 = Math.min(grid.bars + 4, Math.ceil((vStart + span - grid.first) / grid.bar) + 1);
+    ctx.fillStyle = col("--color-text", "#000");
+    ctx.globalAlpha = 0.045;
+    for (let bb = b0 - (b0 % 8); bb <= b1; bb += 8) {
+      const x0 = xOf(barMs(bb + 4));
+      const x1 = xOf(barMs(bb + 8));
+      ctx.fillRect(x0, TOP, x1 - x0, BOTTOM - TOP);
     }
-    ctx.fillStyle = col("--color-text-secondary", "#888");
-    if (peaks) {
+    ctx.globalAlpha = 1;
+    // Forme d'onde : graves, médiums et aigus en couleurs (sinon, onde simple).
+    const mid = (TOP + BOTTOM) / 2;
+    const half = (BOTTOM - TOP - 4) / 2;
+    if (bands && bands.length >= 3) {
+      const n = bands.length / 3;
+      const colors = BAND_COLORS.map((v, k) => col(v, ["#2563eb", "#f59e0b", "#e5e7eb"][k]));
+      for (let px = 0; px < W; px++) {
+        const i0 = Math.max(0, Math.floor((vStart + (px / W) * span) / BAND_MS));
+        const i1 = Math.min(n, Math.max(i0 + 1, Math.floor((vStart + ((px + 1) / W) * span) / BAND_MS)));
+        if (i0 >= n) break;
+        for (let k = 0; k < 3; k++) {
+          let v = 0;
+          for (let i = i0; i < i1; i++) v = Math.max(v, bands[i * 3 + k]);
+          const h = Math.max(0.5, (v / 255) * half * (k === 0 ? 1 : k === 1 ? 0.78 : 0.55));
+          ctx.fillStyle = colors[k];
+          ctx.fillRect(px, mid - h, 1, 2 * h);
+        }
+      }
+    } else if (peaks) {
+      ctx.fillStyle = col("--color-text-secondary", "#888");
       for (let px = 0; px < W; px += 2) {
         const ms = vStart + (px / W) * span;
         const i = Math.floor((ms / grid.total) * peaks.length);
@@ -210,6 +247,35 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
         ctx.fillRect(px, TOP + (BOTTOM - TOP - bh) / 2, 1.4, bh);
       }
     }
+    // Grille par-dessus : temps (si assez de place), mesures, phrases de 4 mesures (plus marquées).
+    const step = [1, 2, 4, 8, 16, 32].find((k) => k * ppb >= 28) ?? 64;
+    const ink = col("--color-text", "#111");
+    ctx.font = "600 10px system-ui, sans-serif";
+    if (ppb / 4 >= 7) {
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = 0.3;
+      for (let bb = b0; bb <= b1; bb++)
+        for (let q = 1; q < 4; q++) {
+          const x = xOf(barMs(bb) + (q * grid.bar) / 4);
+          if (x >= 0 && x <= W) ctx.fillRect(x, TOP, 0.7, BOTTOM - TOP);
+        }
+    }
+    for (let bb = b0; bb <= Math.min(grid.bars, b1); bb++) {
+      const x = xOf(barMs(bb));
+      if (x < -2 || x > W + 2) continue;
+      const phrase = bb % 4 === 0;
+      if (ppb >= 5 || phrase) {
+        ctx.fillStyle = ink;
+        ctx.globalAlpha = phrase ? 0.75 : ppb >= 14 ? 0.45 : 0.3;
+        ctx.fillRect(x - (phrase ? 0.75 : 0.5), TOP, phrase ? 1.5 : 1, BOTTOM - TOP);
+      }
+      if (bb % step === 0) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = col("--color-text-secondary", "#777");
+        ctx.fillText(String(bb + 1), x + 2, 10);
+      }
+    }
+    ctx.globalAlpha = 1;
     for (const s of st?.sections ?? []) {
       ctx.fillStyle = col(`--section-${s.kind === "main" ? "intro" : s.kind}`, "#aaa");
       ctx.fillRect(xOf(s.startMs), H - 6, xOf(s.endMs) - xOf(s.startMs), 5);
@@ -220,7 +286,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
       ctx.fillStyle = col("--color-text", "#111");
       ctx.fillRect(x - 1, TOP - 4, 2, BOTTOM - TOP + 4);
     }
-  }, [grid, peaks, sel, source, zoom, vStart, span, st, playing, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grid, peaks, bands, sel, source, zoom, vStart, span, st, playing, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hitTest = (clientX: number, rect: DOMRect) => {
     if (!sel) return "outside";
@@ -309,7 +375,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const selClip = clips?.find((c) => c.uid === selected) ?? null;
   const updClip = (uid: number, patch: Partial<Clip>) => setClips((cs) => (cs ? cs.map((c) => (c.uid === uid ? { ...c, ...patch } : c)) : cs));
   const plain = (c: UClip): Clip => ({ source: c.source, startMs: c.startMs, endMs: c.endMs, atMs: c.atMs, lane: c.lane, reps: c.reps, gainDb: c.gainDb, fadeInMs: c.fadeInMs, fadeOutMs: c.fadeOutMs, muted: c.muted });
-  const arr = () => ({ clips: (clips ?? []).map(plain) });
+  const arr = () => ({ clips: (clips ?? []).map(plain), bpm: bpmEdit });
 
   const addClip = () => {
     if (!sel || !clips) return;
@@ -397,8 +463,8 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
 
   // Espace : écouter / arrêter l'arrangement depuis le repère ; L : boucle de la sélection ;
   // Suppr : retirer l'extrait choisi.
-  const keyRef = useRef({ playArr, loopSel, stop, playing });
-  keyRef.current = { playArr, loopSel, stop, playing };
+  const keyRef = useRef({ playArr, loopSel, stop, playing, tap });
+  keyRef.current = { playArr, loopSel, stop, playing, tap };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -409,6 +475,9 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
         e.stopImmediatePropagation();
         if (k.playing) k.stop();
         else void k.playArr();
+      } else if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        k.tap();
       } else if (e.key.toLowerCase() === "l") {
         e.preventDefault();
         if (k.playing?.kind === "loop") k.stop();
@@ -430,6 +499,14 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   const barsOf = (ms: number) => (grid ? ms / grid.bar : 0);
   const nf = (v: number, d = 2) => v.toLocaleString(i18n.language, { maximumFractionDigits: d });
   const rulerStep = [1, 2, 4, 8, 16, 32].find((s) => s * pxPerBar >= 26) ?? 64;
+  // Grille de l'arrangeur : phrases (4 mesures) marquées, mesures, et temps quand il y a la place.
+  const tlGrid = [
+    `repeating-linear-gradient(to right, var(--grid-phrase) 0 1.5px, transparent 1.5px ${4 * pxPerBar}px)`,
+    pxPerBar >= 5 ? `repeating-linear-gradient(to right, var(--grid-bar) 0 1px, transparent 1px ${pxPerBar}px)` : "",
+    pxPerBar / 4 >= 7 ? `repeating-linear-gradient(to right, var(--grid-beat) 0 1px, transparent 1px ${pxPerBar / 4}px)` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <Modal
@@ -491,6 +568,32 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
             <button className="btn btn-small" onClick={() => fitSel()} disabled={!sel}><Maximize2 size={14} aria-hidden /> {t("prep.djedit.fitShort")}</button>
             <button className="btn btn-small" onClick={() => { setZoom(1); setViewStart(0); }} disabled={zoom === 1}>{t("prep.djedit.wholeTrack")}</button>
           </div>
+          <div className="folder-actions djedit-bpm">
+            <label className="chip-select" title={t("prep.arr.bpmHint")}>
+              {t("prep.arr.bpm")}
+              <NumInput label={t("prep.arr.bpm")} value={bpm} min={40} max={250} step={0.01} onChange={setBpm} />
+            </label>
+            <button className="btn btn-small" onClick={() => setBpm(bpm - 0.1)} title={t("prep.arr.bpmFine")}>−0,1</button>
+            <button className="btn btn-small" onClick={() => setBpm(bpm + 0.1)} title={t("prep.arr.bpmFine")}>+0,1</button>
+            <button className="btn btn-small" onClick={() => setBpm(bpm / 2)}>÷2</button>
+            <button className="btn btn-small" onClick={() => setBpm(bpm * 2)}>×2</button>
+            <button className="btn btn-small" onClick={tap} title={t("prep.arr.tapHint")}>
+              <Hand size={14} aria-hidden /> {t("prep.arr.tap")} <kbd>T</kbd>
+            </button>
+            {tapN > 0 && tapN < 4 && <span className="small muted">{t("prep.arr.tapMore", { n: 4 - tapN })}</span>}
+            {bpmEdit != null && st && (
+              <button className="btn btn-small" onClick={() => { setBpmEdit(null); taps.current = []; setTapN(0); }}>
+                <RotateCcw size={14} aria-hidden /> {t("prep.arr.bpmReset", { bpm: nf(st.bpm, 2) })}
+              </button>
+            )}
+            <span className="spacer" />
+            <span className="djedit-legend small muted">
+              {BAND_COLORS.map((v, k) => (
+                <span key={v}><span className="djedit-swatch" style={{ background: `var(${v})` }} /> {t(`prep.arr.band.${k}`)}</span>
+              ))}
+            </span>
+          </div>
+          {bpmEdit != null && <p className="small muted">{t("prep.arr.bpmOnlyEdit")}</p>}
           {source !== "full" && (
             <p className={`small ${stems === "failed" ? "text-error" : "muted"}`}>
               {modelReady ? t(`prep.arr.stems.${stems}`) : t("prep.djedit.drumsNeedModel")}
@@ -516,7 +619,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                 {t("prep.djedit.start")}
                 <NumInput label={t("prep.djedit.start")} value={sel.startMs / 1000} min={0} max={grid.total / 1000} step={0.001} onChange={(v) => setSel({ startMs: Math.min(v * 1000, sel.endMs - minLen), endMs: sel.endMs })} /> s
               </label>
-              <label className="chip-select" title={t("prep.djedit.barsLenHint", { bpm: st?.bpm.toLocaleString(i18n.language, { maximumFractionDigits: 2 }) })}>
+              <label className="chip-select" title={t("prep.djedit.barsLenHint", { bpm: bpm.toLocaleString(i18n.language, { maximumFractionDigits: 2 }) })}>
                 {t("prep.djedit.barsLen")}
                 <NumInput label={t("prep.djedit.barsLen")} value={(sel.endMs - sel.startMs) / grid.bar} min={snap === "bar" ? 1 : 0.25} max={Math.max(1, (grid.total - sel.startMs) / grid.bar)} step={snap === "bar" ? 1 : 0.25} onChange={(n) => setSel({ startMs: sel.startMs, endMs: Math.min(grid.total, sel.startMs + n * grid.bar) })} />
               </label>
@@ -553,7 +656,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
             <button className="icon-btn" onClick={() => setPxPerBar((p) => Math.min(200, p * 1.5))} aria-label={t("prep.djedit.zoomIn")}><ZoomIn size={16} aria-hidden /></button>
           </div>
           <div className="arr" ref={tl}>
-            <div className="arr-inner" style={{ width: tlWidth, height: 22 + lanes * LANE_H }}>
+            <div className="arr-inner" style={{ width: tlWidth, height: 22 + lanes * LANE_H, backgroundImage: tlGrid }}>
               <div className="arr-ruler" onPointerDown={onTimelineClick}>
                 {Array.from({ length: Math.ceil(tlWidth / pxPerMs / bar) + 1 }, (_, b) => b)
                   .filter((b) => b % rulerStep === 0)

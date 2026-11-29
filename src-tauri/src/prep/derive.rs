@@ -49,7 +49,8 @@ pub fn derived_version(orig: Option<&str>, word: &str) -> String {
 }
 
 /// Fabrique « … (`label`).wav » à partir du morceau `id` : `render(original, temporaire)`
-/// écrit le WAV. `reason` : motif de quarantaine en cas d'annulation.
+/// écrit le WAV. `reason` : motif de quarantaine en cas d'annulation. `bpm` : BPM du nouveau
+/// fichier s'il diffère de l'original (l'original n'est jamais modifié).
 pub fn derive<T>(
     lib: &Library,
     conn: &Connection,
@@ -57,6 +58,7 @@ pub fn derive<T>(
     label: &str,
     reason: &str,
     batch: i64,
+    bpm: Option<f64>,
     render: impl FnOnce(&Path, &Path) -> Result<T, String>,
 ) -> Result<(Derived, T), AppError> {
     let (vol, root_id, rel): (i64, Option<i64>, String) =
@@ -86,7 +88,7 @@ pub fn derive<T>(
         album: Some(t.album.clone()),
         year: Some(t.year),
         genre: Some(t.genre.clone()),
-        bpm: Some(t.bpm),
+        bpm: Some(bpm.filter(|b| (40.0..=250.0).contains(b)).map(|b| (b * 100.0).round() / 100.0).or(t.bpm)),
         key: Some(t.key.clone()),
         rating: Some(t.rating),
         ..Default::default()

@@ -204,7 +204,7 @@ pub async fn stems_separate(state: State<'_, AppState>, id: i64, kind: String) -
             let mut created = Vec::new();
             for (i, (_, label)) in want.iter().enumerate() {
                 let part = outs[i].clone();
-                let (d, _) = super::derive::derive(&lib, &conn, id, label, "stems", batch, move |_, dst| {
+                let (d, _) = super::derive::derive(&lib, &conn, id, label, "stems", batch, None, move |_, dst| {
                     // Le fichier temporaire peut être sur un autre disque : copie puis effacement.
                     std::fs::copy(&part, dst).map_err(|e| e.to_string())?;
                     let _ = std::fs::remove_file(&part);
@@ -293,7 +293,7 @@ pub async fn djedit_export(state: State<'_, AppState>, id: i64, arr: super::arra
         let conn = db::open_worker(lib.db_path())?;
         let task = lib.tasks.start("tasks.djedit", None);
         let batch = crate::history::begin_batch(&conn, "history.djedit", None)?;
-        let res = super::derive::derive(&lib, &conn, id, "DJ Edit", "djedit", batch, |src, tmp| {
+        let res = super::derive::derive(&lib, &conn, id, "DJ Edit", "djedit", batch, arr.bpm, |src, tmp| {
             let stems = super::stems::cached_stems(src).unwrap_or_default();
             super::arrange::render_file(src, &stems, &arr, tmp)
         });
@@ -308,6 +308,18 @@ pub async fn djedit_export(state: State<'_, AppState>, id: i64, arr: super::arra
             other => other,
         })?;
         Ok(EditResult { track_id: d.track_id, file_name: d.file_name, duration_ms: ms })
+    })
+    .await
+}
+
+/// Forme d'onde détaillée en 3 bandes (graves, médiums, aigus) pour le DJ edit.
+#[tauri::command]
+pub async fn djedit_waveform(state: State<'_, AppState>, id: i64) -> Result<Option<Vec<u8>>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let Some(path) = lib.track_path(&conn, id)? else { return Ok(None) };
+        Ok(crate::audio::waveform::compute_bands(&path).map_err(|e| log::warn!("Forme d'onde en bandes impossible : {e}")).ok())
     })
     .await
 }

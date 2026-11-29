@@ -1922,7 +1922,20 @@
       "duplicate": "Duplicate (right after)",
       "remove": "Remove from the arrangement",
       "noClip": "Click a clip in the arrangement to adjust it (volume, fades, repeats…).",
-      "total": "Result: {{time}} ({{bars}} bars)"
+      "total": "Result: {{time}} ({{bars}} bars)",
+      "bpm": "Edit BPM",
+      "bpmHint": "Tempo of this window's grid. Type a value or use the buttons. The original track is never changed.",
+      "bpmFine": "Fine-tune the grid (0.1 BPM)",
+      "tap": "Tap",
+      "tapHint": "Click (or press T) in time on the beats: the BPM updates on every click, from the 4th.",
+      "tapMore": "{{n}} more click(s)…",
+      "bpmReset": "Back to {{bpm}} (analysis)",
+      "bpmOnlyEdit": "This BPM is only for this edit: the grid and bars follow it, the new file gets it, the original keeps its own. Clips already placed keep their position.",
+      "band": {
+        "0": "Lows",
+        "1": "Mids",
+        "2": "Highs"
+      }
     }
   },
   "rowMenu": {
