@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
+import appIcon from "../assets/icon-64.png";
 import { useDropTarget } from "../core/dnd";
 import {
-  AudioLines,
   BarChart3,
   BookOpen,
   CopyX,
@@ -118,7 +118,7 @@ export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree,
     <nav className="sidebar" aria-label={t("app.name")}>
       <div className="sidebar-header" data-tauri-drag-region>
         <span className="app-name" data-tauri-drag-region>
-          <AudioLines size={16} aria-hidden style={{ verticalAlign: "-3px", marginRight: 6 }} />
+          <img className="app-icon" src={appIcon} alt="" aria-hidden />
           {t("app.name")}
         </span>
         <button

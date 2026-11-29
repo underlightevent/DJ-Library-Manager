@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import logo from "../assets/logo.png";
 import { Check, Folder, FolderInput, Globe, Monitor, Moon, Sun } from "lucide-react";
 import type { ThemeSetting } from "../core/theme";
 import { LANGUAGES, type Language } from "../i18n";
@@ -37,6 +38,7 @@ export function Onboarding(p: Props) {
   return (
     <div className="onboarding" role="dialog" aria-modal aria-labelledby="ob-title">
       <div className="onboarding-card">
+        <img className="onboarding-logo" src={logo} alt={t("app.name")} />
         <div className="onboarding-steps" aria-hidden>
           {[0, 1, 2].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}
         </div>

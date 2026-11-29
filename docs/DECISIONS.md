@@ -540,3 +540,10 @@ Choix des logiciels dans les réglages (`dj_software`, Rekordbox par défaut). F
 - VirtualDJ : M3U dans `Documents\VirtualDJ\Playlists` (ou OneDrive, ou macOS Application Support), sinon emplacement choisi.
 - Engine DJ : M3U8 choisi par l'utilisateur. Écrire dans la base d'Engine DJ (SQLite) a été écarté : risque d'abîmer sa bibliothèque ; Engine DJ lit aussi les bibliothèques Rekordbox et Serato.
 Protection : un fichier d'export existant n'est remplacé que si son empreinte est celle de notre dernier export (table `export_files`), sinon « nom (2) ». **Non vérifié dans les logiciels eux-mêmes** (aucun n'est installé sur l'ordinateur de développement) : formats écrits d'après leurs descriptions publiques ; à valider par l'utilisateur.
+
+## Version 0.9.12 — Nouveau logo
+
+### D-843 · Logo et icônes
+Logo fourni par l'utilisateur (casque et onde aux couleurs violet → bleu → orange, fond transparent). Deux usages :
+- logo entier (recadré sur son contenu) : écran d'accueil, Notice, README ;
+- icône de l'application et de l'installateur : le casque et le départ des ondes, agrandis sur un carré arrondi sombre (la forme d'onde entière, très large, serait illisible en 16 à 32 px et le fond transparent disparaîtrait sur une barre des tâches claire). Fichier source : `src-tauri/icons/logo-source.png` ; tailles générées par `tauri icon` (Windows, macOS ; les dossiers Android et iOS générés sont retirés, sans usage).

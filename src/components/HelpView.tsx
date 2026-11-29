@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen, Search, X } from "lucide-react";
 import guide from "../../docs/GUIDE_UTILISATEUR.md?raw";
+import logo from "../assets/logo.png";
 
 /** Une rubrique de la notice (titre de niveau 2 et son texte). */
 interface Section {
@@ -149,6 +150,7 @@ export function HelpView() {
   return (
     <div className="help">
       <aside className="help-toc">
+        <img className="help-logo" src={logo} alt={t("app.name")} />
         <h1><BookOpen size={20} aria-hidden /> {t("help.title")}</h1>
         <div className="help-search">
           <Search size={15} aria-hidden />

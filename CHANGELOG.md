@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.9.12 — Nouveau logo (à valider)
+
+- Nouveau logo : icône de l'application et de l'installateur, barre latérale, écran d'accueil, Notice.
+
 ## 0.9.11 — Enchaînements d'un set et exports DJ (à valider)
 
 - Sets : panneau « Régler les enchaînements » : calage automatique ou manuel (mesures, décalage fin), longueur, BPM du mélange et après, écoute immédiate, réglages gardés avec le set, navigation d'un enchaînement à l'autre.
