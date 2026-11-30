@@ -32,7 +32,8 @@
     "remaster": "Remaster",
     "help": "Manual",
     "continuous": "Continuous play",
-    "studio": "Studio"
+    "studio": "Studio",
+    "setlist": "Set list"
   },
   "topbar": {
     "searchPlaceholder": "Search the library",
@@ -95,6 +96,10 @@
     "studio": {
       "title": "Studio",
       "text": "Two-deck transition test bench."
+    },
+    "setlist": {
+      "title": "Set list",
+      "text": "Set list generator."
     }
   },
   "library": {
@@ -2760,5 +2765,123 @@
       "offline": "No internet connection: paste a list or import a file.",
       "not_found": "Playlist not found (deleted or private)."
     }
+  },
+  "setlist": {
+    "title": "New set list",
+    "criteria": "Set list criteria",
+    "duration": "Duration",
+    "length": "Length",
+    "startTime": "Start time (optional)",
+    "include": "Include",
+    "shares": "Split (optional):",
+    "sources": "Source playlists (optional, Ctrl+click for several)",
+    "favArtists": "Favourite artists (comma separated)",
+    "favTitles": "Favourite tracks",
+    "addFavorite": "Find a favourite track",
+    "must": "must be played",
+    "prefer": "preferred",
+    "ban": "Ban",
+    "banArtists": "Banned artists (comma separated)",
+    "banTitle": "Find a track to ban",
+    "banLowQuality": "Low or suspect quality files",
+    "banRecent": "Tracks played in the last",
+    "days": "days",
+    "banOverplayed": "Tracks played more than (times)",
+    "options": "Options",
+    "rhythm": "Party rhythm",
+    "rhythms": {
+      "progressive": "Progressive (steady rise)",
+      "dynamic": "Dynamic (waves)",
+      "stable": "Stable",
+      "custom": "Custom (drawn curve)"
+    },
+    "period": "Wave period: {{n}} min",
+    "remixes": "Remixes",
+    "remixesOpt": {
+      "avoid": "Avoid",
+      "neutral": "Neutral",
+      "favor": "Favour"
+    },
+    "versions": "Versions",
+    "versionsOpt": {
+      "extended": "Extended",
+      "radio": "Radio Edit",
+      "any": "Any"
+    },
+    "auto": "auto",
+    "gap": "Max BPM gap (%)",
+    "harmony": "Harmony",
+    "harmonyOpt": {
+      "strict": "Strict (same Camelot key, ±1, A/B switch)",
+      "soft": "Soft (accepts ±2, penalises the rest)",
+      "ignore": "Ignored"
+    },
+    "artistEvery": "Same artist at most once every",
+    "genreRun": "Same genre at most in a row",
+    "overlap": "Mix length (s removed per transition)",
+    "advanced": "Advanced weights",
+    "weights": {
+      "harmony": "Harmony",
+      "bpm": "BPM gap",
+      "curve": "Target curve",
+      "rating": "Rating",
+      "favorite": "Favourites",
+      "remix": "Remixes",
+      "version": "Versions",
+      "genreShare": "Genre split"
+    },
+    "generate": "Generate",
+    "generating": "Generating…",
+    "newSeed": "Another proposal",
+    "newSeedHint": "Same criteria, another seed: another proposal",
+    "result": "Set list",
+    "intro": "Choose the length and criteria, then “Generate”. Tracks are chosen and ordered by tempo (BPM), key (Camelot wheel) and energy, following the party rhythm. You then adjust the result.",
+    "empty": "No track matches the criteria (or no file is reachable).",
+    "summary": "{{count}} tracks · {{got}} (target: {{target}})",
+    "poolInfo": "{{pool}} possible tracks · seed {{seed}} · target BPM {{lo}} to {{hi}}",
+    "defaultName": "Set list",
+    "name": "Set list name",
+    "save": "Save",
+    "saved": "“{{name}}” saved in Sets (new version).",
+    "regenLocked": "Regenerate around locked tracks",
+    "continuous": "Start continuous play",
+    "export": "Export…",
+    "print": "Print / PDF",
+    "versionsLabel": "Versions:",
+    "diff": "{{n}} track(s) different from the previous version",
+    "alerts": "{{count}} alert(s)",
+    "alert": {
+      "weak_transition": "Weak transition before track {{n}} ({{name}}).",
+      "short": "Length not reached: not enough compatible tracks.",
+      "long": "Length exceeded by more than 3 minutes.",
+      "must_missing": "Must-play track not placed: {{name}} (banned, unreadable, disk unplugged or not found).",
+      "no_bpm": "Track {{n}} has no BPM ({{name}}).",
+      "no_key": "Track {{n}} has no key ({{name}}).",
+      "empty": "No track matches the criteria."
+    },
+    "chart": "BPM and energy on the target curve",
+    "legendBpm": "BPM",
+    "legendEnergy": "energy",
+    "legendDashed": "dashed: target curve",
+    "keys": {
+      "same": "same key",
+      "compatible": "compatible key",
+      "close": "close key (±2)",
+      "clash": "incompatible key",
+      "unknown": "unknown key"
+    },
+    "test": "Test this transition",
+    "reasons": {
+      "favorite": "favourite",
+      "must": "must play",
+      "curve": "curve",
+      "genre": "genre",
+      "rating": "well rated",
+      "locked": "locked"
+    },
+    "lock": "Lock this track in place",
+    "alternatives": "Suggest 5 alternatives",
+    "remove": "Remove",
+    "insertSelection": "Add the library selection at the end ({{count}})"
   }
 }

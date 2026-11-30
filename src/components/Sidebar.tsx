@@ -19,6 +19,7 @@ import {
   Settings,
   ShieldAlert,
   Radio,
+  Wand2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ export type ViewId =
   | "help"
   | "continuous"
   | "studio"
+  | "setlist"
   | "settings";
 
 interface NavEntry {
@@ -57,6 +59,7 @@ const TOOLS: NavEntry[] = [
   { id: "quarantine", icon: ShieldAlert },
   { id: "playlists", icon: ListMusic },
   { id: "sets", icon: ListOrdered },
+  { id: "setlist", icon: Wand2 },
   { id: "continuous", icon: Radio },
   { id: "remaster", icon: WandSparkles },
   { id: "watch", icon: Radar },

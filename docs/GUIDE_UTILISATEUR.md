@@ -461,6 +461,24 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Générateur de set list
+
+**Set list** (barre latérale) construit automatiquement une set list de 15 minutes à 10 heures. Les morceaux sont choisis et ordonnés selon le **tempo (BPM)** et la **tonalité** (roue Camelot), pour des enchaînements cohérents, en suivant le **rythme de la soirée**. Vous ajustez ensuite le résultat. (Le bouton « Générer un set » de l'écran Sets reste disponible pour une proposition rapide.)
+
+**Critères** (colonne de gauche ; ils sont retenus d'une fois sur l'autre) :
+- **Durée** (par pas de 5 minutes) et **heure de début** facultative : chaque morceau affiche alors son heure de passage.
+- **À inclure** : genres (de votre arbre, sous-genres compris) avec une **répartition** facultative en pourcentage (60 % House, 40 % Disco), années, langues, note minimale, playlists sources, artistes favoris, **titres favoris** marqués « doit être joué » ou « à privilégier ».
+- **À bannir** : genres, artistes, titres ; et, cochés par défaut, les fichiers de qualité faible ou suspecte, les morceaux joués ces 14 derniers jours (historique d'écoute) et les morceaux surjoués.
+- **Options** : rythme **Progressive** (montée régulière du BPM et de l'énergie), **Dynamique** (vagues, période de 20 à 60 minutes), **Stable**, **Personnalisée** (dessinez la courbe à la souris) ; remixes (éviter, neutre, favoriser) ; versions (Extended, Radio Edit, indifférent) ; plage de BPM (automatique d'après les morceaux retenus) ; écart de BPM maximal entre deux morceaux (6 % par défaut) ; harmonie **Stricte** (même clé, ±1, passage A/B), **Souple** ou **Ignorée** ; diversité (même artiste au plus une fois tous les 10 morceaux, même genre au plus 4 fois d'affilée) ; « durée en mix » (secondes retirées par transition). **Poids avancés** pour régler l'importance de chaque critère.
+- **Générer** ; **Autre proposition** : mêmes critères, autre graine (mêmes critères et même graine donnent toujours la même set list).
+
+**Résultat** :
+- la durée obtenue (à 3 minutes près de la durée visée), le **graphique** BPM et énergie réels sur la courbe visée, la liste des **alertes** (transition faible, durée non atteinte, titre obligatoire non placé, morceau sans BPM ou sans tonalité) ;
+- pour chaque morceau : heure de passage, BPM, tonalité, énergie, l'état de la **transition** (même clé, compatible, proche, non compatible ; écart de BPM) et **pourquoi** il a été choisi (favori, obligatoire, courbe, genre, bien noté) ;
+- cadenas : **verrouiller** des morceaux puis **Régénérer autour des verrouillés** ; **Proposer 5 alternatives** compatibles avec les voisins ; ↑ ↓ pour réordonner, × pour retirer (les alertes sont recalculées aussitôt) ; « Ajouter la sélection de la bibliothèque » ;
+- **Enregistrer** : la set list devient un set (écran Sets), et chaque enregistrement ajoute une **version** (v1, v2…) que vous pouvez rouvrir et comparer ; elle suit sur vos autres ordinateurs ;
+- **Tester cette transition** (Studio), **Lancer en lecture continue**, **Exporter…** (Rekordbox, Serato, Traktor, VirtualDJ, M3U8…), **Imprimer / PDF** (choisissez « Enregistrer en PDF » dans la fenêtre d'impression).
+
 ## Importer une playlist
 
 Un client vous envoie sa playlist ? **… › Importer une playlist…**, ou collez simplement le lien dans la case de recherche (la ligne « Importer cette playlist… » apparaît).

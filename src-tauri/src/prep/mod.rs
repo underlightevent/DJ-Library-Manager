@@ -2,6 +2,7 @@
 //! de set, DJ edit, contrôle de clé USB, séparation des pistes.
 
 pub mod structure;
+pub mod setlist;
 pub mod similar;
 pub mod commands;
 pub mod transition;

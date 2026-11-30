@@ -32,7 +32,8 @@
     "remaster": "Remaster",
     "help": "Notice",
     "continuous": "Lecture continue",
-    "studio": "Studio"
+    "studio": "Studio",
+    "setlist": "Set list"
   },
   "topbar": {
     "searchPlaceholder": "Rechercher dans la bibliothèque",
@@ -95,6 +96,10 @@
     "studio": {
       "title": "Studio",
       "text": "Banc d'essai de transitions à deux platines."
+    },
+    "setlist": {
+      "title": "Set list",
+      "text": "Générateur de set list."
     }
   },
   "library": {
@@ -2760,5 +2765,123 @@
       "offline": "Pas de connexion internet : collez une liste ou importez un fichier.",
       "not_found": "Playlist introuvable (supprimée ou privée)."
     }
+  },
+  "setlist": {
+    "title": "Nouvelle set list",
+    "criteria": "Critères de la set list",
+    "duration": "Durée",
+    "length": "Durée",
+    "startTime": "Heure de début (facultatif)",
+    "include": "À inclure",
+    "shares": "Répartition (facultatif) :",
+    "sources": "Playlists sources (facultatif, Ctrl+clic pour plusieurs)",
+    "favArtists": "Artistes favoris (séparés par des virgules)",
+    "favTitles": "Titres favoris",
+    "addFavorite": "Chercher un titre favori",
+    "must": "doit être joué",
+    "prefer": "à privilégier",
+    "ban": "À bannir",
+    "banArtists": "Artistes bannis (séparés par des virgules)",
+    "banTitle": "Chercher un titre à bannir",
+    "banLowQuality": "Fichiers de qualité faible ou suspecte",
+    "banRecent": "Morceaux joués ces",
+    "days": "derniers jours",
+    "banOverplayed": "Morceaux joués plus de (fois)",
+    "options": "Options",
+    "rhythm": "Rythme de la soirée",
+    "rhythms": {
+      "progressive": "Progressive (montée régulière)",
+      "dynamic": "Dynamique (vagues)",
+      "stable": "Stable",
+      "custom": "Personnalisée (courbe dessinée)"
+    },
+    "period": "Période des vagues : {{n}} min",
+    "remixes": "Remixes",
+    "remixesOpt": {
+      "avoid": "Éviter",
+      "neutral": "Neutre",
+      "favor": "Favoriser"
+    },
+    "versions": "Versions",
+    "versionsOpt": {
+      "extended": "Extended",
+      "radio": "Radio Edit",
+      "any": "Indifférent"
+    },
+    "auto": "auto",
+    "gap": "Écart BPM max (%)",
+    "harmony": "Harmonie",
+    "harmonyOpt": {
+      "strict": "Stricte (même clé Camelot, ±1, passage A/B)",
+      "soft": "Souple (accepte ±2, pénalise le reste)",
+      "ignore": "Ignorée"
+    },
+    "artistEvery": "Même artiste au plus 1 fois tous les",
+    "genreRun": "Même genre au plus d'affilée",
+    "overlap": "Durée en mix (s retirées par transition)",
+    "advanced": "Poids avancés",
+    "weights": {
+      "harmony": "Harmonie",
+      "bpm": "Écart de BPM",
+      "curve": "Courbe visée",
+      "rating": "Note",
+      "favorite": "Favoris",
+      "remix": "Remixes",
+      "version": "Versions",
+      "genreShare": "Répartition des genres"
+    },
+    "generate": "Générer",
+    "generating": "Génération…",
+    "newSeed": "Autre proposition",
+    "newSeedHint": "Mêmes critères, autre graine : une autre proposition",
+    "result": "Set list",
+    "intro": "Choisissez la durée et les critères, puis « Générer ». Les morceaux sont choisis et ordonnés selon le tempo (BPM), la tonalité (roue Camelot) et l'énergie, en suivant le rythme de la soirée. Vous ajustez ensuite le résultat.",
+    "empty": "Aucun morceau ne correspond aux critères (ou aucun fichier n'est accessible).",
+    "summary": "{{count}} morceaux · {{got}} (visé : {{target}})",
+    "poolInfo": "{{pool}} morceaux possibles · graine {{seed}} · BPM visé de {{lo}} à {{hi}}",
+    "defaultName": "Set list",
+    "name": "Nom de la set list",
+    "save": "Enregistrer",
+    "saved": "« {{name}} » enregistrée dans Sets (nouvelle version).",
+    "regenLocked": "Régénérer autour des verrouillés",
+    "continuous": "Lancer en lecture continue",
+    "export": "Exporter…",
+    "print": "Imprimer / PDF",
+    "versionsLabel": "Versions :",
+    "diff": "{{n}} morceau(x) différent(s) de la version précédente",
+    "alerts": "{{count}} alerte(s)",
+    "alert": {
+      "weak_transition": "Transition faible avant le morceau {{n}} ({{name}}).",
+      "short": "Durée non atteinte : pas assez de morceaux compatibles.",
+      "long": "Durée dépassée de plus de 3 minutes.",
+      "must_missing": "Titre obligatoire non placé : {{name}} (banni, illisible, disque débranché ou introuvable).",
+      "no_bpm": "Morceau {{n}} sans BPM ({{name}}).",
+      "no_key": "Morceau {{n}} sans tonalité ({{name}}).",
+      "empty": "Aucun morceau ne correspond aux critères."
+    },
+    "chart": "BPM et énergie sur la courbe visée",
+    "legendBpm": "BPM",
+    "legendEnergy": "énergie",
+    "legendDashed": "pointillés : courbe visée",
+    "keys": {
+      "same": "même clé",
+      "compatible": "clé compatible",
+      "close": "clé proche (±2)",
+      "clash": "clé non compatible",
+      "unknown": "clé inconnue"
+    },
+    "test": "Tester cette transition",
+    "reasons": {
+      "favorite": "favori",
+      "must": "obligatoire",
+      "curve": "courbe",
+      "genre": "genre",
+      "rating": "bien noté",
+      "locked": "verrouillé"
+    },
+    "lock": "Verrouiller ce morceau à sa place",
+    "alternatives": "Proposer 5 alternatives",
+    "remove": "Retirer",
+    "insertSelection": "Ajouter la sélection de la bibliothèque à la fin ({{count}})"
   }
 }

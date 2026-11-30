@@ -17,6 +17,7 @@ const EMPTY: Record<Exclude<ViewId, "library" | "settings" | "folders">, { icon:
   help: { icon: BookOpen, phase: 8 },
   continuous: { icon: Radio, phase: 9 },
   studio: { icon: SlidersHorizontal, phase: 9 },
+  setlist: { icon: SlidersHorizontal, phase: 9 },
 };
 
 /** Écrans pas encore disponibles, et Réglages. */

@@ -45,6 +45,7 @@ import { DEFAULT_TEMPLATE, renamePreview, type CleanRules, type SavedTemplate } 
 import { OtherView } from "./components/MainView";
 import { LibraryView } from "./components/LibraryView";
 import { ContinuousView } from "./components/ContinuousView";
+import { SetlistView } from "./components/SetlistView";
 import { ImportPlaylistDialog } from "./components/ImportPlaylistDialog";
 import { appQuitConfirmed, continuousAdd, continuousStart, useContinuous } from "./core/continuous";
 import { SplitPanel, loadSplit, saveSplit, sourceOf, sourceQuery, type SplitState } from "./components/SplitPanel";
@@ -503,6 +504,9 @@ export default function App() {
   const [contPrompt, setContPrompt] = useState<number | null>(null);
   // Import de playlists externes (lot D1) : null = fermé, "" = ouvert sans lien.
   const [importUrl, setImportUrl] = useState<string | null>(null);
+  // Studio (lot E) : paire de morceaux à tester.
+  const [studioPair, setStudioPair] = useState<[number, number] | null>(null);
+  void studioPair;
   useEffect(() => {
     const offs = [
       onEvent<{ kind: string; id?: number; reason?: string }>("continuous:notice", (n) => {
@@ -1233,6 +1237,19 @@ export default function App() {
                 setQuery({ ...emptyQuery, playlist: p.id });
                 setView("library");
               }}
+            />
+          ) : view === "setlist" ? (
+            <SetlistView
+              selection={orderedSelection()}
+              keyNotation={keyNotation}
+              onPlay={(id) => void playTrack(id)}
+              onContinuous={(ids) => void continuousStart(ids).then(() => setView("continuous"))}
+              onExport={(ids) => setExportIds(ids)}
+              onTestTransition={(a, b) => {
+                setStudioPair([a, b]);
+                setView("studio");
+              }}
+              onToast={toast.show}
             />
           ) : view === "continuous" ? (
             <ContinuousView

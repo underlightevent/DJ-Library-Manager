@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.24 — Générateur de set list (lot D2, à valider)
+
+- Nouvel écran « Set list » : de 15 min à 10 h, genres (avec répartition), années, langues, note, playlists sources, artistes et titres favoris (« doit être joué » / « à privilégier »), bannissements, rythme (progressive, dynamique, stable, courbe dessinée), remixes, versions, BPM, harmonie Camelot, diversité, graine, poids avancés.
+- Résultat expliqué : heure de passage, transitions, raisons des choix, graphique BPM / énergie sur la courbe visée, alertes.
+- Ajustements : verrouiller et régénérer autour, 5 alternatives, réordonner, retirer, ajouter ; versions enregistrées et comparées ; lecture continue, export, impression / PDF.
+
 ## 0.9.23 — Import de playlists externes (lot D1, à valider)
 
 - « … › Importer une playlist… » (ou coller le lien dans la recherche) : Deezer, YouTube (clé API Google gratuite), Spotify (playlists dont vous êtes propriétaire ou collaborateur), Apple Music (solution de repli expliquée) ; liste collée ; fichiers CSV, TXT, M3U.

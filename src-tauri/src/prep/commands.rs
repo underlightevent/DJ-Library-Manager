@@ -60,6 +60,68 @@ pub async fn set_generate(state: State<'_, AppState>, name: String, plan: simila
     .await
 }
 
+// ---------- Générateur de set list (lot D2) ----------
+
+fn online_volumes(lib: &crate::library::Library) -> std::collections::HashSet<i64> {
+    lib.mounts().keys().copied().collect()
+}
+
+#[tauri::command]
+pub async fn setlist_generate(state: State<'_, AppState>, criteria: super::setlist::Criteria) -> Result<super::setlist::Generated, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let cands = super::setlist::pool(&conn, &criteria, &online_volumes(&lib))?;
+        Ok(super::setlist::generate(&cands, &criteria))
+    })
+    .await
+}
+
+/// Transitions, explications et alertes recalculées après un réglage à la main.
+#[tauri::command]
+pub async fn setlist_analyze(state: State<'_, AppState>, criteria: super::setlist::Criteria, ids: Vec<i64>, bpm_min: f64, bpm_max: f64) -> Result<super::setlist::Generated, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        // Les morceaux ajoutés à la main comptent même hors des critères.
+        let mut c = criteria.clone();
+        c.fav_titles.extend(ids.iter().map(|&id| super::setlist::Favorite { id, kind: "manual".into() }));
+        let cands = super::setlist::pool(&conn, &c, &online_volumes(&lib))?;
+        Ok(super::setlist::analyze(&cands, &criteria, &ids, bpm_min, bpm_max))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn setlist_alternatives(state: State<'_, AppState>, criteria: super::setlist::Criteria, ids: Vec<i64>, index: usize) -> Result<Vec<i64>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let mut c = criteria.clone();
+        c.fav_titles.extend(ids.iter().map(|&id| super::setlist::Favorite { id, kind: "manual".into() }));
+        let cands = super::setlist::pool(&conn, &c, &online_volumes(&lib))?;
+        Ok(super::setlist::alternatives(&cands, &criteria, &ids, index))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn setlist_save(state: State<'_, AppState>, id: Option<i64>, name: String, criteria: super::setlist::Criteria, ids: Vec<i64>, label: String) -> Result<i64, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let id = super::setlist::save(&db::open_worker(lib.db_path())?, id, &name, &criteria, &ids, &label)?;
+        lib.notify_changed(true);
+        Ok(id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn setlist_load(state: State<'_, AppState>, id: i64) -> Result<Option<super::setlist::Saved>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || super::setlist::load(&db::open_worker(lib.db_path())?, id)).await
+}
+
 /// Titre court d'un morceau (« Artiste – Titre »).
 fn short_title(conn: &rusqlite::Connection, id: i64) -> String {
     conn.query_row("SELECT coalesce(main_artist, ''), coalesce(title, file_name) FROM tracks WHERE id = ?1", [id], |r| {
