@@ -326,6 +326,53 @@ fn app_quit_confirmed(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+// ---------- Import de playlists externes (lot D1) ----------
+
+/// Lien de playlist (Deezer, YouTube, Spotify, Apple Music), liste collée, ou fichier
+/// CSV / TXT / M3U.
+#[tauri::command]
+async fn playlist_import(state: State<'_, AppState>, url: Option<String>, text: Option<String>, path: Option<String>) -> Result<library::plimport::ImportResult, AppError> {
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        if let Some(u) = url.filter(|u| !u.trim().is_empty()) {
+            return library::plimport::from_link(&conn, &online.http, &u);
+        }
+        if let Some(p) = path {
+            let pb = std::path::PathBuf::from(&p);
+            let meta = std::fs::metadata(&pb)?;
+            if meta.len() > 5_000_000 {
+                return Err(AppError::InvalidSetting("fichier trop gros".into()));
+            }
+            let bytes = std::fs::read(&pb)?;
+            let txt = String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').to_string();
+            let ext = pb.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+            let name = pb.file_stem().and_then(|s| s.to_str()).unwrap_or("Import").to_string();
+            let (service, lines) = match ext.as_str() {
+                "csv" => ("csv", library::plimport::parse_csv(&txt)),
+                "m3u" | "m3u8" => ("m3u", library::plimport::parse_m3u(&txt)),
+                _ => ("text", library::plimport::parse_text(&txt)),
+            };
+            return library::plimport::finish(&conn, service, &format!("file:{p}"), name, lines);
+        }
+        let t = text.unwrap_or_default();
+        library::plimport::finish(&conn, "text", "", "Liste collée".into(), library::plimport::parse_text(&t))
+    })
+    .await
+}
+
+/// Clé API Google (YouTube Data) dans le trousseau du système ; vide : retirée.
+#[tauri::command]
+fn youtube_key_set(key: String) -> Result<(), AppError> {
+    online::key_set("youtube_api_key", key.trim())
+}
+
+#[tauri::command]
+fn youtube_key_status() -> bool {
+    online::key_get("youtube_api_key").is_some()
+}
+
 /// Recherche en langage courant (lot B2) : filtres reconnus dans une phrase.
 #[tauri::command]
 async fn natural_parse(state: State<'_, AppState>, text: String) -> Result<library::natural::Parsed, AppError> {
@@ -2125,6 +2172,9 @@ pub fn run() {
             universal_online,
             match_external,
             natural_parse,
+            playlist_import,
+            youtube_key_set,
+            youtube_key_status,
             continuous_start,
             continuous_add,
             continuous_remove,

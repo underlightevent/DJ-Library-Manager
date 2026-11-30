@@ -45,6 +45,7 @@ import { DEFAULT_TEMPLATE, renamePreview, type CleanRules, type SavedTemplate } 
 import { OtherView } from "./components/MainView";
 import { LibraryView } from "./components/LibraryView";
 import { ContinuousView } from "./components/ContinuousView";
+import { ImportPlaylistDialog } from "./components/ImportPlaylistDialog";
 import { appQuitConfirmed, continuousAdd, continuousStart, useContinuous } from "./core/continuous";
 import { SplitPanel, loadSplit, saveSplit, sourceOf, sourceQuery, type SplitState } from "./components/SplitPanel";
 import { LanguagesDialog } from "./components/LanguagesEdit";
@@ -500,6 +501,8 @@ export default function App() {
   const contActiveRef = useRef(false);
   contActiveRef.current = cont.active;
   const [contPrompt, setContPrompt] = useState<number | null>(null);
+  // Import de playlists externes (lot D1) : null = fermé, "" = ouvert sans lien.
+  const [importUrl, setImportUrl] = useState<string | null>(null);
   useEffect(() => {
     const offs = [
       onEvent<{ kind: string; id?: number; reason?: string }>("continuous:notice", (n) => {
@@ -632,6 +635,7 @@ export default function App() {
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
     { id: "languages", label: t("actions.languages"), disabled: selection.size === 0, run: () => setLanguagesIds([...selection]) },
+    { id: "import-playlist", label: t("actions.importPlaylist"), run: () => setImportUrl("") },
     { id: "continuous", label: t("actions.continuous"), disabled: lib.ids.length === 0 && selection.size === 0, run: () => void startContinuous() },
     {
       id: "latin",
@@ -1095,6 +1099,7 @@ export default function App() {
         onPlayTrack={(id) => void playTrack(id)}
         onToast={toast.show}
         previewBlocked={() => cont.active && !settingsValues.audio_headphone_output}
+        onImportLink={(u) => setImportUrl(u)}
         onApplyFilters={(patch) => {
           setQuery((q) => ({ ...q, ...patch }));
           if (view !== "library") setView("library");
@@ -1494,6 +1499,7 @@ export default function App() {
           ]}
         />
       )}
+      {importUrl != null && <ImportPlaylistDialog initialUrl={importUrl || undefined} onClose={() => setImportUrl(null)} onToast={toast.show} />}
       {contPrompt != null && (
         <Modal title={t("continuous.activeTitle")} onClose={() => setContPrompt(null)}>
           <p>{t("continuous.activeText")}</p>

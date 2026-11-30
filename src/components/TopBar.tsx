@@ -39,6 +39,7 @@ interface Props {
   onToast: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
   previewBlocked?: () => boolean;
   onApplyFilters?: (patch: Partial<import("../core/library").LibraryQuery>) => void;
+  onImportLink?: (url: string) => void;
 }
 
 function useOnline() {
@@ -124,6 +125,10 @@ export function TopBar(p: Props) {
         onApplyFilters={(patch) => {
           setUOpen(false);
           p.onApplyFilters?.(patch);
+        }}
+        onImportLink={(u) => {
+          setUOpen(false);
+          p.onImportLink?.(u);
         }}
       />
       </div>

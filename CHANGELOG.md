@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.23 — Import de playlists externes (lot D1, à valider)
+
+- « … › Importer une playlist… » (ou coller le lien dans la recherche) : Deezer, YouTube (clé API Google gratuite), Spotify (playlists dont vous êtes propriétaire ou collaborateur), Apple Music (solution de repli expliquée) ; liste collée ; fichiers CSV, TXT, M3U.
+- Statut de chaque morceau (présent, autre version, à confirmer, manquant), correction à la main, ajout des manquants à la liste de téléchargement, création d'une playlist avec les présents, rapport CSV, différences au réimport.
+
 ## 0.9.22 — Lecture continue (lot C2, à valider)
 
 - Nouvel écran « Lecture continue » : une file lue sans interruption avec fondu (0 à 12 s), silences ignorés, volumes harmonisés, limiteur ; morceau en cours en grand, suivant, file réordonnable, heure de fin prévue, plein écran.

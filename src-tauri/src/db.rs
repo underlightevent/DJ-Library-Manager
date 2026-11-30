@@ -468,6 +468,14 @@ const MIGRATIONS: &[&str] = &[
         tempo    TEXT NOT NULL DEFAULT '[]',
         marks    TEXT NOT NULL DEFAULT '[]'
     );",
+    // 22 — Import de playlists externes (lot D1) : dernier import de chaque lien, pour
+    // montrer les morceaux ajoutés et retirés depuis.
+    "CREATE TABLE playlist_imports (
+        source     TEXT PRIMARY KEY,
+        name       TEXT NOT NULL DEFAULT '',
+        items      TEXT NOT NULL DEFAULT '[]',
+        fetched_at INTEGER NOT NULL
+    );",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

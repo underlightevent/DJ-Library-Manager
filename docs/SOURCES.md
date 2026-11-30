@@ -12,6 +12,13 @@ Résumé :
 | Deezer | **non** | ses conditions interdisent toute copie locale du contenu et tout usage commercial |
 | iTunes Search | **non** | ses conditions réservent les pochettes à la promotion de l'iTunes Store |
 
+## Import de playlists (lot D1)
+
+- Deezer : `https://api.deezer.com/playlist/{id}` et `…/tracks` (playlists publiques, sans clé, sans cache).
+- YouTube Data API v3 : `playlists` et `playlistItems` ([coût : 1 unité par page](https://developers.google.com/youtube/data/reference/rest/v3/playlistItems/list), [quota par défaut : 10 000 unités par jour](https://developers.google.com/youtube/v3/determine_quota_cost)). Clé API gratuite créée par l'utilisateur, gardée dans le trousseau.
+- Spotify Web API : depuis février 2026, une application en mode développement ne lit que les playlists dont l'utilisateur est propriétaire ou collaborateur, et son propriétaire doit avoir Premium ([guide de migration](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)). Point d'accès `/playlists/{id}/items`.
+- Apple Music API : jeton développeur réservé aux membres du programme développeur Apple ([source](https://developer.apple.com/documentation/applemusicapi/generating-developer-tokens.md)) : module non activé, solution de repli (copier / exporter la liste).
+
 ## Recherche universelle (lot B1)
 
 - Deezer : `https://api.deezer.com/search?q=…` (sans clé). Seul le texte tapé est envoyé. Aucune réponse gardée sur le disque (conditions de Deezer). Extraits : adresse obtenue au moment de l'écoute, jamais gardée.

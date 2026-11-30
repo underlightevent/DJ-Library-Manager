@@ -8,6 +8,7 @@ pub mod folders;
 pub mod index;
 pub mod matching;
 pub mod natural;
+pub mod plimport;
 pub mod universal;
 pub mod quarantine;
 pub mod query;

@@ -285,6 +285,43 @@ pub fn playlists(http: &Http, conn: &Connection) -> Result<Vec<Playlist>, AppErr
     Ok(out)
 }
 
+/// Morceaux d'une playlist (lot D1). Depuis février 2026, une application en mode
+/// développement ne lit que les playlists dont le compte lié est propriétaire ou
+/// collaborateur : sinon Spotify répond 403 ou 404.
+pub fn playlist_lines(http: &Http, conn: &Connection, id: &str) -> Result<(String, Vec<crate::library::plimport::Line>), AppError> {
+    let head = call(http, conn, "GET", &format!("{API}/playlists/{}?fields=name", encode(id)), None)?;
+    let name = head.get("name").and_then(|n| n.as_str()).unwrap_or("Spotify").to_string();
+    let mut out = Vec::new();
+    let mut offset = 0;
+    while offset < 10_000 {
+        // Point d'accès renommé « items » en février 2026 (anciennement « tracks »).
+        let page = match call(http, conn, "GET", &format!("{API}/playlists/{}/items?limit=50&offset={offset}", encode(id)), None) {
+            Ok(p) => p,
+            Err(_) => call(http, conn, "GET", &format!("{API}/playlists/{}/tracks?limit=50&offset={offset}", encode(id)), None)?,
+        };
+        let items = page.get("items").and_then(|i| i.as_array()).cloned().unwrap_or_default();
+        for e in &items {
+            let Some(t) = e.get("item").or_else(|| e.get("track")).filter(|t| !t.is_null()) else { continue };
+            let raw = t.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
+            let (title, version) = crate::tags::text::split_title_version(&raw, None);
+            let artists: Vec<String> = t.get("artists").and_then(|a| a.as_array()).map(|a| a.iter().filter_map(|x| x.get("name").and_then(|n| n.as_str()).map(String::from)).collect()).unwrap_or_default();
+            out.push(crate::library::plimport::Line {
+                raw: format!("{} - {raw}", artists.join(", ")),
+                title,
+                artists,
+                version,
+                isrc: t.pointer("/external_ids/isrc").and_then(|i| i.as_str()).map(String::from),
+                duration_ms: t.get("duration_ms").and_then(|d| d.as_i64()),
+            });
+        }
+        if items.len() < 50 {
+            break;
+        }
+        offset += 50;
+    }
+    Ok((name, out))
+}
+
 pub fn create_playlist(http: &Http, conn: &Connection, name: &str) -> Result<Playlist, AppError> {
     let name = name.trim();
     if name.is_empty() {

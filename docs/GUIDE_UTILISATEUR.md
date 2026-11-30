@@ -461,6 +461,17 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Importer une playlist
+
+Un client vous envoie sa playlist ? **… › Importer une playlist…**, ou collez simplement le lien dans la case de recherche (la ligne « Importer cette playlist… » apparaît).
+- **Deezer** : les playlists publiques se lisent directement.
+- **YouTube / YouTube Music** : demande une **clé API Google gratuite** (la fenêtre explique comment la créer ; elle est gardée dans le trousseau de l'ordinateur). Les titres des vidéos sont nettoyés (« Artiste - Titre (Official Video) [HD] » → Artiste, Titre) ; une chaîne « Artiste - Topic » donne l'artiste.
+- **Spotify** : il faut votre compte lié (Premium et application personnelle, comme pour la liste d'envies). Depuis février 2026, Spotify ne laisse lire que les playlists dont vous êtes **propriétaire ou collaborateur** : le client vous ajoute comme collaborateur, ou vous copiez sa playlist dans votre compte.
+- **Apple Music** : réservé aux membres payants du programme développeur Apple, donc désactivé ; la fenêtre explique comment copier ou exporter la liste.
+- Toujours possible : **coller une liste** (« Artiste - Titre », une ligne par morceau) ou choisir un **fichier CSV, TXT ou M3U**.
+
+Résultat : un tableau avec, pour chaque morceau, son **statut** (Déjà dans ta bibliothèque, Autre version possédée, À confirmer, Manquant) et le fichier trouvé. La loupe permet de **corriger** (chercher et choisir un autre fichier, ou marquer manquant). Actions : **Ajouter les manquants à la liste de téléchargement**, **Créer une playlist avec les présents**, **Rapport CSV** (à envoyer au client). Réimporter le même lien plus tard indique les morceaux **ajoutés et retirés** depuis. Seul le lien de la playlist part sur internet.
+
 ## Lecture continue
 
 Pour couvrir une panne ou un changement de matériel sans casser la soirée : l'application lit une file de morceaux **sans interruption**, avec un **fondu** entre chaque. Ce n'est pas un mix calé sur les temps.

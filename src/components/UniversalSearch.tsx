@@ -12,6 +12,7 @@ import { naturalParse, parsedLabels, parsedPatch, type Parsed } from "../core/na
 import { langLabel } from "./QuickFilters";
 import type { LibraryQuery } from "../core/library";
 import { SlidersHorizontal } from "lucide-react";
+import { isPlaylistLink } from "./ImportPlaylistDialog";
 
 /** Appariement d'un morceau extérieur à la bibliothèque (lot B1). */
 export interface MatchInfo {
@@ -80,6 +81,8 @@ interface Props {
   previewBlocked?: () => boolean;
   /** Applique les filtres reconnus dans la phrase (lot B2). */
   onApplyFilters?: (patch: Partial<LibraryQuery>) => void;
+  /** Lien de playlist collé : l'importer (lot D1). */
+  onImportLink?: (url: string) => void;
 }
 
 type Entry = { kind: "nl"; p: Parsed } | { kind: "local"; id: number } | { kind: "wish"; w: WishItem } | { kind: "online"; h: OnlineHit };
@@ -222,6 +225,12 @@ export function UniversalSearch(p: Props) {
   const nlIdx = parsed ? nextIdx() : -1;
   return (
     <div className="universal" role="listbox" aria-label={t("universal.title")} ref={listRef} onMouseDown={(e) => e.preventDefault()}>
+      {isPlaylistLink(text) && (
+        <div className="u-row u-nl" role="option" aria-selected={false} onClick={() => p.onImportLink?.(text)}>
+          <ListPlus size={14} aria-hidden />
+          <span>{t("plImport.fromSearch")}</span>
+        </div>
+      )}
       {parsed && (
         <div data-idx={nlIdx} className={`u-row u-nl${nlIdx === active ? " active" : ""}`} role="option" aria-selected={nlIdx === active} onClick={() => p.onApplyFilters?.(parsedPatch(parsed))}>
           <SlidersHorizontal size={14} aria-hidden />

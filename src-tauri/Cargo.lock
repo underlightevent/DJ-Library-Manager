@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "dj-library-manager"
-version = "0.9.22"
+version = "0.9.23"
 dependencies = [
  "any_ascii",
  "base64 0.23.1",

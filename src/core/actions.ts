@@ -80,6 +80,7 @@ export const ACTIONS: ActionDef[] = [
   menu("latin", "actions.latin"),
   menu("languages", "actions.languages"),
   menu("continuous", "actions.continuous"),
+  menu("import-playlist", "actions.importPlaylist", "general"),
   menu("export-to", "actions.exportTo"),
   menu("playlist-add", "actions.addToPlaylist"),
   menu("clean", "actions.clean"),

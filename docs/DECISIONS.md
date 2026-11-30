@@ -662,3 +662,11 @@ Mise en veille empêchée : `SetThreadExecutionState` sous Windows, `caffeinate`
 
 ### D-874 · Test de 8 heures
 Le test long simule 8 heures de lecture hors temps réel (morceaux de 40 à 100 s, un fichier sur dix illisible) : jamais plus d'une seconde de silence, trois morceaux en mémoire au plus. Il tourne en version optimisée (`cargo test --release`) ; une version de 20 minutes tourne avec les autres tests.
+
+## Lot D1 — Import de playlists externes (version 0.9.23)
+
+### D-875 · Services
+Conditions vérifiées d'après la phase (novembre 2026) et notées dans `docs/SOURCES.md`. Deezer : `/playlist/{id}` puis `/playlist/{id}/tracks` page par page, sans clé ni cache. YouTube : `playlists` et `playlistItems` (50 par page, 1 unité de quota par page) avec la clé API de l'utilisateur, rangée dans le trousseau (`youtube_api_key`). Spotify : compte lié existant (veille musicale), `/playlists/{id}/items` (nouveau nom de février 2026, avec repli sur `/tracks`) ; un refus (403 / 404) donne l'explication « collaborateur ou copie ». Apple Music : non réalisé (jeton du programme développeur payant) ; l'adresse est reconnue et la solution de repli expliquée. Le point « playlistes partagées via `globalId` » n'est pas testé, faute de jeton.
+
+### D-876 · Nettoyage, appariement, réimport
+Titres de vidéos : retrait des mentions entre crochets ou parenthèses contenant « official, officiel, video, clip, lyrics, paroles, audio, visualizer, HD, HQ, 4K… », de ce qui suit « | » et des mots-dièse, puis découpage « Artiste - Titre » et séparation de la version. Appariement : brique du lot B1 (ISRC, artiste / titre / version, durée). Chaque import d'un lien (ou d'un fichier) est gardé (table `playlist_imports`, migration 22) pour montrer les ajouts et retraits au réimport. Rapport : CSV (Excel l'ouvre directement) ; **pas de rapport PDF** (le CSV suffit à l'envoi ; la phase demandait « CSV ou PDF »). Action « Joindre à la fiche événement » retirée (fiche abandonnée).

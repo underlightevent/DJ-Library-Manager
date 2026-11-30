@@ -5437,3 +5437,42 @@ section > .folder-actions > .text-input {
   align-self: stretch;
   height: 34px;
 }
+
+/* Lot D1 : import de playlists */
+.pl-import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.pl-import textarea {
+  width: 100%;
+  font-family: inherit;
+}
+.pl-table {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.pl-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr) 28px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 4px var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.pl-wanted,
+.pl-found {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-fix {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 4px 0;
+}
