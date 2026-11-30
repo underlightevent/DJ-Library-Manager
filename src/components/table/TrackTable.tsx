@@ -26,6 +26,12 @@ interface Props {
   onRowContextMenu?: (x: number, y: number) => void;
   density: "compact" | "comfortable";
   keyNotation: "camelot" | "musical";
+  /** Colonnes propres à ce tableau (vue partagée : chaque panneau garde les siennes). */
+  columnsKey?: string;
+  /** Nom de ce tableau dans un glissement (vue partagée). */
+  dragFrom?: string;
+  /** Dépôt de morceaux à un endroit du tableau (avant la ligne `index`). */
+  onDropTracks?: (ids: number[], index: number, ev: globalThis.MouseEvent, from?: string) => void;
 }
 
 /** En-tête de colonne : clic pour trier, glisser pour réordonner, poignée pour la largeur. */
@@ -111,13 +117,25 @@ export function TrackTable(props: Props) {
   const { ids, rows, onNeedRows, sort, onSortChange, selection, onSelectionChange, density, keyNotation } = props;
   const { t, i18n } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [cols, setCols] = useState<ColumnState[]>(loadColumnState);
+  const [cols, setCols] = useState<ColumnState[]>(() => loadColumnState(props.columnsKey));
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const anchor = useRef<number | null>(null);
   const focus = useRef<number | null>(null);
   const rowHeight = density === "compact" ? 28 : 36;
 
-  useEffect(() => saveColumnState(cols), [cols]);
+  useEffect(() => saveColumnState(cols, props.columnsKey), [cols, props.columnsKey]);
+  // Dépôt de morceaux : la ligne visée se déduit de la position de la souris.
+  const dropRef = useDropTarget<HTMLDivElement>(
+    "tracks",
+    (payload, ev) => {
+      if (payload.kind !== "tracks" || !props.onDropTracks || !scrollRef.current) return;
+      const box = scrollRef.current.getBoundingClientRect();
+      const y = ev.clientY - box.top + scrollRef.current.scrollTop - 32;
+      const index = Math.max(0, Math.min(ids.length, Math.round(y / rowHeight)));
+      props.onDropTracks(payload.ids, index, ev, payload.from);
+    },
+    !!props.onDropTracks,
+  );
 
   const visible = useMemo(
     () => cols.filter((c) => c.visible).map((c) => ({ state: c, def: COLUMNS.find((d) => d.id === c.id)! })),
@@ -263,7 +281,7 @@ export function TrackTable(props: Props) {
         e,
         () => {
           const sel = selectionRef.current;
-          return { kind: "tracks", ids: sel.has(id) ? [...sel] : [id] };
+          return { kind: "tracks", ids: sel.has(id) ? ids.filter((x) => sel.has(x)) : [id], from: props.dragFrom };
         },
         () => {
           const sel = selectionRef.current;
@@ -315,7 +333,7 @@ export function TrackTable(props: Props) {
   };
 
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" ref={dropRef}>
       <div
         ref={scrollRef}
         className={`table-scroll density-${density}`}

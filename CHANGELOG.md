@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.21 — Vue partagée (lot C1, à valider)
+
+- Bouton « Vue partagée » (Ctrl+Alt+S) : un second panneau avec sa source (bibliothèque, Inbox, liste de téléchargement, playlist, set, filtre, dossier), sa recherche, ses filtres, son tri et ses colonnes.
+- Panneau actif entouré ; le détail suit sa sélection ; séparateur réglable (double-clic : 50/50) ; empilement automatique sous 1 280 pixels ; échanger, afficher dans l'autre panneau ; disposition gardée.
+- Glisser-déposer entre panneaux : ajout à l'endroit visé dans une playlist ou un set, réordonner, déplacer vers un dossier (confirmation, Ctrl+Z).
+
 ## 0.9.20 — Recherche universelle et langage courant (lots B1 et B2, à valider)
 
 - La case de recherche ouvre un panneau en trois sections : bibliothèque, liste de téléchargement, en ligne (Deezer et iTunes) ; badges « Déjà dans ta bibliothèque », « Autre version possédée », « À confirmer », « Manquant » ; extrait 30 s, ajout à la liste de téléchargement (Ctrl+D), liens magasins ; hors connexion sans erreur.

@@ -44,6 +44,7 @@ import { CleanDialog, ParseDialog } from "./components/TagsPreviewDialog";
 import { DEFAULT_TEMPLATE, renamePreview, type CleanRules, type SavedTemplate } from "./core/rename";
 import { OtherView } from "./components/MainView";
 import { LibraryView } from "./components/LibraryView";
+import { SplitPanel, loadSplit, saveSplit, sourceOf, sourceQuery, type SplitState } from "./components/SplitPanel";
 import { LanguagesDialog } from "./components/LanguagesEdit";
 import { FoldersView } from "./components/FoldersView";
 import { DetailPanel } from "./components/DetailPanel";
@@ -79,7 +80,7 @@ import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
 import { Modal } from "./components/Modal";
-import { openReleasePage, playlistRemove, rekordboxStatus, updateCheck, type Playlist } from "./core/rekordbox";
+import { openReleasePage, playlistInsert, playlistRemove, playlistTrackIds, playlistsList, rekordboxStatus, updateCheck, type Playlist } from "./core/rekordbox";
 
 function isLanguage(v: unknown): v is Language {
   return LANGUAGES.includes(v as Language);
@@ -98,7 +99,19 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [detailOpen, setDetailOpen] = useState(true);
   const [query, setQuery] = useState<LibraryQuery>(emptyQuery);
-  const [selection, setSelection] = useState<Set<number>>(new Set());
+  // Vue partagée (lot C1) : chaque panneau a sa sélection ; le détail et les actions suivent
+  // le panneau actif.
+  const [selA, setSelA] = useState<Set<number>>(new Set());
+  const [selB, setSelB] = useState<Set<number>>(new Set());
+  const [activePanel, setActivePanel] = useState<"a" | "b">("a");
+  const [split, setSplitState] = useState<SplitState>(loadSplit);
+  const setSplit = useCallback((s: SplitState) => {
+    setSplitState(s);
+    saveSplit(s);
+  }, []);
+  const splitOn = split.open;
+  const selection = splitOn && activePanel === "b" ? selB : selA;
+  const setSelection = splitOn && activePanel === "b" ? setSelB : setSelA;
   const toast = useToast();
   const lib = useLibrary(query);
   const tasks = useTasks();
@@ -221,7 +234,7 @@ export default function App() {
 
   // La sélection ne garde que les morceaux encore affichés.
   useEffect(() => {
-    setSelection((sel) => {
+    setSelA((sel) => {
       if (sel.size === 0) return sel;
       const visible = new Set(lib.ids);
       const next = new Set([...sel].filter((id) => visible.has(id)));
@@ -724,6 +737,55 @@ export default function App() {
     };
   }, [player.trackId, revision]);
 
+  // Fenêtre étroite : la vue partagée s'empile automatiquement.
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 1280);
+  useEffect(() => {
+    const on = () => setNarrow(window.innerWidth < 1280);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  useAction("split.toggle", () => {
+    setSplit({ ...split, open: !splitOn });
+    setActivePanel("a");
+  });
+  useAction("split.switch", () => setActivePanel((a) => (a === "a" ? "b" : "a")), splitOn);
+  useAction("split.stack", () => setSplit({ ...split, stacked: !split.stacked }), splitOn);
+
+  /** Dépôt de morceaux dans un panneau (vue partagée) : playlist ou set → ajout à l'endroit visé
+   * (réordonne dans la même playlist) ; dossier → déplacement après confirmation. */
+  const dropTracks = async (ids: number[], index: number, ev: MouseEvent, from: string | undefined, target: LibraryQuery, shown: number[], panel: "a" | "b") => {
+    if (!ids.length) return;
+    const same = from === panel;
+    if (target.playlist != null) {
+      const pls = await playlistsList();
+      const pl = pls.find((x) => x.id === target.playlist);
+      if (!pl || pl.kind === "smart") {
+        toast.show(t("split.dropSmart"), undefined, "error");
+        return;
+      }
+      const order = await playlistTrackIds(pl.id);
+      // Endroit visé : avant le morceau affiché à cette ligne (ordre de la playlist).
+      const beforeId = shown[index];
+      const at = beforeId != null && order.includes(beforeId) ? order.indexOf(beforeId) : order.length;
+      const dup = ids.filter((id) => order.includes(id));
+      let move = same;
+      if (!same && dup.length) {
+        move = window.confirm(t("split.dupConfirm", { count: dup.length, name: pl.name }));
+      }
+      const n = await playlistInsert(pl.id, ids, at, move);
+      toast.show(same ? t("split.reordered") : t("split.added", { count: n, name: pl.name }));
+      return;
+    }
+    if (target.folder) {
+      if (same) return;
+      if (ev.altKey) toast.show(t("split.copyNotAvailable"));
+      const [volumeId, relPath] = target.folder;
+      setMoveRequest({ ids, target: { volumeId, relPath, name: relPath.split("/").pop() || "/" } });
+      return;
+    }
+    if (!same) toast.show(t("split.dropWhere"));
+  };
+
   const playTrack = useCallback(
     async (id: number) => {
       try {
@@ -1003,7 +1065,15 @@ export default function App() {
             </div>
           )}
           {view === "library" ? (
+            <div
+              className={`split${splitOn ? " on" : ""}${splitOn && (split.stacked || narrow) ? " stacked" : ""}`}
+              style={splitOn ? ({ "--split-a": `${split.ratio * 100}%` } as React.CSSProperties) : undefined}
+            >
+            <div className={`split-a${splitOn && activePanel === "a" ? " active" : ""}`} onMouseDown={() => setActivePanel("a")}>
             <LibraryView
+              splitOpen={splitOn}
+              onToggleSplit={() => setSplit({ ...split, open: !splitOn })}
+              onDropTracks={(ids, index, ev, from) => dropTracks(ids, index, ev, from, query, lib.ids, "a")}
               playlistName={query.playlist != null && openPlaylist?.id === query.playlist ? openPlaylist.name : null}
               query={query}
               onQueryChange={setQuery}
@@ -1015,8 +1085,11 @@ export default function App() {
               loading={lib.loading}
               roots={lib.roots}
               volumes={lib.volumes}
-              selection={selection}
-              onSelectionChange={(s) => setSelection(s)}
+              selection={selA}
+              onSelectionChange={(s) => {
+                setActivePanel("a");
+                setSelA(s);
+              }}
               onActivate={(id) => void playTrack(id)}
               onRowContextMenu={(x, y) => setRowMenu({ x, y })}
               revealId={revealId}
@@ -1025,6 +1098,67 @@ export default function App() {
               keyNotation={keyNotation}
               onToast={toast.show}
             />
+            </div>
+            {splitOn && (
+              <>
+                <div
+                  className="split-sep"
+                  role="separator"
+                  aria-orientation={split.stacked || narrow ? "horizontal" : "vertical"}
+                  title={t("split.sepHint")}
+                  onDoubleClick={() => setSplit({ ...split, ratio: 0.5 })}
+                  onMouseDown={(e) => {
+                    const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+                    const vertical = split.stacked || narrow;
+                    const move = (ev: MouseEvent) => {
+                      const r = vertical ? (ev.clientY - box.top) / box.height : (ev.clientX - box.left) / box.width;
+                      setSplitState((s) => ({ ...s, ratio: Math.max(0.2, Math.min(0.8, r)) }));
+                    };
+                    const up = () => {
+                      window.removeEventListener("mousemove", move);
+                      window.removeEventListener("mouseup", up);
+                      setSplitState((s) => {
+                        saveSplit(s);
+                        return s;
+                      });
+                    };
+                    window.addEventListener("mousemove", move);
+                    window.addEventListener("mouseup", up);
+                  }}
+                />
+                <SplitPanel
+                  state={split}
+                  onChange={setSplit}
+                  roots={lib.roots}
+                  active={activePanel === "b"}
+                  onFocus={() => setActivePanel("b")}
+                  selection={selB}
+                  onSelectionChange={(s) => {
+                    setActivePanel("b");
+                    setSelB(s);
+                  }}
+                  onPlay={(id) => void playTrack(id)}
+                  onRowContextMenu={(x, y) => setRowMenu({ x, y })}
+                  density={density}
+                  keyNotation={keyNotation}
+                  onDropTracks={(ids, index, ev, from, q, shown) => dropTracks(ids, index, ev, from, q, shown, "b")}
+                  onSwap={() => {
+                    const other = sourceQuery(split.source, split.query, lib.roots);
+                    void playlistsList().then((pls) => {
+                      setSplit({ ...split, source: sourceOf(query, pls, lib.roots), query: { ...query, playlist: null, folder: null, rootId: null } });
+                      setQuery(other);
+                    });
+                  }}
+                  onShowInOther={() => setQuery(sourceQuery(split.source, split.query, lib.roots))}
+                  onClose={() => {
+                    setSplit({ ...split, open: false });
+                    setActivePanel("a");
+                  }}
+                  onToast={toast.show}
+                />
+              </>
+            )}
+            </div>
           ) : view === "folders" ? (
             <FoldersView roots={lib.roots} onAddFolder={() => void addFolder()} onChanged={() => void lib.refresh()} onToast={toast.show} />
           ) : view === "review" ? (

@@ -153,10 +153,10 @@ export interface ColumnState {
 
 const STORAGE_KEY = "table.columns.v1";
 
-export function loadColumnState(): ColumnState[] {
+export function loadColumnState(key = STORAGE_KEY): ColumnState[] {
   const defaults = COLUMNS.map((c) => ({ id: c.id, width: c.width, visible: c.defaultVisible }));
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key) ?? (key !== STORAGE_KEY ? localStorage.getItem(STORAGE_KEY) : null);
     if (!raw) return defaults;
     const saved = JSON.parse(raw) as ColumnState[];
     // La colonne « Vignette » (0.7.0) est fusionnée dans « Pochette », assez large pour l'image.
@@ -169,9 +169,9 @@ export function loadColumnState(): ColumnState[] {
   }
 }
 
-export function saveColumnState(state: ColumnState[]) {
+export function saveColumnState(state: ColumnState[], key = STORAGE_KEY) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(key, JSON.stringify(state));
   } catch {
     /* simple confort */
   }

@@ -213,6 +213,38 @@ pub fn add_tracks(conn: &Connection, id: i64, ids: &[i64]) -> Result<usize, AppE
     Ok(added)
 }
 
+/// Ajoute des morceaux à un endroit précis (vue partagée, lot C1) : avant la position `at`
+/// (à la fin si absente). Un morceau déjà présent est déplacé à cet endroit si `move_existing`,
+/// sinon laissé où il est. Sert aussi à réordonner. Renvoie le nombre de morceaux ajoutés.
+pub fn insert_at(conn: &Connection, id: i64, ids: &[i64], at: Option<usize>, move_existing: bool) -> Result<usize, AppError> {
+    let kind: String = conn.query_row("SELECT kind FROM playlists WHERE id = ?1", [id], |r| r.get(0))?;
+    if kind == "smart" {
+        return Err(AppError::InvalidSetting("un filtre intelligent se remplit tout seul".into()));
+    }
+    let order: Vec<i64> = conn
+        .prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1 ORDER BY position")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let present: std::collections::HashSet<i64> = order.iter().copied().collect();
+    let mut seen = std::collections::HashSet::new();
+    let wanted: Vec<i64> = ids.iter().copied().filter(|i| seen.insert(*i)).collect();
+    let inserting: Vec<i64> = wanted.iter().copied().filter(|i| move_existing || !present.contains(i)).collect();
+    let added = inserting.iter().filter(|i| !present.contains(i)).count();
+    let at = at.unwrap_or(order.len()).min(order.len());
+    // Position corrigée : les morceaux déplacés situés avant l'endroit visé sortent de la liste.
+    let removed_before = order[..at].iter().filter(|i| inserting.contains(i)).count();
+    let mut rest: Vec<i64> = order.into_iter().filter(|i| !inserting.contains(i)).collect();
+    let at = at - removed_before;
+    rest.splice(at..at, inserting.iter().copied());
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM playlist_tracks WHERE playlist_id = ?1", [id])?;
+    for (pos, t) in rest.iter().enumerate() {
+        tx.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)", params![id, t, pos as i64 + 1])?;
+    }
+    tx.commit()?;
+    Ok(added)
+}
+
 pub fn remove_tracks(conn: &Connection, id: i64, ids: &[i64]) -> Result<(), AppError> {
     for t in ids {
         conn.execute("DELETE FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2", params![id, t])?;
@@ -255,6 +287,29 @@ mod tests {
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn insertion_a_un_endroit() {
+        let conn = crate::db::open_in_memory().unwrap();
+        conn.execute("INSERT INTO volumes (id, uid, label) VALUES (1, 'v', 'v')", []).unwrap();
+        for i in 1..=6 {
+            conn.execute("INSERT INTO tracks (id, volume_id, rel_path, file_name, format) VALUES (?1, 1, ?2, ?2, 'mp3')", params![i, format!("f{i}.mp3")]).unwrap();
+        }
+        let pl = create(&conn, "Soirée", None).unwrap();
+        add_tracks(&conn, pl, &[1, 2, 3]).unwrap();
+        let order = |c: &Connection| -> Vec<i64> { c.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1 ORDER BY position").unwrap().query_map([pl], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect() };
+        // Dépôt de 5 et 6 avant le 2e morceau.
+        assert_eq!(insert_at(&conn, pl, &[5, 6], Some(1), false).unwrap(), 2);
+        assert_eq!(order(&conn), [1, 5, 6, 2, 3]);
+        // Morceau déjà présent : ignoré, ou déplacé.
+        assert_eq!(insert_at(&conn, pl, &[3], Some(0), false).unwrap(), 0);
+        assert_eq!(order(&conn), [1, 5, 6, 2, 3]);
+        insert_at(&conn, pl, &[3], Some(0), true).unwrap();
+        assert_eq!(order(&conn), [3, 1, 5, 6, 2]);
+        // Réordonner vers le bas : 3 avant le 2.
+        insert_at(&conn, pl, &[3], Some(4), true).unwrap();
+        assert_eq!(order(&conn), [1, 5, 6, 3, 2]);
     }
 
     #[test]

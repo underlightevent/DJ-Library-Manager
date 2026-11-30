@@ -8,7 +8,7 @@
  */
 
 /** Outils, dans l'ordre d'affichage de l'écran des raccourcis. */
-export const TOOLS = ["general", "library", "search", "player", "review", "djedit", "bpmTap", "help"] as const;
+export const TOOLS = ["general", "library", "search", "split", "player", "continuous", "review", "setlist", "studio", "djedit", "bpmTap", "help"] as const;
 export type Tool = (typeof TOOLS)[number];
 
 /** Outils qui vivent dans une fenêtre : leurs raccourcis ne gênent pas ceux de l'écran derrière. */
@@ -52,6 +52,10 @@ export const ACTIONS: ActionDef[] = [
   { id: "general.addFolder", tool: "general", scope: "global", defaults: [] },
   // ---------- Recherche ----------
   { id: "search.focus", tool: "search", scope: "global", defaults: ["Mod+F"], inFields: true },
+  // ---------- Vue partagée (lot C1) ----------
+  { id: "split.toggle", tool: "split", scope: "global", defaults: ["Mod+Alt+S"] },
+  { id: "split.switch", tool: "split", scope: "tool", defaults: ["Mod+Alt+ArrowRight", "Mod+Alt+ArrowLeft"] },
+  { id: "split.stack", tool: "split", scope: "tool", defaults: [] },
   { id: "search.online", tool: "search", scope: "global", defaults: ["Mod+L"] },
   { id: "search.addWishlist", tool: "search", scope: "tool", defaults: ["Mod+D"], inFields: true },
   // ---------- Bibliothèque ----------

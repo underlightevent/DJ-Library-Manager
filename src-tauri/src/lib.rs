@@ -1220,6 +1220,18 @@ async fn playlist_add(state: State<'_, AppState>, id: i64, ids: Vec<i64>) -> Res
     .await
 }
 
+/// Ajoute (ou déplace) des morceaux à un endroit d'une playlist ou d'un set (vue partagée).
+#[tauri::command]
+async fn playlist_insert(state: State<'_, AppState>, id: i64, ids: Vec<i64>, at: Option<usize>, move_existing: bool) -> Result<usize, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let n = playlists::insert_at(&db::open_worker(lib.db_path())?, id, &ids, at, move_existing)?;
+        lib.notify_changed(true);
+        Ok(n)
+    })
+    .await
+}
+
 #[tauri::command]
 async fn playlist_remove(state: State<'_, AppState>, id: i64, ids: Vec<i64>) -> Result<(), AppError> {
     let lib = state.library()?.clone();
@@ -2114,6 +2126,7 @@ pub fn run() {
             playlist_update,
             playlist_delete,
             playlist_add,
+            playlist_insert,
             playlist_remove,
             playlist_track_ids,
             convert_preview,

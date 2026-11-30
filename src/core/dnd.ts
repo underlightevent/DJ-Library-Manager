@@ -9,14 +9,14 @@
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 
 export type Payload =
-  | { kind: "tracks"; ids: number[] }
+  | { kind: "tracks"; ids: number[]; from?: string }
   | { kind: "column"; id: string }
   | { kind: "artist"; index: number }
   | { kind: "setRow"; id: number };
 
 interface Target {
   kind: Payload["kind"];
-  onDrop: (p: Payload) => void;
+  onDrop: (p: Payload, ev: MouseEvent) => void;
 }
 
 const targets = new Map<HTMLElement, Target>();
@@ -81,7 +81,7 @@ export function startDrag(e: ReactMouseEvent, payload: () => Payload | null, lab
       justDragged = true;
       window.setTimeout(() => (justDragged = false), 0);
       const t = targetAt(ev.clientX, ev.clientY, p.kind);
-      if (t) targets.get(t)?.onDrop(p);
+      if (t) targets.get(t)?.onDrop(p, ev);
     } else {
       onNoDrag?.();
     }
@@ -105,14 +105,14 @@ export function startDrag(e: ReactMouseEvent, payload: () => Payload | null, lab
 }
 
 /** Déclare un élément comme cible de dépôt pour un type de contenu. */
-export function useDropTarget<T extends HTMLElement>(kind: Payload["kind"], onDrop: (p: Payload) => void, enabled = true): RefObject<T | null> {
+export function useDropTarget<T extends HTMLElement>(kind: Payload["kind"], onDrop: (p: Payload, ev: MouseEvent) => void, enabled = true): RefObject<T | null> {
   const ref = useRef<T | null>(null);
   const handler = useRef(onDrop);
   handler.current = onDrop;
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled) return;
-    targets.set(el, { kind, onDrop: (p) => handler.current(p) });
+    targets.set(el, { kind, onDrop: (p, ev) => handler.current(p, ev) });
     return () => {
       targets.delete(el);
     };

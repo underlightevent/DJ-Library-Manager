@@ -2321,6 +2321,11 @@
       "help": {
         "cheatsheet": "Aide-mémoire des raccourcis",
         "open": "Ouvrir la notice"
+      },
+      "split": {
+        "toggle": "Ouvrir ou fermer la vue partagée",
+        "switch": "Passer à l'autre panneau",
+        "stack": "Côte à côte ou l'un sous l'autre"
       }
     },
     "desc": {
@@ -2415,6 +2420,11 @@
         "bpmtap": "Ouvre l'outil BPM pour taper le tempo.",
         "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier.",
         "languages": "Ajoute, retire ou remplace les langues des morceaux choisis."
+      },
+      "split": {
+        "toggle": "Affiche un second panneau à côté de la bibliothèque, avec sa propre source (playlist, set, dossier, Inbox…), ses filtres et son tri.",
+        "switch": "Rend actif l'autre panneau : le détail et les actions suivent sa sélection.",
+        "stack": "Place les deux panneaux côte à côte ou l'un sous l'autre."
       }
     },
     "title": "Raccourcis clavier",
@@ -2447,7 +2457,11 @@
       "review": "À valider",
       "djedit": "DJ edit",
       "bpmTap": "Outil BPM",
-      "help": "Aide"
+      "help": "Aide",
+      "split": "Vue partagée",
+      "continuous": "Lecture continue",
+      "setlist": "Set list",
+      "studio": "Studio"
     },
     "col": {
       "action": "Action",
@@ -2605,5 +2619,30 @@
     "rest": "texte cherché : « {{words}} »",
     "enter": "Entrée pour appliquer",
     "tag": "étiquette"
+  },
+  "split": {
+    "toggle": "Vue partagée",
+    "toggleHint": "Deux panneaux côte à côte, pour préparer par glisser-déposer",
+    "panelB": "Second panneau",
+    "source": "Source du panneau",
+    "sources": {
+      "library": "Bibliothèque",
+      "inbox": "Inbox",
+      "wishlist": "Liste de téléchargement",
+      "playlists": "Playlists, sets et filtres",
+      "folders": "Dossiers"
+    },
+    "search": "Rechercher dans ce panneau",
+    "swap": "Échanger les panneaux",
+    "showInOther": "Afficher dans l'autre panneau",
+    "close": "Fermer ce panneau",
+    "sepHint": "Glisser pour régler la largeur ; double-clic : moitié-moitié",
+    "wishlistHint": "La liste de téléchargement n'accepte que des résultats en ligne (recherche universelle) : on ne peut pas y déposer de morceaux.",
+    "dropSmart": "Un filtre intelligent se remplit tout seul : déposez sur une playlist ou un set.",
+    "dupConfirm": "{{count}} morceau(x) sont déjà dans « {{name}} ». OK : les déplacer à l'endroit visé. Annuler : les laisser où ils sont et ajouter seulement les autres.",
+    "added": "{{count}} morceau(x) ajouté(s) à « {{name}} ».",
+    "reordered": "Ordre modifié.",
+    "copyNotAvailable": "La copie (Alt) n'est pas encore possible : le déplacement est proposé.",
+    "dropWhere": "Déposez sur une playlist, un set ou un dossier ouvert dans l'autre panneau."
   }
 }

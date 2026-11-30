@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { tagsList, type UserTag } from "../core/djtools";
 import { librarySuggest, onEvent } from "../core/library";
-import { FolderPlus, SearchX, Unplug } from "lucide-react";
+import { Columns2, FolderPlus, SearchX, Unplug } from "lucide-react";
 import type { LibraryQuery, RootInfo, SortKey, TrackRow, VolumeStatus } from "../core/library";
 import { TrackTable } from "./table/TrackTable";
 import { QuickFilters } from "./QuickFilters";
@@ -68,6 +68,10 @@ interface Props {
   density: "compact" | "comfortable";
   keyNotation: "camelot" | "musical";
   onToast?: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
+  /** Vue partagée (lot C1). */
+  splitOpen?: boolean;
+  onToggleSplit?: () => void;
+  onDropTracks?: (ids: number[], index: number, ev: MouseEvent, from?: string) => void;
 }
 
 export function LibraryView(p: Props) {
@@ -192,6 +196,11 @@ export function LibraryView(p: Props) {
             {t("library.clearFilters")}
           </button>
         )}
+        {p.onToggleSplit && (
+          <button className="chip" aria-pressed={!!p.splitOpen} onClick={p.onToggleSplit} title={t("split.toggleHint")}>
+            <Columns2 size={12} aria-hidden /> {t("split.toggle")}
+          </button>
+        )}
         <span className="filter-count tabular" aria-live="polite">
           {t("library.count", { count: p.ids.length, formatted: nf.format(p.ids.length) })}
           {p.selection.size > 1 && ` · ${t("library.selected", { count: p.selection.size, formatted: nf.format(p.selection.size) })}`}
@@ -226,6 +235,8 @@ export function LibraryView(p: Props) {
           onActivate={p.onActivate}
           onRowContextMenu={p.onRowContextMenu}
           revealId={p.revealId}
+          dragFrom="a"
+          onDropTracks={p.onDropTracks}
           density={p.density}
           keyNotation={p.keyNotation}
         />

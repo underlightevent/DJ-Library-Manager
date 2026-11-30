@@ -461,6 +461,26 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Vue partagée
+
+Le bouton **Vue partagée** (au-dessus du tableau) ou **Ctrl+Alt+S** (Cmd+Alt+S, modifiable) ouvre un second panneau à côté de la bibliothèque, par exemple la bibliothèque à gauche et la playlist de la soirée à droite.
+- **Source** du second panneau (menu en haut) : Bibliothèque, Inbox, Liste de téléchargement, une playlist, un set ou un filtre intelligent, un dossier. Chaque panneau a **sa recherche, ses filtres rapides, son tri et ses colonnes**.
+- Le **panneau actif** est entouré de la couleur d'accent : le panneau de détail, le menu « … » et les raccourcis suivent sa sélection. **Ctrl+Alt+→ / ←** passe d'un panneau à l'autre.
+- Séparateur : glissez-le pour régler la largeur, **double-clic** pour revenir à moitié-moitié. Les panneaux s'affichent côte à côte ; dans une fenêtre de moins de 1 280 pixels de large, ils s'empilent l'un sous l'autre (l'action « Côte à côte ou l'un sous l'autre » des raccourcis le force).
+- Boutons du second panneau : ⇄ **échanger** les deux panneaux, ⧉ **afficher dans l'autre panneau** (la même source à gauche), × **fermer**.
+- La disposition (ouverte ou non, largeur, source, filtres) revient à l'identique au lancement suivant.
+
+**Glisser-déposer entre les panneaux** (sélection multiple possible) :
+| Depuis | Vers | Effet |
+| --- | --- | --- |
+| bibliothèque, Inbox, dossier, résultats | playlist ou set | ajoute les morceaux **à l'endroit du dépôt**, dans l'ordre |
+| playlist | autre playlist | ajoute (le morceau reste aussi dans la première) |
+| playlist | la même playlist | change l'ordre |
+| n'importe où | dossier | **déplace** les fichiers, après l'aperçu et votre confirmation (mode protégé Rekordbox respecté, **Ctrl+Z** annule) |
+| n'importe où | liste de téléchargement | refusé : elle n'accepte que les résultats en ligne de la recherche universelle |
+
+Un morceau déjà présent dans la playlist visée : un message propose de le **déplacer** à l'endroit visé ou de le **laisser** où il est (une playlist ne contient jamais deux fois le même morceau). L'endroit du dépôt suit l'ordre de la playlist : déposez dans une playlist non triée pour viser une position précise.
+
 ## Recherche universelle
 
 La case de recherche du haut cherche **à la fois** dans trois endroits. Dès que vous tapez, un panneau s'ouvre sous la case :

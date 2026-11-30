@@ -205,6 +205,12 @@ export async function playlistRemove(id: number, ids: number[]): Promise<void> {
   await invoke("playlist_remove", { id, ids });
 }
 
+/** Ajoute (ou déplace) des morceaux avant la position `at` d'une playlist ou d'un set. */
+export async function playlistInsert(id: number, ids: number[], at: number | null, moveExisting: boolean): Promise<number> {
+  if (!inTauri) return ids.length;
+  return invoke<number>("playlist_insert", { id, ids, at, moveExisting });
+}
+
 export async function playlistTrackIds(id: number): Promise<number[]> {
   if (!inTauri) return [1, 2, 3];
   return invoke<number[]>("playlist_track_ids", { id });

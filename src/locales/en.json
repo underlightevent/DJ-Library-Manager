@@ -2321,6 +2321,11 @@
       "help": {
         "cheatsheet": "Shortcut cheat sheet",
         "open": "Open the guide"
+      },
+      "split": {
+        "toggle": "Open or close split view",
+        "switch": "Switch to the other panel",
+        "stack": "Side by side or stacked"
       }
     },
     "desc": {
@@ -2415,6 +2420,11 @@
         "bpmtap": "Opens the BPM tool to tap the tempo.",
         "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing.",
         "languages": "Adds, removes or replaces the languages of the selected tracks."
+      },
+      "split": {
+        "toggle": "Shows a second panel next to the library, with its own source (playlist, set, folder, Inbox…), filters and sorting.",
+        "switch": "Makes the other panel active: details and actions follow its selection.",
+        "stack": "Places both panels side by side or one above the other."
       }
     },
     "title": "Keyboard shortcuts",
@@ -2447,7 +2457,11 @@
       "review": "To review",
       "djedit": "DJ edit",
       "bpmTap": "BPM tool",
-      "help": "Help"
+      "help": "Help",
+      "split": "Split view",
+      "continuous": "Continuous play",
+      "setlist": "Set list",
+      "studio": "Studio"
     },
     "col": {
       "action": "Action",
@@ -2605,5 +2619,30 @@
     "rest": "text searched: “{{words}}”",
     "enter": "Enter to apply",
     "tag": "tag"
+  },
+  "split": {
+    "toggle": "Split view",
+    "toggleHint": "Two panels side by side, to prepare by drag and drop",
+    "panelB": "Second panel",
+    "source": "Panel source",
+    "sources": {
+      "library": "Library",
+      "inbox": "Inbox",
+      "wishlist": "Download list",
+      "playlists": "Playlists, sets and filters",
+      "folders": "Folders"
+    },
+    "search": "Search in this panel",
+    "swap": "Swap panels",
+    "showInOther": "Show in the other panel",
+    "close": "Close this panel",
+    "sepHint": "Drag to resize; double-click: half and half",
+    "wishlistHint": "The download list only accepts online results (universal search): tracks cannot be dropped here.",
+    "dropSmart": "A smart filter fills itself: drop onto a playlist or a set.",
+    "dupConfirm": "{{count}} track(s) are already in “{{name}}”. OK: move them to the drop point. Cancel: leave them where they are and only add the others.",
+    "added": "{{count}} track(s) added to “{{name}}”.",
+    "reordered": "Order changed.",
+    "copyNotAvailable": "Copying (Alt) is not available yet: moving is offered.",
+    "dropWhere": "Drop onto a playlist, a set or a folder open in the other panel."
   }
 }
