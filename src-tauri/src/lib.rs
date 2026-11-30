@@ -26,6 +26,7 @@ mod util;
 mod watch;
 mod djtools;
 mod exports;
+mod search;
 mod remaster;
 mod prep;
 #[cfg(test)]
@@ -204,6 +205,27 @@ async fn library_rescan(state: State<'_, AppState>) -> Result<(), AppError> {
 #[tauri::command]
 async fn library_query(state: State<'_, AppState>, query: Query) -> Result<Vec<i64>, AppError> {
     state.with_db(|c| library::query::ids(c, &query))
+}
+
+/// « Vouliez-vous dire… » : correction proposée quand rien ne répond exactement (lot A2).
+#[tauri::command]
+async fn library_suggest(state: State<'_, AppState>, text: String) -> Result<Option<String>, AppError> {
+    state.with_db(|c| Ok(search::index(c)?.search(&text).suggestion))
+}
+
+/// Nom latin saisi à la main (verrouillé), ou vide : retour au calcul automatique.
+#[tauri::command]
+async fn track_set_latin(state: State<'_, AppState>, id: i64, value: Option<String>) -> Result<(), AppError> {
+    state.with_db(|c| search::set_latin(c, id, value.as_deref()))?;
+    state.library()?.notify_changed(true);
+    Ok(())
+}
+
+/// « Générer les noms latins » pour les morceaux choisis.
+#[tauri::command]
+async fn latin_generate(state: State<'_, AppState>, ids: Vec<i64>) -> Result<online::LatinReport, AppError> {
+    let o = state.online()?.clone();
+    blocking(move || o.generate_latin(&ids)).await
 }
 
 #[tauri::command]
@@ -1888,6 +1910,10 @@ pub fn run() {
                     if let Err(e) = db::open_worker(lib.db_path()).and_then(|c| history::prune(&c)) {
                         log::warn!("Nettoyage de l'historique : {e}");
                     }
+                    // Index de recherche préparé d'avance : la première recherche est immédiate.
+                    if let Err(e) = db::open_worker(lib.db_path()).and_then(|c| search::index(&c).map(|_| ())) {
+                        log::warn!("Index de recherche : {e}");
+                    }
                     let data_dir = lib.db_path().parent().map(|p| p.to_path_buf());
                     if let Some(dir) = data_dir {
                         if let Err(e) = db::open_worker(lib.db_path()).and_then(|c| db::daily_backup(&c, &dir)) {
@@ -1928,6 +1954,9 @@ pub fn run() {
             library_volumes,
             library_rescan,
             library_query,
+            library_suggest,
+            track_set_latin,
+            latin_generate,
             library_rows,
             library_genres,
             tracks_edit,

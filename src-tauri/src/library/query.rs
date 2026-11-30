@@ -50,6 +50,7 @@ fn sort_column(field: &str) -> Option<&'static str> {
         "version" => "t.version COLLATE NOCASE",
         "mainArtist" => "t.main_artist COLLATE NOCASE",
         "artists" => "t.artists COLLATE NOCASE",
+        "latin" => "t.latin COLLATE NOCASE",
         "album" => "t.album COLLATE NOCASE",
         "year" => "t.year",
         "genre" => "t.genre COLLATE NOCASE",
@@ -69,31 +70,23 @@ fn sort_column(field: &str) -> Option<&'static str> {
     })
 }
 
-/// Transforme la saisie en requête FTS5 : chaque mot est un préfixe, tous requis.
-pub fn fts_query(input: &str) -> Option<String> {
-    // Le découpage suit celui de l'index (unicode61) : toute ponctuation sépare les mots.
-    let terms: Vec<String> = input
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(|w| format!("\"{w}\"*"))
-        .collect();
-    if terms.is_empty() {
-        None
-    } else {
-        Some(terms.join(" "))
-    }
-}
-
 /// Identifiants des morceaux correspondant à la requête, dans l'ordre d'affichage.
 pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
     let mut sql = String::from("SELECT t.id FROM tracks t");
     let mut args: Vec<rusqlite::types::Value> = Vec::new();
     let mut wheres: Vec<String> = Vec::new();
 
-    if let Some(fts) = fts_query(&q.search) {
-        sql.push_str(" JOIN tracks_fts f ON f.rowid = t.id");
-        wheres.push("tracks_fts MATCH ?".into());
-        args.push(fts.into());
+    // Recherche tolérante (lot A2) : l'index donne les morceaux du plus pertinent au moins
+    // pertinent ; la requête garde cet ordre quand aucun tri n'est choisi.
+    let mut ranked = false;
+    if !crate::search::words(&q.search).is_empty() {
+        let found = crate::search::index(conn)?.search(&q.search).ids;
+        if found.is_empty() {
+            return Ok(vec![]);
+        }
+        sql.push_str(" JOIN json_each(?) je ON je.value = t.id");
+        args.push(serde_json::to_string(&found).unwrap_or_else(|_| "[]".into()).into());
+        ranked = true;
     }
     if !q.formats.is_empty() {
         let marks = vec!["?"; q.formats.len()].join(",");
@@ -183,6 +176,9 @@ pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
             order.push(format!("{col} {}", if k.desc { "DESC" } else { "ASC" }));
         }
     }
+    if order.is_empty() && ranked {
+        order.push("je.key".into());
+    }
     if order.is_empty() {
         if let Some(pid) = playlist_order {
             // Playlist : dans l'ordre où les morceaux y ont été ajoutés.
@@ -248,6 +244,9 @@ pub struct TrackRow {
     pub last_played: Option<String>,
     pub lufs: Option<f64>,
     pub energy: Option<i64>,
+    /// Nom latin (lot A2) et son origine : « auto », « musicbrainz » ou « manual ».
+    pub latin: Option<String>,
+    pub latin_source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -274,7 +273,8 @@ pub fn rows(conn: &Connection, ids: &[i64], mounts: &HashMap<i64, PathBuf>) -> R
                 (SELECT count(*) FROM plays p WHERE p.track_id = t.id),
                 (SELECT max(played_at) FROM plays p WHERE p.track_id = t.id),
                 (SELECT lufs FROM loudness l WHERE l.track_id = t.id),
-                (SELECT energy FROM analysis a WHERE a.track_id = t.id)
+                (SELECT energy FROM analysis a WHERE a.track_id = t.id),
+                t.latin, t.latin_source
          FROM tracks t JOIN volumes v ON v.id = t.volume_id WHERE t.id IN ({marks})"
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -322,6 +322,8 @@ pub fn rows(conn: &Connection, ids: &[i64], mounts: &HashMap<i64, PathBuf>) -> R
             last_played: r.get(30)?,
             lufs: r.get(31)?,
             energy: r.get(32)?,
+            latin: r.get(33)?,
+            latin_source: r.get(34)?,
         })
     })?;
     for row in iter {
@@ -455,6 +457,8 @@ mod tests {
     fn recherche_rapide_sur_100000_morceaux() {
         let mut conn = open_in_memory().unwrap();
         fill_fast(&mut conn, 100_000);
+        // L'index de recherche se construit une fois (à la première recherche), puis sert à toutes.
+        crate::search::index(&conn).unwrap();
         let t = Instant::now();
         let r = ids(&conn, &Query { search: "artiste 42".into(), ..Default::default() }).unwrap();
         let elapsed = t.elapsed();
@@ -469,9 +473,4 @@ mod tests {
         assert_eq!(page.len(), 200);
     }
 
-    #[test]
-    fn requete_fts_nettoyee() {
-        assert_eq!(fts_query("  deja-vu  \"x\" ").as_deref(), Some("\"deja\"* \"vu\"* \"x\"*"));
-        assert_eq!(fts_query("--"), None);
-    }
 }

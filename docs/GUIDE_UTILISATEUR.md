@@ -461,8 +461,26 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Rechercher dans la bibliothèque
+
+La case de recherche (**Ctrl+F**) cherche dans le titre, la version, les artistes, l'album, le genre, le nom du fichier et le nom latin. Les résultats arrivent pendant la frappe, les plus pertinents en premier : mot exact, puis début de mot, puis mot approché ; le titre et l'artiste comptent plus que l'album ou le genre. Elle pardonne :
+- **les accents et la ponctuation** : « kolsch » trouve Kölsch, « sebastien tellier » trouve Sébastien Tellier, « jay z » et « jayz » trouvent JAY-Z ;
+- **les fautes de frappe** : aucune faute sur les mots de 3 lettres ou moins, une sur les mots de 4 à 7 lettres, deux au-delà (« firestome » trouve Firestone) ;
+- **les sons proches** : c / s / k, ph / f, y / i, lettres doublées (« beyonse » trouve Beyoncé) ;
+- **les mots équivalents** : « & », « and » et « et » ; « feat. », « ft. » et « featuring ».
+
+Quand rien ne répond exactement, une ligne **« Vouliez-vous dire … ? »** propose la bonne écriture : cliquez dessus pour l'utiliser. La palette de commandes (Ctrl+K) cherche de la même façon.
+
+### Noms latins
+Les morceaux écrits en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois reçoivent un **nom latin** (Кино → « Kino », Ελένη → « Eleni »), calculé sur l'ordinateur, sans Internet. Il sert à la recherche (« kino » trouve Кино) et s'affiche **en gris sous les artistes** dans le panneau de détail, avec son origine : *automatique*, *MusicBrainz* ou *manuel*. Il n'est **jamais écrit dans le fichier**.
+- **Plus d'actions › Générer les noms latins** : pour les morceaux choisis, cherche d'abord sur MusicBrainz l'écriture latine officielle de l'artiste (« 宇多田ヒカル » → « Hikaru Utada »), sinon calcule le nom sur l'ordinateur. Pour les idéogrammes chinois et japonais, le calcul est approximatif : MusicBrainz ou la saisie à la main donnent un meilleur résultat.
+- **Modifier** (crayon à droite du nom) : votre saisie est verrouillée, plus jamais remplacée. Pour revenir au calcul automatique, rouvrez la saisie et choisissez **Revenir au calcul automatique**.
+- Le nom latin est recalculé quand le titre, l'artiste ou l'album change, sauf s'il a été saisi à la main.
+- Colonne **Nom latin** (cachée par défaut) : clic droit sur l'en-tête du tableau.
+- Avec la bibliothèque partagée, les noms saisis à la main ou trouvés sur MusicBrainz suivent sur vos autres ordinateurs.
+
 ## Palette de commandes
-**Ctrl+K** (Cmd+K sur Mac) : tapez une action (« renommer », « nettoyer », « aller à »…) ou le nom d'un morceau, puis Entrée.
+**Ctrl+K** (Cmd+K sur Mac) : tapez une action (« renommer », « nettoyer », « aller à »…) ou le nom d'un morceau, puis Entrée. Le nom du morceau peut contenir des fautes : la recherche est la même que celle de la bibliothèque.
 
 ## Réglages
 

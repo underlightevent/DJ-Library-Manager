@@ -91,6 +91,9 @@ export interface TrackRow {
   lastPlayed: string | null;
   lufs: number | null;
   energy: number | null;
+  /** Nom latin (lot A2) et son origine. */
+  latin: string | null;
+  latinSource: "auto" | "musicbrainz" | "manual" | null;
 }
 
 export interface RootInfo {
@@ -165,7 +168,11 @@ const previewRows: TrackRow[] = Array.from({ length: previewCount }, (_, i) => (
   lastPlayed: i % 5 ? "2026-11-" + String(1 + (i % 27)).padStart(2, "0") : null,
   lufs: -6 - (i % 9),
   energy: 1 + (i % 10),
+  latin: null,
+  latinSource: null,
 }));
+// Aperçu : un morceau en cyrillique, pour voir le nom latin.
+if (previewRows[4]) Object.assign(previewRows[4], { title: "Группа крови", mainArtist: "Кино", artists: ["Кино"], latin: "Kino – Gruppa krovi", latinSource: "auto" });
 
 export async function libraryQuery(query: LibraryQuery): Promise<number[]> {
   if (!inTauri) {
@@ -189,6 +196,29 @@ export async function libraryQuery(query: LibraryQuery): Promise<number[]> {
     return rows.map((r) => r.id);
   }
   return invoke<number[]>("library_query", { query });
+}
+
+/** « Vouliez-vous dire… » : correction proposée quand rien ne répond exactement. */
+export async function librarySuggest(text: string): Promise<string | null> {
+  if (!inTauri) return text.toLowerCase() === "beyonse" ? "beyonce" : null;
+  return invoke<string | null>("library_suggest", { text });
+}
+
+/** Nom latin saisi à la main (verrouillé) ; vide : retour au calcul automatique. */
+export async function trackSetLatin(id: number, value: string | null): Promise<void> {
+  if (!inTauri) return;
+  await invoke("track_set_latin", { id, value });
+}
+
+export interface LatinReport {
+  musicbrainz: number;
+  automatic: number;
+}
+
+/** « Générer les noms latins » pour les morceaux choisis. */
+export async function latinGenerate(ids: number[]): Promise<LatinReport> {
+  if (!inTauri) return { musicbrainz: 0, automatic: ids.length };
+  return invoke<LatinReport>("latin_generate", { ids });
 }
 
 export async function libraryRows(ids: number[]): Promise<TrackRow[]> {

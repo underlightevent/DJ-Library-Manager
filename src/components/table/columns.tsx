@@ -105,6 +105,7 @@ export const COLUMNS: ColumnDef[] = [
   { id: "title", sortField: "title", width: 240, defaultVisible: true, render: (r) => r.title ?? r.fileName },
   { id: "version", sortField: "version", width: 140, defaultVisible: true, render: (r) => r.version ?? "" },
   { id: "artists", sortField: "artists", width: 200, defaultVisible: false, render: (r) => r.artists.join(", ") },
+  { id: "latin", sortField: "latin", width: 220, defaultVisible: false, render: (r) => <span className="muted">{r.latin ?? ""}</span> },
   { id: "album", sortField: "album", width: 180, defaultVisible: true, render: (r) => r.album ?? "" },
   { id: "year", sortField: "year", width: 60, align: "right", defaultVisible: true, render: (r) => r.year ?? "" },
   { id: "genre", sortField: "genre", width: 120, defaultVisible: true, render: (r) => r.genre ?? "" },

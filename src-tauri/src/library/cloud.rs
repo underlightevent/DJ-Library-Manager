@@ -149,6 +149,10 @@ pub struct TrackInfo {
     pub cover_height: Option<i64>,
     pub locked: Vec<String>,
     pub updated: i64,
+    /// Nom latin saisi à la main ou trouvé sur MusicBrainz (lot A2), son origine et sa date.
+    pub latin: Option<String>,
+    pub latin_source: Option<String>,
+    pub latin_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -269,6 +273,18 @@ fn cloud_tracks(conn: &Connection, roots: &[CloudRoot]) -> Result<HashMap<i64, K
     Ok(out)
 }
 
+/// Nom latin partagé (manuel ou MusicBrainz) : repris s'il est au moins aussi récent.
+fn apply_latin(conn: &Connection, id: i64, t: &TrackInfo) -> Result<(), AppError> {
+    if let (Some(latin), Some(src), Some(at)) = (&t.latin, &t.latin_source, t.latin_at) {
+        conn.execute(
+            "UPDATE tracks SET latin = ?2, latin_source = ?3, latin_at = ?4, latin_dirty = 0
+             WHERE id = ?1 AND COALESCE(latin_at, 0) <= ?4 AND ?3 IN ('manual', 'musicbrainz')",
+            params![id, latin, src, at],
+        )?;
+    }
+    Ok(())
+}
+
 /// Ce que cet ordinateur partage.
 pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot, AppError> {
     let keys = cloud_tracks(conn, roots)?;
@@ -277,7 +293,9 @@ pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot
     {
         let mut st = conn.prepare(
             "SELECT id, size, mtime, format, codec, bitrate, sample_rate, bit_depth, channels, duration_ms, title, version, album, year,
-                    genre, bpm, musical_key, rating, remixer, label, cover_count, cover_width, cover_height, COALESCE(indexed_at, 0)
+                    genre, bpm, musical_key, rating, remixer, label, cover_count, cover_width, cover_height, COALESCE(indexed_at, 0),
+                    CASE WHEN latin_source IN ('manual', 'musicbrainz') THEN latin END,
+                    CASE WHEN latin_source IN ('manual', 'musicbrainz') THEN latin_source END, latin_at
              FROM tracks WHERE status = 'ok'",
         )?;
         let rows = st.query_map([], |r| {
@@ -308,6 +326,9 @@ pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot
                     cover_width: r.get(21)?,
                     cover_height: r.get(22)?,
                     updated: r.get(23)?,
+                    latin: r.get(24)?,
+                    latin_source: r.get(25)?,
+                    latin_at: r.get(26)?,
                     ..Default::default()
                 },
             ))
@@ -474,6 +495,7 @@ pub fn merge(conn: &Connection, roots: &[CloudRoot], snap: &Snapshot) -> Result<
     for t in &snap.tracks {
         let Some(k) = &t.key else { continue };
         let Some(id) = id_of(conn, k)? else { continue };
+        apply_latin(conn, id, t)?;
         let (size, mtime, status, shared_at): (i64, i64, String, Option<i64>) =
             conn.query_row("SELECT size, mtime, status, shared_at FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         let fits = same_file((size, mtime), (t.size, t.mtime));
@@ -505,6 +527,8 @@ pub fn merge(conn: &Connection, roots: &[CloudRoot], snap: &Snapshot) -> Result<
                 params![id, f],
             )?;
         }
+        // Les tags repris recalculent le nom latin automatique : le nom partagé est remis.
+        apply_latin(conn, id, t)?;
         m.tracks += 1;
     }
     for tag in &snap.tags {
@@ -853,5 +877,32 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(merge(&b, &roots, &snap).unwrap().tracks, 0);
+    }
+
+    #[test]
+    fn nom_latin_manuel_partage() {
+        let dir = tempfile::tempdir().unwrap();
+        let b = db();
+        let (vb, rb) = setup(&b, "", dir.path());
+        add_track(&b, vb, rb, "x.wav", "ok");
+        let roots = vec![CloudRoot { id: rb, volume_id: vb, rel_path: String::new(), share: "share".into(), dir: dir.path().to_path_buf() }];
+        let info = |latin: &str, at: i64| TrackInfo {
+            key: Some(Key { share: "share".into(), path: "x.wav".into() }),
+            size: 1000,
+            mtime: 50,
+            latin: Some(latin.into()),
+            latin_source: Some("manual".into()),
+            latin_at: Some(at),
+            ..Default::default()
+        };
+        let snap = Snapshot { tracks: vec![info("Kino", 100)], ..Default::default() };
+        merge(&b, &roots, &snap).unwrap();
+        let l: (String, String) = b.query_row("SELECT latin, latin_source FROM tracks WHERE rel_path = 'x.wav'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(l, ("Kino".into(), "manual".into()));
+        // Un nom plus ancien venu d'ailleurs ne remplace pas le nom d'ici.
+        let snap = Snapshot { tracks: vec![info("Ancien", 50)], ..Default::default() };
+        merge(&b, &roots, &snap).unwrap();
+        let l: String = b.query_row("SELECT latin FROM tracks WHERE rel_path = 'x.wav'", [], |r| r.get(0)).unwrap();
+        assert_eq!(l, "Kino");
     }
 }

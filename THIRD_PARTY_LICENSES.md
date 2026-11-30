@@ -25,6 +25,7 @@ Uniquement des licences permissives (principe 12 du cahier des charges). La list
 | walkdir | parcours des dossiers | MIT ou Unlicense |
 | regex | règles de nettoyage | MIT ou Apache-2.0 |
 | unicode-normalization | noms de fichiers NFC | MIT ou Apache-2.0 |
+| any_ascii | noms latins (translittération) | ISC |
 | base64 | échange d'images avec l'interface | MIT ou Apache-2.0 |
 | serde, serde_json, log, thiserror | outils | MIT ou Apache-2.0 |
 | windows-sys (Windows), libc (macOS) | identification des disques | MIT ou Apache-2.0 |

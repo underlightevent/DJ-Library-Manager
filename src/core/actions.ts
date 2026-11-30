@@ -68,6 +68,7 @@ export const ACTIONS: ActionDef[] = [
   { id: "library.selectAll", tool: "library", scope: "tool", defaults: [], fixed: "Mod+A" },
   { id: "library.playRow", tool: "library", scope: "tool", defaults: [], fixed: "Enter" },
   menu("analyze", "actions.analyzeAll"),
+  menu("latin", "actions.latin"),
   menu("export-to", "actions.exportTo"),
   menu("playlist-add", "actions.addToPlaylist"),
   menu("clean", "actions.clean"),

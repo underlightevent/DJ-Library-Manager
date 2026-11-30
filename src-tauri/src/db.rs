@@ -423,6 +423,33 @@ const MIGRATIONS: &[&str] = &[
         name       TEXT,
         written_at INTEGER NOT NULL
     );",
+    // 18 — Recherche tolérante et noms latins (lot A2) : nom latin, son origine (auto,
+    // musicbrainz, manual), date de la dernière saisie, recalcul à faire ; repère des
+    // modifications cherchables (l'index de recherche en mémoire se reconstruit quand il change).
+    "ALTER TABLE tracks ADD COLUMN latin TEXT;
+    ALTER TABLE tracks ADD COLUMN latin_source TEXT;
+    ALTER TABLE tracks ADD COLUMN latin_at INTEGER;
+    ALTER TABLE tracks ADD COLUMN latin_dirty INTEGER NOT NULL DEFAULT 1;
+    CREATE INDEX tracks_latin_dirty ON tracks(latin_dirty) WHERE latin_dirty = 1;
+    CREATE TRIGGER tracks_latin_dirty AFTER UPDATE OF title, artists, album ON tracks
+        WHEN OLD.title IS NOT NEW.title OR OLD.artists IS NOT NEW.artists OR OLD.album IS NOT NEW.album
+        BEGIN UPDATE tracks SET latin_dirty = 1 WHERE id = NEW.id; END;
+    CREATE TABLE search_token (
+        id    INTEGER PRIMARY KEY CHECK (id = 1),
+        token TEXT NOT NULL
+    );
+    INSERT INTO search_token VALUES (1, lower(hex(randomblob(8))));
+    CREATE TABLE search_log (
+        seq      INTEGER PRIMARY KEY AUTOINCREMENT,
+        track_id INTEGER NOT NULL
+    );
+    CREATE TRIGGER search_log_ins AFTER INSERT ON tracks BEGIN INSERT INTO search_log (track_id) VALUES (NEW.id); END;
+    CREATE TRIGGER search_log_del AFTER DELETE ON tracks BEGIN INSERT INTO search_log (track_id) VALUES (OLD.id); END;
+    CREATE TRIGGER search_log_upd AFTER UPDATE OF title, version, artists, album, genre, file_name, latin ON tracks
+        WHEN OLD.title IS NOT NEW.title OR OLD.version IS NOT NEW.version OR OLD.artists IS NOT NEW.artists
+          OR OLD.album IS NOT NEW.album OR OLD.genre IS NOT NEW.genre OR OLD.file_name IS NOT NEW.file_name
+          OR OLD.latin IS NOT NEW.latin
+        BEGIN INSERT INTO search_log (track_id) VALUES (NEW.id); END;",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

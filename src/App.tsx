@@ -10,7 +10,7 @@ import {
   startupStatus,
   type StartupStatus,
 } from "./core/api";
-import { emptyQuery, libraryAddRoot, libraryRows, onEvent, pickFolder, type LibraryQuery, type TrackRow } from "./core/library";
+import { emptyQuery, latinGenerate, libraryAddRoot, libraryRows, onEvent, pickFolder, type LibraryQuery, type TrackRow } from "./core/library";
 import {
   clipboardImage,
   coverPrepare,
@@ -583,6 +583,21 @@ export default function App() {
     { id: "tags", label: t("actions.tags"), disabled: selection.size === 0, run: () => setTagsRows(selectedRows) },
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
+    {
+      id: "latin",
+      label: t("actions.latin"),
+      disabled: selection.size === 0,
+      run: async () => {
+        toast.show(t("latin.working"));
+        try {
+          const r = await latinGenerate([...selection]);
+          toast.show(r.musicbrainz + r.automatic === 0 ? t("latin.none") : t("latin.done", { mb: r.musicbrainz, auto: r.automatic }));
+        } catch (e) {
+          logMessage("warn", "Noms latins : " + (isCoreError(e) ? e.detail : String(e)));
+          toast.show(t("errors.internal"), undefined, "error");
+        }
+      },
+    },
     { id: "remaster", label: t("actions.remaster"), disabled: selection.size === 0, run: () => setView("remaster") },
     { id: "dates", label: t("actions.repairDates"), disabled: selection.size === 0, run: () => setDatesIds([...selection]) },
     // ---------- Phase 8 ----------

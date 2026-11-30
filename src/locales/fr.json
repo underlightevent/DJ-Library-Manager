@@ -126,7 +126,8 @@
     "played": "Joué",
     "playedAny": "Peu importe",
     "playedNever": "Jamais joué",
-    "playedRecent": "Ces 30 derniers jours"
+    "playedRecent": "Ces 30 derniers jours",
+    "didYouMean": "Vouliez-vous dire"
   },
   "table": {
     "label": "Morceaux",
@@ -159,7 +160,8 @@
     "lastPlayed": "Dernier passage",
     "energy": "Énergie",
     "lufs": "Volume (LUFS)",
-    "lufsHint": "Volume perçu (EBU R128). Orange : très fort (au-dessus de −5) ou faible (en dessous de −14)."
+    "lufsHint": "Volume perçu (EBU R128). Orange : très fort (au-dessus de −5) ou faible (en dessous de −14).",
+    "latin": "Nom latin"
   },
   "fields": {
     "title": "Titre",
@@ -475,7 +477,8 @@
     "usbCheck": "Contrôler une clé USB…",
     "bpmTap": "Taper le BPM du morceau en lecture…",
     "analyzeAll": "Analyser…",
-    "exportTo": "Exporter vers…"
+    "exportTo": "Exporter vers…",
+    "latin": "Générer les noms latins"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -2388,7 +2391,8 @@
         "djedit": "Ouvre le DJ edit du morceau sélectionné.",
         "stems": "Sépare les pistes du morceau sélectionné.",
         "usbcheck": "Contrôle une clé USB avant une soirée.",
-        "bpmtap": "Ouvre l'outil BPM pour taper le tempo."
+        "bpmtap": "Ouvre l'outil BPM pour taper le tempo.",
+        "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier."
       }
     },
     "title": "Raccourcis clavier",
@@ -2455,5 +2459,19 @@
       "windowsKey": "La touche Windows est réservée au système.",
       "navigation": "Tab sert à passer d'un élément à l'autre : choisissez une autre touche."
     }
+  },
+  "latin": {
+    "label": "Nom latin",
+    "hint": "Écriture en lettres latines, utilisée par la recherche. Jamais écrite dans le fichier.",
+    "edit": "Modifier le nom latin",
+    "backToAuto": "Revenir au calcul automatique",
+    "source": {
+      "auto": "automatique",
+      "musicbrainz": "MusicBrainz",
+      "manual": "manuel"
+    },
+    "working": "Recherche des noms latins…",
+    "done": "Noms latins : {{mb}} trouvé(s) sur MusicBrainz, {{auto}} calculé(s) sur l'ordinateur.",
+    "none": "Aucun des morceaux choisis n'a besoin d'un nom latin (ou il a été saisi à la main)."
   }
 }

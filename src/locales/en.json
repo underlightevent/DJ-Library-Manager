@@ -126,7 +126,8 @@
     "played": "Played",
     "playedAny": "Any",
     "playedNever": "Never played",
-    "playedRecent": "Last 30 days"
+    "playedRecent": "Last 30 days",
+    "didYouMean": "Did you mean"
   },
   "table": {
     "label": "Tracks",
@@ -159,7 +160,8 @@
     "lastPlayed": "Last played",
     "energy": "Energy",
     "lufs": "Loudness (LUFS)",
-    "lufsHint": "Perceived loudness (EBU R128). Orange: very loud (above −5) or quiet (below −14)."
+    "lufsHint": "Perceived loudness (EBU R128). Orange: very loud (above −5) or quiet (below −14).",
+    "latin": "Latin name"
   },
   "fields": {
     "title": "Title",
@@ -475,7 +477,8 @@
     "usbCheck": "Check a USB drive…",
     "bpmTap": "Tap the BPM of the playing track…",
     "analyzeAll": "Analyze…",
-    "exportTo": "Export to…"
+    "exportTo": "Export to…",
+    "latin": "Generate Latin names"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -2388,7 +2391,8 @@
         "djedit": "Opens the DJ edit for the selected track.",
         "stems": "Separates the selected track's stems.",
         "usbcheck": "Checks a USB stick before a gig.",
-        "bpmtap": "Opens the BPM tool to tap the tempo."
+        "bpmtap": "Opens the BPM tool to tap the tempo.",
+        "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing."
       }
     },
     "title": "Keyboard shortcuts",
@@ -2455,5 +2459,19 @@
       "windowsKey": "The Windows key is reserved by the system.",
       "navigation": "Tab moves between elements: choose another key."
     }
+  },
+  "latin": {
+    "label": "Latin name",
+    "hint": "Spelling in Latin letters, used by search. Never written to the file.",
+    "edit": "Edit the Latin name",
+    "backToAuto": "Back to automatic",
+    "source": {
+      "auto": "automatic",
+      "musicbrainz": "MusicBrainz",
+      "manual": "manual"
+    },
+    "working": "Looking for Latin names…",
+    "done": "Latin names: {{mb}} found on MusicBrainz, {{auto}} computed on this computer.",
+    "none": "None of the selected tracks needs a Latin name (or it was typed by hand)."
   }
 }

@@ -119,7 +119,7 @@ pub fn lookup(http: &Http, mbid: &str) -> Result<Candidate, NetError> {
     Ok(parse_recording(&http.get_json("musicbrainz", &url, &[], true)?))
 }
 
-fn lucene(s: &str) -> String {
+pub(crate) fn lucene(s: &str) -> String {
     // Caractères spéciaux de la syntaxe de recherche échappés.
     let mut out = String::new();
     for c in s.chars() {

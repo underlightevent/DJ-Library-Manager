@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.17 — Recherche tolérante aux fautes et noms latins (lot A2, à valider)
+
+- La recherche pardonne les accents, la ponctuation, les fautes de frappe et les sons proches (« beyonse » → Beyoncé, « jay z » → JAY-Z, « rufus du sol » → RÜFÜS DU SOL) ; « & / and / et » et « feat. / ft. / featuring » sont équivalents.
+- Résultats classés : exact, puis début de mot, puis approché ; titre et artiste d'abord.
+- « Vouliez-vous dire … ? » quand rien ne répond exactement.
+- Noms latins pour les morceaux en cyrillique, grec, arabe, hébreu, coréen, japonais, chinois (« kino » trouve Кино, hors connexion) : ligne grise dans le détail, colonne « Nom latin », action « Générer les noms latins » (MusicBrainz), saisie à la main verrouillée, partage entre ordinateurs.
+
 ## 0.9.16 — Raccourcis clavier configurables (lot A1, à valider)
 
 - Réglages › Raccourcis clavier : toutes les actions, rangées par outil, avec leur portée ; modifier, deux raccourcis par action, conflits signalés, combinaisons du système refusées, rétablir, exporter / importer.

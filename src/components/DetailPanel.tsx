@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
 import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
-import { onEvent, type TrackRow } from "../core/library";
+import { onEvent, trackSetLatin, type TrackRow } from "../core/library";
 import type { Changes, EditableField } from "../core/edit";
 import { trackCover } from "../core/edit";
 import { formatBpm, formatDuration, formatKey, formatQuality, formatSize } from "../core/format";
@@ -215,6 +215,56 @@ function LyricsInfo({ row, label }: { row: TrackRow; label: string }) {
           </span>
         )}
       </dd>
+    </div>
+  );
+}
+
+/** Nom latin (lot A2) : en gris sous les noms d'origine, avec son origine ; modifiable
+ * (une saisie à la main n'est plus jamais remplacée). Jamais écrit dans les tags. */
+function LatinLine({ row }: { row: TrackRow }) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const nonLatin = /[^\u0000-\u024F\u1E00-\u1EFF\s\p{P}\p{S}\p{N}]/u.test(`${row.title ?? ""}${row.artists.join("")}${row.album ?? ""}`);
+  if (!row.latin && !nonLatin && !editing) return null;
+  const save = (v: string | null) => {
+    setEditing(false);
+    void trackSetLatin(row.id, v);
+  };
+  if (editing) {
+    return (
+      <div className="latin-line">
+        <input
+          className="input"
+          autoFocus
+          value={draft}
+          aria-label={t("latin.label")}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save(draft);
+            if (e.key === "Escape") setEditing(false);
+          }}
+        />
+        <button className="btn btn-small" onClick={() => save(draft)}>{t("common.ok")}</button>
+        {row.latinSource === "manual" && <button className="btn btn-small" onClick={() => save(null)}>{t("latin.backToAuto")}</button>}
+      </div>
+    );
+  }
+  return (
+    <div className="latin-line" title={t("latin.hint")}>
+      <span className="muted small">{t("latin.label")} : {row.latin ?? "—"}</span>
+      {row.latinSource && <span className="badge-soft small">{t(`latin.source.${row.latinSource}`)}</span>}
+      <button
+        className="icon-btn"
+        aria-label={t("latin.edit")}
+        title={t("latin.edit")}
+        onClick={() => {
+          setDraft(row.latin ?? "");
+          setEditing(true);
+        }}
+      >
+        ✎
+      </button>
     </div>
   );
 }
@@ -505,6 +555,7 @@ export function DetailPanel(p: Props) {
         <TextField field="title" rows={rows} value={common(rows, (r) => r.title)} onCommit={(v) => edit({ title: v })} onLock={p.onLock} />
         <TextField field="version" rows={rows} value={common(rows, (r) => r.version)} onCommit={(v) => edit({ version: v })} onLock={p.onLock} />
         <ArtistsField rows={rows} onCommit={(a) => edit({ artists: a })} onLock={p.onLock} />
+        {single && <LatinLine row={single} />}
         <TextField field="album" rows={rows} value={common(rows, (r) => r.album)} onCommit={(v) => edit({ album: v })} onLock={p.onLock} />
         <div className="edit-row">
           <TextField field="year" rows={rows} inputMode="numeric" value={common(rows, (r) => (r.year == null ? null : String(r.year)))} onCommit={(v) => { const n = parseNum(v, true); if (n !== undefined) edit({ year: n }); }} onLock={p.onLock} />

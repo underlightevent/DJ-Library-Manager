@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { tagsList, type UserTag } from "../core/djtools";
-import { onEvent } from "../core/library";
+import { librarySuggest, onEvent } from "../core/library";
 import { FolderPlus, SearchX, Unplug } from "lucide-react";
 import type { LibraryQuery, RootInfo, SortKey, TrackRow, VolumeStatus } from "../core/library";
 import { TrackTable } from "./table/TrackTable";
@@ -57,6 +57,22 @@ interface Props {
 
 export function LibraryView(p: Props) {
   const { t, i18n } = useTranslation();
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const searchText = p.query.search;
+  useEffect(() => {
+    setSuggestion(null);
+    if (!searchText.trim()) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      void librarySuggest(searchText)
+        .then((v) => alive && setSuggestion(v))
+        .catch(() => {});
+    }, 200);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [searchText]);
   const { query, onQueryChange } = p;
   const set = (patch: Partial<LibraryQuery>) => onQueryChange({ ...query, ...patch });
   const nf = new Intl.NumberFormat(i18n.language);
@@ -193,6 +209,13 @@ export function LibraryView(p: Props) {
         </span>
       </div>
 
+      {suggestion && (
+        <p className="did-you-mean" role="status">
+          {t("library.didYouMean")}{" "}
+          <button className="link-btn" onClick={() => set({ search: suggestion })}>{suggestion}</button>
+          {" ?"}
+        </p>
+      )}
       {p.ids.length === 0 && !p.loading ? (
         <div className="empty">
           <SearchX size={40} strokeWidth={1.5} className="empty-icon" aria-hidden />

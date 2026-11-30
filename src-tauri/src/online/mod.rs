@@ -54,6 +54,15 @@ fn flag(s: &std::collections::BTreeMap<String, String>, k: &str, default: bool) 
     s.get(k).map(|v| v == "true").unwrap_or(default)
 }
 
+/// Bilan de « Générer les noms latins ».
+#[derive(Debug, Default, Clone, Serialize)]
+pub struct LatinReport {
+    /// Noms trouvés sur MusicBrainz.
+    pub musicbrainz: usize,
+    /// Noms calculés sur l'ordinateur (translittération).
+    pub automatic: usize,
+}
+
 pub fn load_settings(conn: &Connection) -> OnlineSettings {
     let s = crate::settings::get_all(conn).unwrap_or_default();
     OnlineSettings {
@@ -307,6 +316,43 @@ impl Online {
 
     fn conn(&self) -> Result<Connection, AppError> {
         crate::db::open_worker(self.lib.db_path())
+    }
+
+    /// « Générer les noms latins » (lot A2) : nom de l'artiste d'après MusicBrainz (alias en
+    /// écriture latine), sinon translittération locale. Un nom saisi à la main ne change jamais.
+    pub fn generate_latin(&self, ids: &[i64]) -> Result<LatinReport, AppError> {
+        let conn = self.conn()?;
+        let s = load_settings(&conn);
+        let use_mb = s.musicbrainz && !self.offline.load(Ordering::Relaxed);
+        crate::search::refresh_latin(&conn)?;
+        let todo = crate::search::latin_todo(&conn, ids)?;
+        let mut rep = LatinReport::default();
+        let mut found: HashMap<String, Option<String>> = HashMap::new();
+        for (id, main, _artists, title, album) in todo {
+            let artist = main.filter(|a| crate::search::non_latin(a));
+            let mb = match (&artist, use_mb) {
+                (Some(a), true) => found
+                    .entry(a.clone())
+                    .or_insert_with(|| {
+                        let q = format!("artist:\"{}\"", musicbrainz::lucene(a));
+                        let url = format!("https://musicbrainz.org/ws/2/artist?query={}&limit=5&fmt=json", http::encode(&q));
+                        self.http.get_json("musicbrainz", &url, &[], true).ok().and_then(|v| crate::search::musicbrainz_artist_latin(&v, a))
+                    })
+                    .clone(),
+                _ => None,
+            };
+            match mb {
+                Some(name) => {
+                    let latin = crate::search::latin_with_artist(&name, title.as_deref(), album.as_deref());
+                    if crate::search::set_latin_musicbrainz(&conn, id, &latin)? {
+                        rep.musicbrainz += 1;
+                    }
+                }
+                None => rep.automatic += 1,
+            }
+        }
+        self.lib.notify_changed(true);
+        Ok(rep)
     }
 
     fn emit<S: Serialize + Clone>(&self, ev: &str, payload: S) {

@@ -4915,3 +4915,42 @@ section > .folder-actions > .text-input {
   flex: 1;
   min-width: 220px;
 }
+
+/* Lot A2 : recherche tolérante, noms latins */
+.did-you-mean {
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.latin-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+}
+.latin-line .input {
+  flex: 1;
+  min-width: 0;
+}
+.badge-soft {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-surface-2, rgba(127, 127, 127, 0.15));
+  color: var(--color-text-secondary);
+}
+.latin-line {
+  flex-wrap: wrap;
+}
+.latin-line .badge-soft {
+  white-space: nowrap;
+}
