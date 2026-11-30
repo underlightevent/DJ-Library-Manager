@@ -11,6 +11,7 @@ Uniquement des licences permissives (principe 12 du cahier des charges). La list
 | tauri-plugin-window-state | mémoriser taille et position de la fenêtre | MIT ou Apache-2.0 |
 | tauri-plugin-dialog | fenêtres « choisir un dossier / une image » | MIT ou Apache-2.0 |
 | tauri-plugin-opener | « Afficher dans l'Explorateur / le Finder » | MIT ou Apache-2.0 |
+| tauri-plugin-global-shortcut | raccourcis système (option) | MIT ou Apache-2.0 |
 | rusqlite | accès à la base SQLite | MIT |
 | SQLite (intégré via libsqlite3-sys) | base de données | domaine public |
 | lofty | lecture et écriture des tags | MIT ou Apache-2.0 |
@@ -53,7 +54,7 @@ Uniquement des licences permissives (principe 12 du cahier des charges). La list
 | Composant | Rôle | Licence |
 | --- | --- | --- |
 | React, React DOM | interface | MIT |
-| @tauri-apps/api, @tauri-apps/plugin-dialog | appel du cœur, fenêtres système | MIT ou Apache-2.0 |
+| @tauri-apps/api, @tauri-apps/plugin-dialog, @tauri-apps/plugin-global-shortcut | appel du cœur, fenêtres système, raccourcis système | MIT ou Apache-2.0 |
 | @tanstack/react-virtual | tableau virtualisé | MIT |
 | i18next, react-i18next | traductions | MIT |
 | lucide-react | icônes | ISC |

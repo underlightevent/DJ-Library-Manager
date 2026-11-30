@@ -573,3 +573,17 @@ Logo définitif fourni par l'utilisateur (marque géométrique en dégradé roug
 
 ### D-849 · Périmètre de la phase
 Fiche événement, liste « à ne pas jouer » et notes de transition ne sont pas créées (inutiles à l'utilisateur) ; les lots C1, D1, D2 et E sont adaptés en conséquence (détail dans `docs/PHASE_MISE_A_JOUR.md`, « Décisions après le lot 0 »). Le Studio complète l'essai d'enchaînement et le DJ edit. Toutes les nouvelles données passent par la bibliothèque partagée (D-847), sans connexion à un compte. Import des grilles et repères Rekordbox au début du lot C2.
+
+## Lot A1 — Raccourcis clavier configurables (version 0.9.16)
+
+### D-850 · Registre d'actions et écoute unique du clavier
+Registre dans l'interface (`src/core/actions.ts`) : identifiant, outil, portée, raccourcis par défaut (deux au plus), libellé et description FR/EN (`shortcuts.actions.*`, `shortcuts.desc.*`, vérifiés par un test), identifiant d'aide `action:<id>` pour le lot F. Une seule écoute du clavier (`src/core/keys.ts`) remplace la vingtaine d'écouteurs dispersés ; chaque écran branche ses actions (`useAction`) tant qu'il est affiché. Règles : une action « Dans cet outil » passe avant une action « Partout » ; les outils en fenêtre (DJ edit, outil BPM) ne gênent pas l'écran derrière (pas de conflit entre eux, et seuls leurs raccourcis marchent quand la fenêtre est ouverte, plus l'aide-mémoire) ; une touche seule ne fait rien dans un champ de texte (seules quelques combinaisons avec Ctrl / Cmd y marchent : palette, recherche, détail, aide). Les raccourcis de navigation dans les listes (flèches, page, Ctrl+A, Entrée) et le choix 1 à 9 d'À valider restent fixes, affichés « non modifiables ».
+
+### D-851 · Notation des combinaisons
+Enregistrées avec « Mod » (Cmd sur macOS, Ctrl sous Windows) : un même profil marche sur les deux, affiché avec ⌘ ⌥ ⇧ sur Mac. Clavier AZERTY : la rangée des chiffres (« & é " … » sans Maj) compte comme 0 à 9 ; un signe obtenu avec Maj (« / ») ne compte pas Maj. Combinaisons refusées : celles du système (Alt+F4, Alt+Tab, Ctrl+Alt+Suppr, Cmd+Q, Cmd+Tab, Cmd+Espace, Cmd+H, Cmd+M…), la touche Windows, Tab.
+
+### D-852 · Raccourcis système
+Option décochée par défaut, avec le module officiel `tauri-plugin-global-shortcut` (MIT ou Apache-2.0) : lecture / pause, suivant et précédent. Seules les combinaisons avec Ctrl, Alt ou Cmd, et les touches multimédia, sont inscrites (une touche seule hors de l'application gênerait tout le système) ; une combinaison déjà prise par une autre application est signalée.
+
+### D-853 · Partage et réglage oublié
+Les raccourcis sont un réglage partagé entre ordinateurs (bibliothèque partagée, le plus récent l'emporte) ; un réglage repris d'un autre ordinateur est relu aussitôt. Au passage : le réglage « Mes logiciels DJ » (0.9.11) n'était pas dans la liste des réglages autorisés et n'était donc pas gardé après redémarrage ; corrigé.

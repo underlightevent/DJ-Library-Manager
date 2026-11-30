@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAction } from "../core/keys";
 import { useTranslation } from "react-i18next";
 import { Check, CheckCheck, ImageOff, Search, X } from "lucide-react";
 import {
@@ -264,19 +265,8 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (crop || manual || (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT"))) return;
-      if (e.key === "Enter") {
-        e.preventDefault();
-        void accept();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        void reject();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setIndex((i) => Math.min(rows.length - 1, i + 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setIndex((i) => Math.max(0, i - 1));
-      } else if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
+      // Entrée, Échap et flèches : registre d'actions (ci-dessous). 1 à 9 : choix d'un candidat.
+      if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
         const n = Number(e.key) - 1;
         if (n < candidates.length) {
           e.preventDefault();
@@ -287,7 +277,12 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [accept, reject, rows.length, candidates.length, crop, manual, st]);
+  }, [candidates.length, crop, manual, st]);
+  const reviewKeys = !crop && !manual;
+  useAction("review.accept", () => void accept(), reviewKeys);
+  useAction("review.reject", () => void reject(), reviewKeys);
+  useAction("review.next", () => setIndex((i) => Math.min(rows.length - 1, i + 1)), reviewKeys);
+  useAction("review.prev", () => setIndex((i) => Math.max(0, i - 1)), reviewKeys);
 
   // Statistiques : taux d'identification sur tout ce qui a été recherché.
   const stats = useMemo(() => {

@@ -2229,5 +2229,231 @@
     "synced": "Repris des autres ordinateurs : {{tracks}} morceau(x), {{playlists}} playlist(s) ou set(s), {{tags}} étiquette(s), {{analyses}} analyse(s).",
     "upToDate": "Bibliothèque partagée à jour.",
     "sharedHint": "Partagés automatiquement chaque minute : informations des morceaux, étiquettes, playlists et sets, réglages d'enchaînement, analyses et paroles. Les tags voyagent avec les fichiers eux-mêmes."
+  },
+  "shortcuts": {
+    "actions": {
+      "general": {
+        "palette": "Palette de commandes",
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "toggleDetail": "Afficher ou masquer le détail",
+        "goLibrary": "Aller à la bibliothèque",
+        "goInbox": "Aller à l'Inbox",
+        "goReview": "Aller à « À valider »",
+        "goSets": "Aller aux sets",
+        "goSettings": "Aller aux réglages",
+        "toggleTheme": "Thème clair ou sombre",
+        "addFolder": "Ajouter un dossier"
+      },
+      "search": {
+        "focus": "Rechercher dans la bibliothèque",
+        "online": "Rechercher en ligne"
+      },
+      "library": {
+        "rename": "Renommer",
+        "reveal": "Afficher dans l'explorateur",
+        "pasteCover": "Coller une pochette",
+        "editTitle": "Modifier le titre",
+        "rate0": "Retirer la note",
+        "rate1": "Noter 1 étoile",
+        "rate2": "Noter 2 étoiles",
+        "rate3": "Noter 3 étoiles",
+        "rate4": "Noter 4 étoiles",
+        "rate5": "Noter 5 étoiles",
+        "navigate": "Se déplacer dans la liste",
+        "selectAll": "Tout sélectionner",
+        "playRow": "Écouter le morceau"
+      },
+      "player": {
+        "playPause": "Lecture / pause",
+        "next": "Morceau suivant",
+        "prev": "Morceau précédent",
+        "seekBack": "Reculer de 10 secondes",
+        "seekFwd": "Avancer de 10 secondes"
+      },
+      "review": {
+        "accept": "Accepter la proposition",
+        "reject": "Refuser la proposition",
+        "next": "Morceau suivant",
+        "prev": "Morceau précédent",
+        "pick": "Choisir une proposition"
+      },
+      "djedit": {
+        "play": "Écouter depuis le repère",
+        "loop": "Écouter l'extrait en boucle",
+        "tap": "Taper le tempo",
+        "back": "Reculer d'une mesure",
+        "fwd": "Avancer d'une mesure",
+        "back4": "Reculer de 4 mesures",
+        "fwd4": "Avancer de 4 mesures",
+        "start": "Repère au début",
+        "end": "Repère à la fin",
+        "undo": "Annuler (arrangement)",
+        "redo": "Rétablir (arrangement)",
+        "delete": "Retirer l'extrait"
+      },
+      "bpmTap": {
+        "tap": "Taper"
+      },
+      "help": {
+        "cheatsheet": "Aide-mémoire des raccourcis",
+        "open": "Ouvrir la notice"
+      }
+    },
+    "desc": {
+      "general": {
+        "palette": "Ouvre la palette pour lancer une action ou trouver un morceau en tapant son nom.",
+        "undo": "Annule la dernière modification (tags, renommage, déplacement…).",
+        "redo": "Rétablit la dernière modification annulée.",
+        "toggleDetail": "Ouvre ou ferme le panneau de détail à droite.",
+        "goLibrary": "Affiche l'écran Bibliothèque.",
+        "goInbox": "Affiche l'écran Inbox (nouveaux morceaux).",
+        "goReview": "Affiche les propositions de la recherche en ligne à valider.",
+        "goSets": "Affiche l'écran Sets.",
+        "goSettings": "Affiche les réglages.",
+        "toggleTheme": "Passe du thème clair au thème sombre, et inversement.",
+        "addFolder": "Ajoute un dossier de musique à la bibliothèque."
+      },
+      "search": {
+        "focus": "Place le curseur dans la recherche en haut.",
+        "online": "Cherche en ligne les informations des morceaux sélectionnés."
+      },
+      "library": {
+        "rename": "Renomme les fichiers sélectionnés selon le modèle.",
+        "reveal": "Ouvre le dossier du morceau sélectionné.",
+        "pasteCover": "Utilise l'image copiée comme pochette des morceaux sélectionnés.",
+        "editTitle": "Place le curseur dans le titre du morceau sélectionné (panneau de détail).",
+        "rate0": "Retire les étoiles des morceaux sélectionnés.",
+        "rate1": "Donne 1 étoile aux morceaux sélectionnés.",
+        "rate2": "Donne 2 étoiles aux morceaux sélectionnés.",
+        "rate3": "Donne 3 étoiles aux morceaux sélectionnés.",
+        "rate4": "Donne 4 étoiles aux morceaux sélectionnés.",
+        "rate5": "Donne 5 étoiles aux morceaux sélectionnés.",
+        "navigate": "Flèches, page précédente / suivante, début et fin de la liste.",
+        "selectAll": "Sélectionne tous les morceaux affichés.",
+        "playRow": "Lance le morceau sélectionné dans le lecteur."
+      },
+      "player": {
+        "playPause": "Lance ou arrête la lecture dans le lecteur du bas.",
+        "next": "Passe au morceau suivant.",
+        "prev": "Revient au morceau précédent.",
+        "seekBack": "Recule de 10 secondes dans le morceau en lecture.",
+        "seekFwd": "Avance de 10 secondes dans le morceau en lecture."
+      },
+      "review": {
+        "accept": "Écrit les informations proposées dans le morceau.",
+        "reject": "Garde le morceau tel quel et passe au suivant.",
+        "next": "Passe au morceau suivant à valider.",
+        "prev": "Revient au morceau précédent à valider.",
+        "pick": "Choisit la proposition 1 à 9 de la liste."
+      },
+      "djedit": {
+        "play": "Écoute (ou arrête) l'arrangement depuis le repère rouge.",
+        "loop": "Écoute (ou arrête) l'extrait choisi en boucle.",
+        "tap": "Tapez en rythme pour régler le BPM de l'edit.",
+        "back": "Recule le repère d'une mesure.",
+        "fwd": "Avance le repère d'une mesure.",
+        "back4": "Recule le repère de 4 mesures.",
+        "fwd4": "Avance le repère de 4 mesures.",
+        "start": "Place le repère au début de l'arrangement.",
+        "end": "Place le repère à la fin de l'arrangement.",
+        "undo": "Annule le dernier changement de l'arrangement.",
+        "redo": "Rétablit le dernier changement annulé de l'arrangement.",
+        "delete": "Retire l'extrait choisi de l'arrangement."
+      },
+      "bpmTap": {
+        "tap": "Tapez en rythme : le BPM se calcule à chaque appui."
+      },
+      "help": {
+        "cheatsheet": "Affiche les raccourcis de l'outil affiché.",
+        "open": "Affiche la notice complète de l'application."
+      },
+      "menu": {
+        "analyze": "Ouvre la fenêtre Analyser (BPM, tonalité, structure, qualité, volume, paroles, voix).",
+        "export-to": "Exporte la sélection vers vos logiciels DJ.",
+        "playlist-add": "Ajoute la sélection à une playlist.",
+        "clean": "Nettoie les titres et artistes (majuscules, mentions inutiles).",
+        "parse": "Remplit les tags à partir du nom du fichier.",
+        "swap": "Échange artiste et titre.",
+        "copy": "Copie les tags du morceau sélectionné.",
+        "paste": "Colle les tags copiés sur la sélection.",
+        "quarantine": "Met la sélection en quarantaine (rien n'est effacé).",
+        "convert": "Convertit des fichiers sans perte (WAV, AIFF, FLAC).",
+        "tags": "Gère les étiquettes personnelles de la sélection.",
+        "usb": "Copie la sélection vers une clé USB.",
+        "remaster": "Ouvre le Remaster pour la sélection.",
+        "dates": "Répare les dates illisibles dans les tags.",
+        "similar": "Montre les morceaux semblables au morceau sélectionné.",
+        "transition": "Fait écouter l'enchaînement des deux morceaux sélectionnés.",
+        "djedit": "Ouvre le DJ edit du morceau sélectionné.",
+        "stems": "Sépare les pistes du morceau sélectionné.",
+        "usbcheck": "Contrôle une clé USB avant une soirée.",
+        "bpmtap": "Ouvre l'outil BPM pour taper le tempo."
+      }
+    },
+    "title": "Raccourcis clavier",
+    "hint": "Chaque action a un ou deux raccourcis modifiables. Cliquez sur un raccourci, puis appuyez sur la combinaison voulue (Échap annule, Retour arrière efface). Les raccourcis sont partagés avec vos autres ordinateurs (bibliothèque partagée).",
+    "search": "Rechercher une action ou une touche (ex. « Ctrl+R »)",
+    "export": "Exporter…",
+    "import": "Importer…",
+    "exported": "Profil de raccourcis exporté.",
+    "imported": "Profil de raccourcis importé.",
+    "importError": "Ce fichier n'est pas un profil de raccourcis.",
+    "resetAll": "Tout rétablir",
+    "resetAllConfirm": "Remettre tous les raccourcis par défaut ?",
+    "resetTool": "Rétablir cet outil",
+    "reset": "Rétablir",
+    "fixed": "Non modifiable",
+    "press": "Appuyez sur la combinaison…",
+    "editHint": "Cliquer pour modifier",
+    "system": "Raccourcis système",
+    "systemHint": "Lecture / pause, morceau suivant et précédent marchent aussi quand l'application n'est pas au premier plan (combinaisons avec Ctrl, Alt ou Cmd, et touches multimédia du clavier). Le système peut demander une autorisation.",
+    "systemRefused": "Raccourcis système refusés (déjà pris par une autre application) : {{list}}",
+    "conflictTitle": "Raccourci déjà utilisé",
+    "conflict": "{{combo}} est déjà utilisé par « {{other}} » ({{tool}}). Le remplacer ?",
+    "replace": "Remplacer",
+    "cheatsheet": "Aide-mémoire des raccourcis",
+    "tools": {
+      "general": "Général",
+      "library": "Bibliothèque",
+      "search": "Recherche",
+      "player": "Lecteur",
+      "review": "À valider",
+      "djedit": "DJ edit",
+      "bpmTap": "Outil BPM",
+      "help": "Aide"
+    },
+    "col": {
+      "action": "Action",
+      "tool": "Outil concerné",
+      "scope": "Portée",
+      "keys": "Raccourci",
+      "default": "Par défaut"
+    },
+    "scope": {
+      "global": "Partout",
+      "tool": "Dans cet outil"
+    },
+    "keys": {
+      "Space": "Espace",
+      "Enter": "Entrée",
+      "Escape": "Échap",
+      "Delete": "Suppr",
+      "Backspace": "Retour arrière",
+      "Home": "Début",
+      "End": "Fin",
+      "PageUp": "Page préc.",
+      "PageDown": "Page suiv.",
+      "Shift": "Maj",
+      "MediaPlayPause": "⏯ (multimédia)",
+      "MediaTrackNext": "⏭ (multimédia)",
+      "MediaTrackPrevious": "⏮ (multimédia)",
+      "Tab": "Tab"
+    },
+    "reserved": {
+      "system": "{{combo}} est réservé par le système : choisissez une autre combinaison.",
+      "windowsKey": "La touche Windows est réservée au système.",
+      "navigation": "Tab sert à passer d'un élément à l'autre : choisissez une autre touche."
+    }
   }
 }

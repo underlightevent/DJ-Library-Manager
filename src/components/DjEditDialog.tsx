@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowDownToLine, CheckCircle2, ChevronsLeft, Loader2, ChevronsRight, Copy, Hand, Keyboard, Maximize2, Minus, Play, Plus, Redo2, Repeat, RotateCcw, Scissors, SkipBack, Square, Trash2, TriangleAlert, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { bpmFromTaps } from "./BpmTapDialog";
 import { Modal } from "./Modal";
+import { useAction } from "../core/keys";
+import { useShortcutText } from "./Shortcuts";
 import { NumInput } from "./RemasterView";
 import { onEvent, type TrackRow } from "../core/library";
 import { playerCommand, waveform, type PlayerState } from "../core/player";
@@ -589,51 +591,20 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   // Espace : écouter / arrêter depuis le repère ; L : boucle de la sélection ; T : taper le
   // tempo ; ← → : reculer / avancer d'une mesure (Maj : 4) ; Début / Fin ; Ctrl+Z / Ctrl+Y :
   // annuler / rétablir ; Suppr : retirer l'extrait choisi.
-  const keyRef = useRef({ playArr, loopSel, stop, playing, tap, jump, undo, redo, delSelected, total });
-  keyRef.current = { playArr, loopSel, stop, playing, tap, jump, undo, redo, delSelected, total };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
-      const k = keyRef.current;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (e.key.toLowerCase() === "y" || e.shiftKey) k.redo();
-        else k.undo();
-        return;
-      }
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        k.jump((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 4 : 1));
-        return;
-      }
-      if (e.key === "Home" || e.key === "End") {
-        e.preventDefault();
-        k.jump(0, e.key === "Home" ? 0 : k.total);
-        return;
-      }
-      if (e.key === " ") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (k.playing) k.stop();
-        else void k.playArr();
-      } else if (e.key.toLowerCase() === "t" && !mod) {
-        e.preventDefault();
-        k.tap();
-      } else if (e.key.toLowerCase() === "l") {
-        e.preventDefault();
-        if (k.playing?.kind === "loop") k.stop();
-        else void k.loopSel();
-      } else if (e.key === "Delete") {
-        k.delSelected();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  // Raccourcis du registre d'actions (outil « DJ edit », actifs tant que la fenêtre est ouverte).
+  useAction("djedit.play", () => (playing ? stop() : void playArr()));
+  useAction("djedit.loop", () => (playing?.kind === "loop" ? stop() : void loopSel()));
+  useAction("djedit.tap", tap);
+  useAction("djedit.back", () => jump(-1));
+  useAction("djedit.fwd", () => jump(1));
+  useAction("djedit.back4", () => jump(-4));
+  useAction("djedit.fwd4", () => jump(4));
+  useAction("djedit.start", () => jump(0, 0));
+  useAction("djedit.end", () => jump(0, total));
+  useAction("djedit.undo", undo);
+  useAction("djedit.redo", redo);
+  useAction("djedit.delete", delSelected);
+  const sc = useShortcutText();
 
   // Zoom de l'arrangeur : le repère reste au même endroit à l'écran.
   useLayoutEffect(() => {
@@ -814,7 +785,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                   <button className="btn btn-small" onClick={() => setBpm(bpm / 2)}>÷2</button>
                   <button className="btn btn-small" onClick={() => setBpm(bpm * 2)}>×2</button>
                   <button className="btn btn-small" onClick={tap} title={t("prep.arr.tapHint")}>
-                    <Hand size={14} aria-hidden /> {t("prep.arr.tap")} {kbd("T")}
+                    <Hand size={14} aria-hidden /> {t("prep.arr.tap")} {kbd(sc("djedit.tap"))}
                   </button>
                   {tapN > 0 && tapN < 4 && <span className="small muted">{t("prep.arr.tapMore", { n: 4 - tapN })}</span>}
                   {bpmEdit != null && st && (
@@ -873,7 +844,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                 </label>
                 <span className="spacer" />
                 <button className="btn btn-small" disabled={busy === "loop"} onClick={() => (playing?.kind === "loop" ? stop() : void loopSel())} title={t("prep.arr.loopHint")}>
-                  {playing?.kind === "loop" ? <Square size={14} aria-hidden /> : <Repeat size={14} aria-hidden />} {playing?.kind === "loop" ? t("prep.djedit.stopLoop") : busy === "loop" ? t("prep.working") : t("prep.arr.loopSel")} {kbd("L")}
+                  {playing?.kind === "loop" ? <Square size={14} aria-hidden /> : <Repeat size={14} aria-hidden />} {playing?.kind === "loop" ? t("prep.djedit.stopLoop") : busy === "loop" ? t("prep.working") : t("prep.arr.loopSel")} {kbd(sc("djedit.loop"))}
                 </button>
                 {selClip && (
                   <button className="btn btn-small" onClick={() => editClip(selClip.uid, { startMs: sel.startMs, endMs: sel.endMs, source })} title={t("prep.arr.replaceHint")}>
@@ -901,7 +872,7 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                   <button className="icon-btn" onClick={() => jump(0, 0)} title={`${t("prep.arr.toStart")} (${t("prep.arr.keyHome")})`} aria-label={t("prep.arr.toStart")}><SkipBack size={16} aria-hidden /></button>
                   <button className="icon-btn" onClick={() => jump(-1)} title={`${t("prep.arr.back")} (←, Maj+← : 4)`} aria-label={t("prep.arr.back")}><ChevronsLeft size={16} aria-hidden /></button>
                   <button className={`btn btn-small ${playing?.kind === "arr" ? "" : "btn-primary"}`} disabled={busy === "play" || !clips?.length} onClick={() => (playing?.kind === "arr" ? stop() : void playArr())}>
-                    {playing?.kind === "arr" ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />} {playing?.kind === "arr" ? t("prep.djedit.stop") : busy === "play" ? t("prep.working") : t("prep.arr.play")} {kbd(t("prep.djedit.space"))}
+                    {playing?.kind === "arr" ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />} {playing?.kind === "arr" ? t("prep.djedit.stop") : busy === "play" ? t("prep.working") : t("prep.arr.play")} {kbd(sc("djedit.play"))}
                   </button>
                   <button className="icon-btn" onClick={() => jump(1)} title={`${t("prep.arr.fwd")} (→, Maj+→ : 4)`} aria-label={t("prep.arr.fwd")}><ChevronsRight size={16} aria-hidden /></button>
                   <span className="small muted tabular dje-pos">{t("prep.arr.at", { time: fmt(playPos), bar: nf(barsOf(playPos) + 1, 2) })}</span>

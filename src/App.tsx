@@ -61,6 +61,12 @@ import { AddToPlaylistDialog, ConvertDialog } from "./components/Phase4Dialogs";
 import { DatesDialog, TagsDialog, UsbCopyDialog } from "./components/Phase6Dialogs";
 import { SimilarDialog, StemsDialog, UsbCheckDialog, prepError } from "./components/PrepDialogs";
 import { AnalyzeDialog } from "./components/AnalyzeDialog";
+import { Cheatsheet, useShortcutText } from "./components/Shortcuts";
+import { setOverridesJson, syncSystemShortcuts, useAction } from "./core/keys";
+import { ACTIONS } from "./core/actions";
+
+/** Actions des menus « … » inscrites au registre. */
+const MENU_ACTIONS = ACTIONS.filter((a) => a.menu);
 import { ExportDialog } from "./components/ExportDialog";
 import { catalogGenre, genreAdd, genresList } from "./core/genres";
 import { DjEditDialog } from "./components/DjEditDialog";
@@ -209,17 +215,8 @@ export default function App() {
     };
   }, []);
 
-  // Ctrl+I (Cmd+I) : afficher ou masquer le panneau de détail.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "i") {
-        e.preventDefault();
-        setDetailOpen((o) => !o);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Raccourci (registre) : afficher ou masquer le panneau de détail.
+  useAction("general.toggleDetail", () => setDetailOpen((o) => !o));
 
   // La sélection ne garde que les morceaux encore affichés.
   useEffect(() => {
@@ -838,40 +835,28 @@ export default function App() {
     }
   }, [player.ended, step, modes.repeat, modes.autoNext, player.external, player.trackId, stepPreview, playTrack]);
 
-  // Raccourcis du lecteur.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
-      // Fenêtre ouverte : les raccourcis du lecteur ne s'appliquent pas (la fenêtre a les siens).
-      if (dialog || document.querySelector(".modal")) return;
-      if (e.key === " " && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        togglePlay();
-      } else if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-        e.preventDefault();
-        step(e.key === "ArrowLeft" ? -1 : 1);
-      } else if (!e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && (player.trackId != null || player.external)) {
-        e.preventDefault();
-        const ms = player.positionMs + (e.key === "ArrowLeft" ? -10_000 : 10_000);
-        playerCommand("seek", Math.min(Math.max(0, ms), player.durationMs));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, step, player.trackId, player.external, player.positionMs, player.durationMs, dialog]);
+  // Raccourcis du lecteur (registre d'actions ; inactifs quand une fenêtre est ouverte).
+  const hasTrack = player.trackId != null || !!player.external;
+  const seekBy = (d: number) => playerCommand("seek", Math.min(Math.max(0, player.positionMs + d), player.durationMs));
+  useAction("player.playPause", togglePlay, !dialog);
+  useAction("player.next", () => step(1), !dialog);
+  useAction("player.prev", () => step(-1), !dialog);
+  useAction("player.seekBack", () => seekBy(-10_000), !dialog && hasTrack);
+  useAction("player.seekFwd", () => seekBy(10_000), !dialog && hasTrack);
 
   // ---------- Palette de commandes ----------
   const go = (v: ViewId) => () => setView(v);
+  const sc = useShortcutText();
   const paletteActions: PaletteAction[] = [
-    { id: "search-online", label: t("topbar.searchOnline"), hint: `${modKey}+L`, run: () => void searchOnline() },
-    { id: "rename", label: t("topbar.rename"), hint: `${modKey}+R`, run: () => selection.size && setDialog("rename") },
-    ...moreActions.filter((a) => !a.disabled).map((a) => ({ id: a.id, label: a.label, run: a.run })),
+    { id: "search-online", label: t("topbar.searchOnline"), hint: sc("search.online"), run: () => void searchOnline() },
+    { id: "rename", label: t("topbar.rename"), hint: sc("library.rename"), run: () => selection.size && setDialog("rename") },
+    ...moreActions.filter((a) => !a.disabled).map((a) => ({ id: a.id, label: a.label, hint: sc(`menu.${a.id}`) || undefined, run: a.run })),
     { id: "add-folder", label: t("views.library.action"), run: () => void addFolder() },
     { id: "theme", label: resolved === "dark" ? t("topbar.themeToLight") : t("topbar.themeToDark"), run: () => changeTheme(resolved === "dark" ? "light" : "dark") },
-    { id: "detail", label: t("topbar.toggleDetail"), hint: `${modKey}+I`, run: () => setDetailOpen((o) => !o) },
-    { id: "undo", label: t("palette.undo"), hint: `${modKey}+Z`, run: () => void runHistory(false) },
-    { id: "redo", label: t("palette.redo"), hint: `${modKey}+Maj+Z`, run: () => void runHistory(true) },
+    { id: "detail", label: t("topbar.toggleDetail"), hint: sc("general.toggleDetail"), run: () => setDetailOpen((o) => !o) },
+    { id: "undo", label: t("palette.undo"), hint: sc("general.undo"), run: () => void runHistory(false) },
+    { id: "redo", label: t("palette.redo"), hint: sc("general.redo"), run: () => void runHistory(true) },
+    { id: "cheatsheet", label: t("shortcuts.actions.help.cheatsheet"), hint: sc("help.cheatsheet"), run: () => setCheatOpen(true) },
     ...(["library", "inbox", "review", "folders", "settings"] as ViewId[]).map((v) => ({ id: `go-${v}`, label: t("palette.goTo", { screen: t(`nav.${v}`) }), run: go(v) })),
   ];
 
@@ -890,52 +875,58 @@ export default function App() {
     [selection, toast, t],
   );
 
-  // Raccourcis : annuler / rétablir, note 0 à 5, coller une pochette.
+  // Raccourcis (registre d'actions) : général, bibliothèque, aide.
+  const editTitle = () => {
+    if (selection.size === 0) return;
+    setDetailOpen(true);
+    window.setTimeout(() => {
+      const el = document.getElementById("f-title") as HTMLInputElement | null;
+      el?.focus();
+      el?.select();
+    }, 50);
+  };
+  const inLibrary = view === "library";
+  useAction("general.palette", () => setPaletteOpen(true));
+  useAction("general.undo", () => void runHistory(false));
+  useAction("general.redo", () => void runHistory(true));
+  useAction("general.goLibrary", () => setView("library"));
+  useAction("general.goInbox", () => setView("inbox"));
+  useAction("general.goReview", () => setView("review"));
+  useAction("general.goSets", () => setView("sets"));
+  useAction("general.goSettings", () => setView("settings"));
+  useAction("general.toggleTheme", () => changeTheme(resolved === "dark" ? "light" : "dark"));
+  useAction("general.addFolder", () => void addFolder());
+  useAction("search.online", () => void searchOnline());
+  useAction("library.rename", () => selection.size > 0 && setDialog("rename"), inLibrary);
+  useAction("library.reveal", () => void revealSelected(), inLibrary);
+  useAction("library.pasteCover", () => void pasteCover(), inLibrary);
+  useAction("library.editTitle", editTitle, inLibrary);
+  for (const n of [0, 1, 2, 3, 4, 5]) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- liste fixe : l'ordre des appels ne change jamais
+    useAction(`library.rate${n}`, () => selection.size > 0 && void applyEdit([...selection], { rating: n }), inLibrary && selection.size > 0);
+  }
+  // Actions des menus « … » : raccourci facultatif, même règle que le menu (désactivée = rien).
+  for (const a of MENU_ACTIONS) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- liste fixe
+    useAction(a.id, () => {
+      const m = moreActions.find((x) => x.id === a.menu);
+      if (m && !m.disabled) m.run();
+    });
+  }
+  const [cheatOpen, setCheatOpen] = useState(false);
+  useAction("help.cheatsheet", () => setCheatOpen((o) => !o));
+  useAction("help.open", () => setView("help"));
+  // Raccourcis modifiés (réglage partagé) et raccourcis système.
+  useEffect(() => setOverridesJson(settingsValues.shortcuts), [settingsValues.shortcuts]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
-      const mod = e.ctrlKey || e.metaKey;
-      if (typing) return;
-      const k = e.key.toLowerCase();
-      if (mod && k === "z") {
-        e.preventDefault();
-        void runHistory(e.shiftKey);
-      } else if (mod && k === "y") {
-        e.preventDefault();
-        void runHistory(true);
-      } else if (mod && k === "v") {
-        e.preventDefault();
-        void pasteCover();
-      } else if (mod && k === "k") {
-        e.preventDefault();
-        setPaletteOpen(true);
-      } else if (mod && k === "l") {
-        e.preventDefault();
-        void searchOnline();
-      } else if (mod && k === "r" && !e.shiftKey) {
-        e.preventDefault();
-        if (selection.size > 0) setDialog("rename");
-      } else if (mod && k === "r" && e.shiftKey) {
-        e.preventDefault();
-        void revealSelected();
-      } else if (e.key === "F2" && selection.size > 0) {
-        // F2 : modifier le titre du morceau sélectionné (panneau de détail).
-        e.preventDefault();
-        setDetailOpen(true);
-        window.setTimeout(() => {
-          const el = document.getElementById("f-title") as HTMLInputElement | null;
-          el?.focus();
-          el?.select();
-        }, 50);
-      } else if (!mod && !e.altKey && /^[0-5]$/.test(e.key) && selection.size > 0 && view === "library") {
-        e.preventDefault();
-        void applyEdit([...selection], { rating: Number(e.key) });
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [runHistory, pasteCover, applyEdit, selection, view]);
+    void syncSystemShortcuts(settingsValues.shortcuts_system === "true").then((refused) => {
+      if (refused.length) toast.show(t("shortcuts.systemRefused", { list: refused.join(", ") }), undefined, "error");
+    });
+  }, [settingsValues.shortcuts_system, settingsValues.shortcuts]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Réglages repris d'un autre ordinateur : relus.
+  useEffect(() => onEvent("settings:changed", () => void getSettings().then(setSettingsValues).catch(() => {})), []);
+
+
 
   const platformClass = isMac ? "platform-macos" : "platform-other";
   const dbError = status && !status.database_ok ? status.database_error : null;
@@ -1301,6 +1292,7 @@ export default function App() {
           }}
         />
       )}
+      {cheatOpen && <Cheatsheet onClose={() => setCheatOpen(false)} />}
       {analyzeIds && (
         <AnalyzeDialog
           ids={analyzeIds}

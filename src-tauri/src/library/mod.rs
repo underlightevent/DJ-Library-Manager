@@ -271,6 +271,9 @@ impl Library {
             log::info!("Bibliothèque partagée : repris {:?}", st.merged);
             self.notify_changed(true);
         }
+        if st.merged.settings > 0 {
+            self.emit("settings:changed", ());
+        }
         self.emit("shared:status", &st);
         st
     }

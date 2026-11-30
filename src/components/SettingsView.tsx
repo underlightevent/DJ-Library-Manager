@@ -11,6 +11,7 @@ import { ToolsSettings } from "./ToolsSettings";
 import { TitleFormatSettings } from "./TitleFormatSettings";
 import { GenresSettings } from "./GenresSettings";
 import { DjSoftwareSettings } from "./ExportDialog";
+import { ShortcutsSettings } from "./Shortcuts";
 
 export interface SettingsProps {
   theme: ThemeSetting;
@@ -206,6 +207,8 @@ export function SettingsView(p: SettingsProps) {
       <ToolsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 
       <GenresSettings onToast={p.onToast} />
+
+      <ShortcutsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 
       <section>
         <h2>{t("settings.database")}</h2>

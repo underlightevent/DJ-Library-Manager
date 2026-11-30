@@ -137,6 +137,22 @@ async fn library_add_root(state: State<'_, AppState>, path: String, kind: Option
     state.library()?.add_root(std::path::Path::new(&path), kind.as_deref().unwrap_or("library"))
 }
 
+/// Lecture d'un fichier texte choisi par l'utilisateur (import d'un profil). 1 Mo au plus.
+#[tauri::command]
+async fn text_file_read(path: String) -> Result<String, AppError> {
+    let meta = std::fs::metadata(&path)?;
+    if meta.len() > 1_000_000 {
+        return Err(AppError::InvalidSetting("fichier trop gros".into()));
+    }
+    Ok(std::fs::read_to_string(&path)?)
+}
+
+/// Écriture d'un fichier texte à l'emplacement choisi par l'utilisateur (export d'un profil).
+#[tauri::command]
+async fn text_file_write(path: String, content: String) -> Result<(), AppError> {
+    write_export(&path, &content)
+}
+
 /// Service cloud probable d'un dossier (pour préremplir le choix).
 #[tauri::command]
 fn cloud_detect(path: String) -> String {
@@ -1834,6 +1850,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             #[allow(unused_mut)]
@@ -2020,6 +2037,8 @@ pub fn run() {
             prep::commands::vocals_detect,
             prep::commands::lyrics_search,
             cloud_detect,
+            text_file_read,
+            text_file_write,
             library_add_cloud_root,
             cloud_sync,
             prep::commands::mix_play,

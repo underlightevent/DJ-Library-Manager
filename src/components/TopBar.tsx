@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAction } from "../core/keys";
+import { useShortcutText } from "./Shortcuts";
 import { Globe, ListTodo, Loader2, Moon, MoreHorizontal, PanelRight, PenLine, Search, Sun, X } from "lucide-react";
 import type { ResolvedTheme } from "../core/theme";
 import type { TaskInfo } from "../core/library";
@@ -8,6 +10,8 @@ import { TasksPanel } from "./TasksPanel";
 export interface MoreAction {
   id: string;
   label: string;
+  /** Raccourci affiché (registre d'actions). */
+  hint?: string;
   disabled?: boolean;
   run: () => void;
 }
@@ -54,18 +58,12 @@ export function TopBar(p: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   const themeLabel = p.resolvedTheme === "dark" ? t("topbar.themeToLight") : t("topbar.themeToDark");
 
-  // Ctrl+F (Cmd+F) : rechercher dans la bibliothèque.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Raccourci (registre) : aller dans la recherche.
+  useAction("search.focus", () => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  });
+  const sc = useShortcutText();
 
   return (
     <header className="topbar" data-tauri-drag-region>
@@ -76,7 +74,7 @@ export function TopBar(p: Props) {
           ref={searchRef}
           type="text"
           spellCheck={false}
-          placeholder={`${t("topbar.searchPlaceholder")} (${p.modKey}+F)`}
+          placeholder={`${t("topbar.searchPlaceholder")} (${sc("search.focus")})`}
           value={p.search}
           onChange={(e) => p.onSearchChange(e.target.value)}
           onKeyDown={(e) => {
@@ -121,6 +119,7 @@ export function TopBar(p: Props) {
                   }}
                 >
                   {a.label}
+                  {(a.hint ?? sc(`menu.${a.id}`)) && <kbd className="menu-kbd">{a.hint ?? sc(`menu.${a.id}`)}</kbd>}
                 </button>
               ))}
             </div>

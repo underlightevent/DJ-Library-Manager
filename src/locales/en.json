@@ -2229,5 +2229,231 @@
     "synced": "Taken from other computers: {{tracks}} track(s), {{playlists}} playlist(s) or set(s), {{tags}} tag(s), {{analyses}} analysis(es).",
     "upToDate": "Shared library up to date.",
     "sharedHint": "Shared automatically every minute: track information, tags, playlists and sets, transition settings, analyses and lyrics. File tags travel with the files themselves."
+  },
+  "shortcuts": {
+    "actions": {
+      "general": {
+        "palette": "Command palette",
+        "undo": "Undo",
+        "redo": "Redo",
+        "toggleDetail": "Show or hide details",
+        "goLibrary": "Go to the library",
+        "goInbox": "Go to the Inbox",
+        "goReview": "Go to “To review”",
+        "goSets": "Go to sets",
+        "goSettings": "Go to settings",
+        "toggleTheme": "Light or dark theme",
+        "addFolder": "Add a folder"
+      },
+      "search": {
+        "focus": "Search the library",
+        "online": "Search online"
+      },
+      "library": {
+        "rename": "Rename",
+        "reveal": "Show in the file manager",
+        "pasteCover": "Paste a cover",
+        "editTitle": "Edit the title",
+        "rate0": "Clear the rating",
+        "rate1": "Rate 1 star",
+        "rate2": "Rate 2 stars",
+        "rate3": "Rate 3 stars",
+        "rate4": "Rate 4 stars",
+        "rate5": "Rate 5 stars",
+        "navigate": "Move in the list",
+        "selectAll": "Select all",
+        "playRow": "Play the track"
+      },
+      "player": {
+        "playPause": "Play / pause",
+        "next": "Next track",
+        "prev": "Previous track",
+        "seekBack": "Back 10 seconds",
+        "seekFwd": "Forward 10 seconds"
+      },
+      "review": {
+        "accept": "Accept the proposal",
+        "reject": "Reject the proposal",
+        "next": "Next track",
+        "prev": "Previous track",
+        "pick": "Pick a proposal"
+      },
+      "djedit": {
+        "play": "Play from the marker",
+        "loop": "Loop the clip",
+        "tap": "Tap the tempo",
+        "back": "Back one bar",
+        "fwd": "Forward one bar",
+        "back4": "Back 4 bars",
+        "fwd4": "Forward 4 bars",
+        "start": "Marker to the start",
+        "end": "Marker to the end",
+        "undo": "Undo (arrangement)",
+        "redo": "Redo (arrangement)",
+        "delete": "Remove the clip"
+      },
+      "bpmTap": {
+        "tap": "Tap"
+      },
+      "help": {
+        "cheatsheet": "Shortcut cheat sheet",
+        "open": "Open the guide"
+      }
+    },
+    "desc": {
+      "general": {
+        "palette": "Opens the palette to run an action or find a track by typing its name.",
+        "undo": "Undoes the last change (tags, renaming, moving…).",
+        "redo": "Redoes the last undone change.",
+        "toggleDetail": "Opens or closes the detail panel on the right.",
+        "goLibrary": "Shows the Library screen.",
+        "goInbox": "Shows the Inbox screen (new tracks).",
+        "goReview": "Shows the online search proposals to review.",
+        "goSets": "Shows the Sets screen.",
+        "goSettings": "Shows the settings.",
+        "toggleTheme": "Switches between the light and dark themes.",
+        "addFolder": "Adds a music folder to the library."
+      },
+      "search": {
+        "focus": "Puts the cursor in the search box at the top.",
+        "online": "Searches online for the selected tracks' information."
+      },
+      "library": {
+        "rename": "Renames the selected files with the template.",
+        "reveal": "Opens the selected track's folder.",
+        "pasteCover": "Uses the copied image as the selected tracks' cover.",
+        "editTitle": "Puts the cursor in the selected track's title (detail panel).",
+        "rate0": "Removes the stars from the selected tracks.",
+        "rate1": "Gives the selected tracks 1 star.",
+        "rate2": "Gives the selected tracks 2 stars.",
+        "rate3": "Gives the selected tracks 3 stars.",
+        "rate4": "Gives the selected tracks 4 stars.",
+        "rate5": "Gives the selected tracks 5 stars.",
+        "navigate": "Arrows, page up / down, start and end of the list.",
+        "selectAll": "Selects all displayed tracks.",
+        "playRow": "Plays the selected track."
+      },
+      "player": {
+        "playPause": "Starts or pauses playback in the bottom player.",
+        "next": "Goes to the next track.",
+        "prev": "Goes back to the previous track.",
+        "seekBack": "Moves 10 seconds back in the playing track.",
+        "seekFwd": "Moves 10 seconds forward in the playing track."
+      },
+      "review": {
+        "accept": "Writes the proposed information into the track.",
+        "reject": "Keeps the track as is and moves on.",
+        "next": "Goes to the next track to review.",
+        "prev": "Goes back to the previous track to review.",
+        "pick": "Picks proposal 1 to 9 in the list."
+      },
+      "djedit": {
+        "play": "Plays (or stops) the arrangement from the red marker.",
+        "loop": "Loops (or stops) the chosen clip.",
+        "tap": "Tap in time to set the edit's BPM.",
+        "back": "Moves the marker back one bar.",
+        "fwd": "Moves the marker forward one bar.",
+        "back4": "Moves the marker back 4 bars.",
+        "fwd4": "Moves the marker forward 4 bars.",
+        "start": "Puts the marker at the start of the arrangement.",
+        "end": "Puts the marker at the end of the arrangement.",
+        "undo": "Undoes the last arrangement change.",
+        "redo": "Redoes the last undone arrangement change.",
+        "delete": "Removes the chosen clip from the arrangement."
+      },
+      "bpmTap": {
+        "tap": "Tap in time: the BPM is computed on every tap."
+      },
+      "help": {
+        "cheatsheet": "Shows the shortcuts of the current tool.",
+        "open": "Shows the application's full guide."
+      },
+      "menu": {
+        "analyze": "Opens the Analyze window (BPM, key, structure, quality, loudness, lyrics, vocals).",
+        "export-to": "Exports the selection to your DJ software.",
+        "playlist-add": "Adds the selection to a playlist.",
+        "clean": "Cleans titles and artists (capitals, useless mentions).",
+        "parse": "Fills the tags from the file name.",
+        "swap": "Swaps artist and title.",
+        "copy": "Copies the selected track's tags.",
+        "paste": "Pastes the copied tags onto the selection.",
+        "quarantine": "Moves the selection to quarantine (nothing is deleted).",
+        "convert": "Converts lossless files (WAV, AIFF, FLAC).",
+        "tags": "Manages the selection's personal tags.",
+        "usb": "Copies the selection to a USB stick.",
+        "remaster": "Opens Remaster for the selection.",
+        "dates": "Repairs unreadable dates in the tags.",
+        "similar": "Shows tracks similar to the selected one.",
+        "transition": "Plays the transition between the two selected tracks.",
+        "djedit": "Opens the DJ edit for the selected track.",
+        "stems": "Separates the selected track's stems.",
+        "usbcheck": "Checks a USB stick before a gig.",
+        "bpmtap": "Opens the BPM tool to tap the tempo."
+      }
+    },
+    "title": "Keyboard shortcuts",
+    "hint": "Each action has one or two changeable shortcuts. Click a shortcut, then press the combination you want (Esc cancels, Backspace clears). Shortcuts are shared with your other computers (shared library).",
+    "search": "Search an action or a key (e.g. “Ctrl+R”)",
+    "export": "Export…",
+    "import": "Import…",
+    "exported": "Shortcut profile exported.",
+    "imported": "Shortcut profile imported.",
+    "importError": "This file is not a shortcut profile.",
+    "resetAll": "Reset all",
+    "resetAllConfirm": "Reset all shortcuts to their defaults?",
+    "resetTool": "Reset this tool",
+    "reset": "Reset",
+    "fixed": "Not changeable",
+    "press": "Press the combination…",
+    "editHint": "Click to change",
+    "system": "System shortcuts",
+    "systemHint": "Play / pause, next and previous track also work when the app is not in front (combinations with Ctrl, Alt or Cmd, and keyboard media keys). The system may ask for permission.",
+    "systemRefused": "System shortcuts refused (already taken by another app): {{list}}",
+    "conflictTitle": "Shortcut already used",
+    "conflict": "{{combo}} is already used by “{{other}}” ({{tool}}). Replace it?",
+    "replace": "Replace",
+    "cheatsheet": "Shortcut cheat sheet",
+    "tools": {
+      "general": "General",
+      "library": "Library",
+      "search": "Search",
+      "player": "Player",
+      "review": "To review",
+      "djedit": "DJ edit",
+      "bpmTap": "BPM tool",
+      "help": "Help"
+    },
+    "col": {
+      "action": "Action",
+      "tool": "Tool",
+      "scope": "Scope",
+      "keys": "Shortcut",
+      "default": "Default"
+    },
+    "scope": {
+      "global": "Everywhere",
+      "tool": "In this tool"
+    },
+    "keys": {
+      "Space": "Space",
+      "Enter": "Enter",
+      "Escape": "Esc",
+      "Delete": "Del",
+      "Backspace": "Backspace",
+      "Home": "Home",
+      "End": "End",
+      "PageUp": "Page Up",
+      "PageDown": "Page Down",
+      "Shift": "Shift",
+      "MediaPlayPause": "⏯ (media)",
+      "MediaTrackNext": "⏭ (media)",
+      "MediaTrackPrevious": "⏮ (media)",
+      "Tab": "Tab"
+    },
+    "reserved": {
+      "system": "{{combo}} is reserved by the system: choose another combination.",
+      "windowsKey": "The Windows key is reserved by the system.",
+      "navigation": "Tab moves between elements: choose another key."
+    }
   }
 }

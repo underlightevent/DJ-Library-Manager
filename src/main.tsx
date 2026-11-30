@@ -6,6 +6,7 @@ import "./i18n";
 import App from "./App";
 import { logMessage } from "./core/api";
 import { installBrowserShortcutBlocker } from "./core/shortcuts";
+import { installShortcutDispatcher } from "./core/keys";
 import { applyTheme, isThemeSetting, resolveTheme, systemPrefersDark } from "./core/theme";
 
 // Évite un éclair blanc : on applique tout de suite le dernier thème connu.
@@ -18,6 +19,7 @@ try {
 }
 
 installBrowserShortcutBlocker();
+installShortcutDispatcher();
 
 window.addEventListener("error", (e) => logMessage("error", `Erreur interface : ${e.message}`));
 window.addEventListener("unhandledrejection", (e) =>

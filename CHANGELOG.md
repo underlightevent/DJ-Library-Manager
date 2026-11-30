@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.16 — Raccourcis clavier configurables (lot A1, à valider)
+
+- Réglages › Raccourcis clavier : toutes les actions, rangées par outil, avec leur portée ; modifier, deux raccourcis par action, conflits signalés, combinaisons du système refusées, rétablir, exporter / importer.
+- Aide-mémoire Ctrl+/ (Cmd+/) ; raccourcis affichés dans la palette et le menu « … » ; touches multimédia ; option « Raccourcis système ».
+- Raccourcis partagés entre vos ordinateurs.
+- Correction : le choix « Mes logiciels DJ » est maintenant gardé après redémarrage.
+
 ## 0.9.15 — Logo définitif (à valider)
 
 - Logo définitif partout : icône de l'application et de l'installateur, barre latérale, écran d'accueil, Notice, README.

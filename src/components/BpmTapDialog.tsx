@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw, Save } from "lucide-react";
 import { Modal } from "./Modal";
+import { useAction } from "../core/keys";
 import type { TrackRow } from "../core/library";
 
 /** Au-delà de cette pause, un nouveau tap recommence la mesure. */
@@ -46,22 +47,11 @@ export function BpmTapDialog({ track, onClose, onSave }: { track: TrackRow | nul
     window.setTimeout(() => setFlash(false), 90);
   }, []);
 
-  // Clavier : Espace, Entrée ou T tapent (sauf dans un champ).
+  // Clavier (registre d'actions) : Espace ou T tapent ; Entrée active le gros bouton.
   useEffect(() => {
     button.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
-      if (e.key === " " || e.key === "Enter" || e.key.toLowerCase() === "t") {
-        if (e.repeat) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        tap();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [tap]);
+  }, []);
+  useAction("bpmTap.tap", (e) => !e.repeat && tap());
 
   const raw = bpmFromTaps(taps);
   const bpm = raw != null ? raw * factor : null;

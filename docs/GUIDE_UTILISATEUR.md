@@ -447,6 +447,20 @@ Aucun mot de passe n'est saisi dans l'application ; le jeton est rangé dans le 
 
 Au démarrage, l'application demande à GitHub le numéro de la dernière version (rien d'autre n'est envoyé). Si une version plus récente existe, une notification propose **Télécharger** : la page de téléchargement s'ouvre dans votre navigateur, installez la nouvelle version par-dessus l'ancienne (votre bibliothèque, vos réglages et votre historique sont gardés). **Réglages › Mises à jour** : désactiver cette vérification, ou **Vérifier maintenant**.
 
+## Raccourcis clavier
+
+Chaque action de l'application a un ou deux raccourcis, modifiables dans **Réglages › Raccourcis clavier** :
+- les actions sont rangées par outil (Général, Bibliothèque, Recherche, Lecteur, À valider, DJ edit, Outil BPM, Aide), avec leur **portée** : « Partout » ou « Dans cet outil » ;
+- la recherche trouve une action par son nom ou par sa touche (tapez « Ctrl+R » pour voir qui l'utilise) ;
+- **cliquez sur un raccourci**, puis appuyez sur la combinaison voulue : **Échap** annule, **Retour arrière** efface ; la case « + » ajoute un deuxième raccourci ;
+- si la combinaison est déjà prise, un message nomme l'autre action et propose **Remplacer** ; les combinaisons du système (Alt+F4, Cmd+Q, Cmd+Tab, touche Windows…) sont refusées ;
+- **Rétablir** (une action), **Rétablir cet outil**, **Tout rétablir** ; **Exporter… / Importer…** un profil de raccourcis (fichier JSON) pour le reprendre sur un autre ordinateur. Avec la bibliothèque partagée, vos raccourcis suivent automatiquement sur vos autres ordinateurs.
+- Les touches seules (Espace, 0 à 5 pour la note…) ne font rien quand le curseur est dans un champ de texte.
+- Les touches multimédia du clavier (lecture / pause, suivant, précédent) pilotent le lecteur.
+- **Raccourcis système** (décoché par défaut) : lecture / pause, suivant et précédent marchent aussi quand l'application est derrière une autre fenêtre (combinaisons avec Ctrl, Alt ou Cmd, et touches multimédia).
+
+**Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
+
 ## Palette de commandes
 **Ctrl+K** (Cmd+K sur Mac) : tapez une action (« renommer », « nettoyer », « aller à »…) ou le nom d'un morceau, puis Entrée.
 

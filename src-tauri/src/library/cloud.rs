@@ -203,7 +203,13 @@ pub struct Snapshot {
     pub deleted_playlists: Vec<(String, i64)>,
     pub mixes: Vec<SharedMix>,
     pub analyses: Vec<SharedAnalysis>,
+    /// Réglages partagés : (clé, valeur, date de modification).
+    pub settings: Vec<(String, String, i64)>,
 }
+
+/// Réglages partagés entre les ordinateurs (les autres restent propres à chaque ordinateur :
+/// dossiers, thème, taille de fenêtre…).
+pub const SHARED_SETTINGS: [&str; 2] = ["shortcuts", "dj_software"];
 
 /// Dossier cloud de la bibliothèque, tel qu'il est sur cet ordinateur.
 #[derive(Debug, Clone)]
@@ -370,6 +376,12 @@ pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot
             }
         }
     }
+    // Réglages partagés.
+    for k in SHARED_SETTINGS {
+        if let Some((v, at)) = conn.query_row("SELECT value, updated_at FROM settings WHERE key = ?1", [k], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).optional()? {
+            snap.settings.push((k.to_string(), v, at));
+        }
+    }
     // Paroles (indépendantes du fichier).
     {
         let mut st = conn.prepare("SELECT track_id, found, instrumental, language, text, source, searched_at FROM lyrics")?;
@@ -439,6 +451,7 @@ pub struct Merged {
     pub tags: usize,
     pub playlists: usize,
     pub analyses: usize,
+    pub settings: usize,
 }
 
 /// Fusionne ce qu'un autre ordinateur partage. Règles :
@@ -562,6 +575,20 @@ pub fn merge(conn: &Connection, roots: &[CloudRoot], snap: &Snapshot) -> Result<
             conn.execute("INSERT OR IGNORE INTO set_mixes (playlist_id, a_id, b_id, opts) VALUES (?1, ?2, ?3, ?4)", params![pid, ta, tb, mx.opts])?;
         }
     }
+    for (k, v, at) in &snap.settings {
+        if !SHARED_SETTINGS.contains(&k.as_str()) {
+            continue;
+        }
+        let local: Option<i64> = conn.query_row("SELECT updated_at FROM settings WHERE key = ?1", [k], |r| r.get(0)).optional()?;
+        if local.map(|l| *at > l).unwrap_or(true) {
+            conn.execute(
+                "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                params![k, v, at],
+            )?;
+            m.settings += 1;
+        }
+    }
     for an in &snap.analyses {
         let Some(k) = &an.key else { continue };
         let Some(id) = id_of(conn, k)? else { continue };
@@ -644,6 +671,7 @@ pub fn sync_once(conn: &mut Connection, mounts: &HashMap<i64, PathBuf>) -> Resul
             st.merged.tags += got.tags;
             st.merged.playlists += got.playlists;
             st.merged.analyses += got.analyses;
+            st.merged.settings += got.settings;
         }
     }
     st.computers = seen.into_values().collect();
@@ -789,6 +817,28 @@ mod tests {
         assert_eq!(sync_once(&mut b, &mb).unwrap().merged, Merged::default());
         let t1 = std::fs::metadata(cloud.path().join(SHARE_DIR).join("partage-ordi-b.json")).unwrap().modified().unwrap();
         assert_eq!(t0, t1);
+    }
+
+    #[test]
+    fn reglages_partages_le_plus_recent_l_emporte() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = db();
+        let (va, ra) = setup(&a, "", dir.path());
+        a.execute("INSERT INTO settings (key, value, updated_at) VALUES ('shortcuts', '{\"player.playPause\":[\"Mod+P\"]}', 200)", []).unwrap();
+        a.execute("INSERT INTO settings (key, value, updated_at) VALUES ('language', 'en', 200)", []).unwrap();
+        let roots = vec![CloudRoot { id: ra, volume_id: va, rel_path: String::new(), share: "share".into(), dir: dir.path().to_path_buf() }];
+        let snap = build_snapshot(&a, &roots).unwrap();
+        assert_eq!(snap.settings.len(), 1, "seuls les réglages partagés partent");
+        let b = db();
+        let (vb, rb) = setup(&b, "", dir.path());
+        let rb_roots = vec![CloudRoot { id: rb, volume_id: vb, rel_path: String::new(), share: "share".into(), dir: dir.path().to_path_buf() }];
+        b.execute("INSERT INTO settings (key, value, updated_at) VALUES ('shortcuts', '{}', 100)", []).unwrap();
+        assert_eq!(merge(&b, &rb_roots, &snap).unwrap().settings, 1);
+        let v: String = b.query_row("SELECT value FROM settings WHERE key = 'shortcuts'", [], |r| r.get(0)).unwrap();
+        assert!(v.contains("Mod+P"));
+        // Plus récent ici : gardé.
+        b.execute("UPDATE settings SET value = '{}', updated_at = 300 WHERE key = 'shortcuts'", []).unwrap();
+        assert_eq!(merge(&b, &rb_roots, &snap).unwrap().settings, 0);
     }
 
     #[test]

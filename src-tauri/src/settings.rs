@@ -16,6 +16,8 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     ("player_repeat", &["off", "all", "one"], "off"),
     ("player_shuffle", &["true", "false"], "false"),
     ("player_autonext", &["true", "false"], "true"),
+    // Lot A1 : raccourcis système (quand l'application n'est pas au premier plan).
+    ("shortcuts_system", &["true", "false"], "false"),
     // Phase 8 : export XML vers Rekordbox (repères et étiquettes), dossier surveillé.
     ("rb_export_cues", &["off", "memory", "memory_hot"], "off"),
     ("rb_export_tags_comment", &["true", "false"], "false"),
@@ -86,6 +88,10 @@ const FREE_TEXT: &[(&str, &str)] = &[
     ("remaster_presets", "[]"),
     // Phase 8 : dossier de téléchargements surveillé (vers l'Inbox).
     ("downloads_dir", ""),
+    // 0.9.11 : logiciels DJ proposés à l'export (oublié dans la liste : n'était pas gardé).
+    ("dj_software", "rekordbox"),
+    // Lot A1 : raccourcis modifiés (JSON { action: [combinaisons] }).
+    ("shortcuts", "{}"),
 ];
 const MAX_FREE_TEXT: usize = 100_000;
 

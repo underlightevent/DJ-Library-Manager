@@ -4827,3 +4827,91 @@ body.is-dragging * {
   margin: 0 0 var(--space-2);
   font-size: 15px;
 }
+
+/* Lot A1 : raccourcis */
+.shortcut-table {
+  max-height: 520px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0 var(--space-2);
+}
+.shortcut-group h3 {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0;
+  padding: var(--space-2) 0;
+  background: var(--color-surface);
+  font-size: 14px;
+  z-index: 1;
+}
+.kbd-slot {
+  min-width: 64px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  font: 12px ui-monospace, monospace;
+  cursor: pointer;
+}
+.kbd-slot.empty {
+  color: var(--color-text-secondary);
+  border-style: dashed;
+}
+.kbd-slot.recording {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.kbd-fixed {
+  font: 12px ui-monospace, monospace;
+  color: var(--color-text-secondary);
+}
+.menu-kbd {
+  float: right;
+  padding-left: var(--space-3);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  background: none;
+  border: none;
+}
+.cheatsheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+.cheatsheet h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 14px;
+}
+.cheatsheet dl {
+  margin: 0;
+}
+.cheatsheet dl > div {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.cheatsheet dt {
+  min-width: 110px;
+  font: 12px ui-monospace, monospace;
+}
+.cheatsheet dd {
+  margin: 0;
+  font-size: 13px;
+}
+.shortcut-table table {
+  width: 100%;
+}
+.shortcut-table td:first-child {
+  min-width: 200px;
+}
+.shortcut-table + .folder-actions .text-input,
+section > .folder-actions > .text-input {
+  flex: 1;
+  min-width: 220px;
+}
