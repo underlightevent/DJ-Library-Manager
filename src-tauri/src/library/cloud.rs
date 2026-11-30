@@ -153,6 +153,9 @@ pub struct TrackInfo {
     pub latin: Option<String>,
     pub latin_source: Option<String>,
     pub latin_at: Option<i64>,
+    /// Langues (lot A4) et leur date.
+    pub languages: Option<String>,
+    pub languages_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -275,6 +278,12 @@ fn cloud_tracks(conn: &Connection, roots: &[CloudRoot]) -> Result<HashMap<i64, K
 
 /// Nom latin partagé (manuel ou MusicBrainz) : repris s'il est au moins aussi récent.
 fn apply_latin(conn: &Connection, id: i64, t: &TrackInfo) -> Result<(), AppError> {
+    if let Some(at) = t.languages_at {
+        conn.execute(
+            "UPDATE tracks SET languages = ?2, languages_at = ?3 WHERE id = ?1 AND coalesce(languages_at, 0) < ?3",
+            params![id, t.languages, at],
+        )?;
+    }
     if let (Some(latin), Some(src), Some(at)) = (&t.latin, &t.latin_source, t.latin_at) {
         conn.execute(
             "UPDATE tracks SET latin = ?2, latin_source = ?3, latin_at = ?4, latin_dirty = 0
@@ -295,7 +304,8 @@ pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot
             "SELECT id, size, mtime, format, codec, bitrate, sample_rate, bit_depth, channels, duration_ms, title, version, album, year,
                     genre, bpm, musical_key, rating, remixer, label, cover_count, cover_width, cover_height, COALESCE(indexed_at, 0),
                     CASE WHEN latin_source IN ('manual', 'musicbrainz') THEN latin END,
-                    CASE WHEN latin_source IN ('manual', 'musicbrainz') THEN latin_source END, latin_at
+                    CASE WHEN latin_source IN ('manual', 'musicbrainz') THEN latin_source END, latin_at,
+                    languages, languages_at
              FROM tracks WHERE status = 'ok'",
         )?;
         let rows = st.query_map([], |r| {
@@ -329,6 +339,8 @@ pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot
                     latin: r.get(24)?,
                     latin_source: r.get(25)?,
                     latin_at: r.get(26)?,
+                    languages: r.get(27)?,
+                    languages_at: r.get(28)?,
                     ..Default::default()
                 },
             ))

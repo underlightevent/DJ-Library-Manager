@@ -6,12 +6,12 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use rusqlite::{params_from_iter, Connection};
+use rusqlite::{params_from_iter, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Query {
     pub search: String,
@@ -34,9 +34,41 @@ pub struct Query {
     /// Historique de jeu : « never » (jamais joué) ou « recent » (joué ces 30 derniers jours).
     pub played: Option<String>,
     pub sort: Vec<SortKey>,
+    // ---------- Filtres rapides (lot A4) ----------
+    pub years: Option<Range>,
+    pub genres: Vec<String>,
+    pub genres_not: Vec<String>,
+    /// Décoche « Inclure les sous-genres ».
+    pub genre_no_sub: bool,
+    /// Codes ISO 639-1 (« fr », « en »…).
+    pub languages: Vec<String>,
+    pub languages_not: Vec<String>,
+    pub bpm: Option<Range>,
+    /// Clés Camelot (« 8A »…).
+    pub keys: Vec<String>,
+    pub energy: Option<Range>,
+    /// Durée en secondes.
+    pub duration: Option<Range>,
+    pub formats_not: Vec<String>,
+    pub has_cover: bool,
+    /// Qualité suspecte (vrai) ou non suspecte (faux).
+    pub suspect: Option<bool>,
+    /// Ajoutés ces N derniers jours.
+    pub added_days: Option<i64>,
+    /// Pas joués depuis N jours.
+    pub not_played_days: Option<i64>,
+    pub artists: Vec<String>,
+    pub artists_not: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+/// Plage de valeurs (bornes comprises ; borne absente : pas de limite).
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+pub struct Range {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SortKey {
     pub field: String,
     #[serde(default)]
@@ -61,7 +93,8 @@ fn sort_column(field: &str) -> Option<&'static str> {
         "quality" => "t.bitrate",
         "duration" => "t.duration_ms",
         "fileName" => "t.file_name COLLATE NOCASE",
-        "added" => "t.id",
+        "added" => "coalesce(t.added_at, 0)",
+        "language" => "t.languages COLLATE NOCASE",
         "plays" => "(SELECT count(*) FROM plays p WHERE p.track_id = t.id)",
         "lastPlayed" => "(SELECT max(played_at) FROM plays p WHERE p.track_id = t.id)",
         "lufs" => "(SELECT lufs FROM loudness l WHERE l.track_id = t.id)",
@@ -70,35 +103,110 @@ fn sort_column(field: &str) -> Option<&'static str> {
     })
 }
 
-/// Identifiants des morceaux correspondant à la requête, dans l'ordre d'affichage.
-pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
-    let mut sql = String::from("SELECT t.id FROM tracks t");
+/// Conditions SQL d'une requête (modèle de filtres commun, lot A4) : réutilisées par le
+/// tableau, les compteurs des filtres, les filtres intelligents enregistrés, la recherche en
+/// langage courant et le générateur de set list.
+pub struct Cond {
+    /// Morceaux trouvés par la recherche texte, du plus pertinent au moins pertinent (JSON).
+    pub ranked: Option<String>,
+    pub wheres: Vec<String>,
+    pub args: Vec<rusqlite::types::Value>,
+    /// Compteur de santé calculé hors SQL.
+    pub computed: Option<std::collections::HashSet<i64>>,
+    pub playlist_order: Option<i64>,
+    /// La recherche texte ne trouve rien : aucun morceau.
+    pub empty: bool,
+}
+
+impl Cond {
+    /// Condition unique (pour un filtre intelligent) et ses paramètres.
+    pub fn single(self) -> (String, Vec<rusqlite::types::Value>) {
+        let mut parts = Vec::new();
+        let mut args = Vec::new();
+        if self.empty {
+            return ("0".into(), args);
+        }
+        if let Some(r) = self.ranked {
+            parts.push("t.id IN (SELECT value FROM json_each(?))".to_string());
+            args.push(r.into());
+        }
+        parts.extend(self.wheres);
+        args.extend(self.args);
+        if parts.is_empty() {
+            return ("1".into(), args);
+        }
+        (parts.join(" AND "), args)
+    }
+}
+
+fn range_sql(col: &str, r: &Option<Range>, wheres: &mut Vec<String>, args: &mut Vec<rusqlite::types::Value>) {
+    let Some(r) = r else { return };
+    if let Some(min) = r.min {
+        wheres.push(format!("{col} >= ?"));
+        args.push(min.into());
+    }
+    if let Some(max) = r.max {
+        wheres.push(format!("{col} <= ?"));
+        args.push(max.into());
+    }
+}
+
+/// Clé Camelot d'une tonalité telle qu'elle est rangée (« Am » ou « 8A »).
+pub fn camelot_of(raw: &str) -> Option<String> {
+    crate::tags::text::normalize_key(raw).and_then(|k| crate::tags::text::to_camelot(&k))
+}
+
+/// Valeurs brutes de tonalité de la bibliothèque qui correspondent à des clés Camelot.
+fn raw_keys(conn: &Connection, camelot: &[String]) -> Result<Vec<String>, AppError> {
+    let want: Vec<String> = camelot.iter().map(|k| k.trim().to_uppercase()).collect();
+    let mut st = conn.prepare("SELECT DISTINCT musical_key FROM tracks WHERE musical_key IS NOT NULL AND musical_key != ''")?;
+    let all = st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(all.into_iter().filter(|k| camelot_of(k).map(|c| want.contains(&c.to_uppercase())).unwrap_or(false)).collect())
+}
+
+fn in_list(col: &str, values: &[String], not: bool, wheres: &mut Vec<String>, args: &mut Vec<rusqlite::types::Value>) {
+    if values.is_empty() {
+        return;
+    }
+    let marks = vec!["?"; values.len()].join(",");
+    if not {
+        wheres.push(format!("coalesce({col}, '') NOT IN ({marks})"));
+    } else {
+        wheres.push(format!("{col} IN ({marks})"));
+    }
+    for v in values {
+        args.push(v.to_lowercase().into());
+    }
+}
+
+/// Construit les conditions d'une requête ; `skip` : filtre ignoré (compteurs des valeurs
+/// d'un filtre, calculés selon les autres filtres actifs).
+pub fn conditions(conn: &Connection, q: &Query, skip: &str) -> Result<Cond, AppError> {
     let mut args: Vec<rusqlite::types::Value> = Vec::new();
     let mut wheres: Vec<String> = Vec::new();
+    let mut c = Cond { ranked: None, wheres: vec![], args: vec![], computed: None, playlist_order: None, empty: false };
 
     // Recherche tolérante (lot A2) : l'index donne les morceaux du plus pertinent au moins
     // pertinent ; la requête garde cet ordre quand aucun tri n'est choisi.
-    let mut ranked = false;
     if !crate::search::words(&q.search).is_empty() {
         let found = crate::search::index(conn)?.search(&q.search).ids;
         if found.is_empty() {
-            return Ok(vec![]);
+            c.empty = true;
+            return Ok(c);
         }
-        sql.push_str(" JOIN json_each(?) je ON je.value = t.id");
-        args.push(serde_json::to_string(&found).unwrap_or_else(|_| "[]".into()).into());
-        ranked = true;
+        c.ranked = Some(serde_json::to_string(&found).unwrap_or_else(|_| "[]".into()));
     }
-    if !q.formats.is_empty() {
-        let marks = vec!["?"; q.formats.len()].join(",");
-        wheres.push(format!("t.format IN ({marks})"));
-        for f in &q.formats {
-            args.push(f.to_lowercase().into());
-        }
+    if skip != "formats" {
+        in_list("lower(t.format)", &q.formats, false, &mut wheres, &mut args);
+        in_list("lower(t.format)", &q.formats_not, true, &mut wheres, &mut args);
     }
     if q.no_cover {
         wheres.push("t.cover_count = 0".into());
     }
-    if q.min_rating > 0 {
+    if q.has_cover {
+        wheres.push("t.cover_count > 0".into());
+    }
+    if q.min_rating > 0 && skip != "rating" {
         wheres.push("t.rating >= ?".into());
         args.push((q.min_rating as i64).into());
     }
@@ -115,26 +223,24 @@ pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
         wheres.push("t.root_id = ?".into());
         args.push(root.into());
     }
-    let mut computed: Option<std::collections::HashSet<i64>> = None;
     if let Some(key) = &q.health {
         match crate::quality::health_sql(key, crate::quality::low_bitrate_setting(conn)) {
             Some(cond) => wheres.push(format!("({cond})")),
             None => {
-                computed = Some(crate::quality::computed_ids(conn, key)?.unwrap_or_default().into_iter().collect());
+                c.computed = Some(crate::quality::computed_ids(conn, key)?.unwrap_or_default().into_iter().collect());
             }
         }
     }
-    let mut playlist_order: Option<i64> = None;
     if let Some(pid) = q.playlist {
         let p = crate::playlists::get(conn, pid)?;
         if p.kind == "smart" {
-            let (cond, a) = crate::playlists::rules_sql(&p.rules.unwrap_or_default())?;
+            let (cond, a) = crate::playlists::rules_sql(conn, &p.rules.unwrap_or_default())?;
             wheres.push(format!("({cond})"));
             args.extend(a);
         } else {
             wheres.push("t.id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = ?)".into());
             args.push(pid.into());
-            playlist_order = Some(pid);
+            c.playlist_order = Some(pid);
         }
     }
     match q.rekordbox.as_deref() {
@@ -147,10 +253,15 @@ pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
         wheres.push("t.id IN (SELECT track_id FROM track_user_tags WHERE tag_id = ?)".into());
         args.push(tag.into());
     }
-    match q.played.as_deref() {
-        Some("never") => wheres.push("t.id NOT IN (SELECT track_id FROM plays)".into()),
-        Some("recent") => wheres.push("t.id IN (SELECT track_id FROM plays WHERE played_at >= date('now', '-30 days'))".into()),
-        _ => {}
+    if skip != "played" {
+        match q.played.as_deref() {
+            Some("never") => wheres.push("t.id NOT IN (SELECT track_id FROM plays)".into()),
+            Some("recent") => wheres.push("t.id IN (SELECT track_id FROM plays WHERE played_at >= date('now', '-30 days'))".into()),
+            _ => {}
+        }
+        if let Some(d) = q.not_played_days {
+            wheres.push(format!("t.id NOT IN (SELECT track_id FROM plays WHERE played_at >= date('now', '-{} days'))", d.max(0)));
+        }
     }
     if let Some((vol, folder)) = &q.folder {
         wheres.push("t.volume_id = ? AND substr(t.rel_path, 1, length(?)) = ?".into());
@@ -159,12 +270,95 @@ pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
         args.push(prefix.clone().into());
         args.push(prefix.into());
     }
-    if !wheres.is_empty() {
-        sql.push_str(" WHERE ");
-        sql.push_str(&wheres.join(" AND "));
+    // ---------- Filtres rapides (lot A4) ----------
+    if skip != "years" {
+        range_sql("t.year", &q.years, &mut wheres, &mut args);
     }
+    if skip != "genres" {
+        // Genre choisi : ses sous-genres compris (arbre du lot A3), sauf si décoché.
+        let with_sub = !q.genre_no_sub;
+        let inc = crate::library::genres::expand(conn, &q.genres, with_sub);
+        let exc = crate::library::genres::expand(conn, &q.genres_not, with_sub);
+        in_list("lower(trim(t.genre))", &inc, false, &mut wheres, &mut args);
+        in_list("lower(trim(t.genre))", &exc, true, &mut wheres, &mut args);
+    }
+    if skip != "languages" {
+        if !q.languages.is_empty() {
+            let parts: Vec<String> = q.languages.iter().map(|_| "(',' || coalesce(t.languages, '') || ',') LIKE ?".to_string()).collect();
+            wheres.push(format!("({})", parts.join(" OR ")));
+            for l in &q.languages {
+                args.push(format!("%,{},%", l.to_lowercase()).into());
+            }
+        }
+        for l in &q.languages_not {
+            wheres.push("(',' || coalesce(t.languages, '') || ',') NOT LIKE ?".into());
+            args.push(format!("%,{},%", l.to_lowercase()).into());
+        }
+    }
+    if skip != "bpm" {
+        range_sql("t.bpm", &q.bpm, &mut wheres, &mut args);
+    }
+    if skip != "keys" && !q.keys.is_empty() {
+        let raw = raw_keys(conn, &q.keys)?;
+        if raw.is_empty() {
+            wheres.push("0".into());
+        } else {
+            let marks = vec!["?"; raw.len()].join(",");
+            wheres.push(format!("t.musical_key IN ({marks})"));
+            args.extend(raw.into_iter().map(Into::into));
+        }
+    }
+    if skip != "energy" {
+        range_sql("(SELECT energy FROM analysis a WHERE a.track_id = t.id)", &q.energy, &mut wheres, &mut args);
+    }
+    if skip != "duration" {
+        range_sql("(t.duration_ms / 1000.0)", &q.duration, &mut wheres, &mut args);
+    }
+    match q.suspect {
+        Some(true) => wheres.push("t.id IN (SELECT track_id FROM quality WHERE verdict IN ('suspect', 'corrupt'))".into()),
+        Some(false) => wheres.push("t.id NOT IN (SELECT track_id FROM quality WHERE verdict IN ('suspect', 'corrupt'))".into()),
+        None => {}
+    }
+    if let Some(d) = q.added_days {
+        wheres.push(format!("coalesce(t.added_at, 0) >= unixepoch() - {} * 86400", d.max(0)));
+    }
+    for (list, not) in [(&q.artists, false), (&q.artists_not, true)] {
+        for a in list {
+            wheres.push(format!("t.id {}IN (SELECT track_id FROM track_artists WHERE name = ? COLLATE NOCASE)", if not { "NOT " } else { "" }));
+            args.push(a.clone().into());
+        }
+    }
+    c.wheres = wheres;
+    c.args = args;
+    Ok(c)
+}
+
+/// Identifiants des morceaux correspondant à la requête, dans l'ordre d'affichage.
+pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
+    let c = conditions(conn, q, "")?;
+    if c.empty {
+        return Ok(vec![]);
+    }
+    let mut sql = String::from("SELECT t.id FROM tracks t");
+    let mut args: Vec<rusqlite::types::Value> = Vec::new();
+    let ranked = c.ranked.is_some();
+    if let Some(r) = c.ranked {
+        sql.push_str(" JOIN json_each(?) je ON je.value = t.id");
+        args.push(r.into());
+    }
+    if !c.wheres.is_empty() {
+        sql.push_str(" WHERE ");
+        sql.push_str(&c.wheres.join(" AND "));
+    }
+    args.extend(c.args);
     let mut order: Vec<String> = Vec::new();
     for k in &q.sort {
+        // Tri aléatoire, stable pour une même graine (« random:1234 »).
+        if let Some(seed) = k.field.strip_prefix("random") {
+            let seed: i64 = seed.trim_start_matches(':').parse().unwrap_or(7);
+            order.push(format!("((t.id * 2654435761 + {}) % 4294967291)", seed.rem_euclid(1_000_000_007)));
+            continue;
+        }
         if let Some(col) = sort_column(&k.field) {
             let bare = col.split(' ').next().unwrap_or(col);
             // Valeurs vides toujours en fin de liste (sous-requêtes : pas de découpage).
@@ -180,7 +374,7 @@ pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
         order.push("je.key".into());
     }
     if order.is_empty() {
-        if let Some(pid) = playlist_order {
+        if let Some(pid) = c.playlist_order {
             // Playlist : dans l'ordre où les morceaux y ont été ajoutés.
             order.push(format!("(SELECT position FROM playlist_tracks WHERE playlist_id = {pid} AND track_id = t.id)"));
         }
@@ -194,10 +388,93 @@ pub fn ids(conn: &Connection, q: &Query) -> Result<Vec<i64>, AppError> {
 
     let mut stmt = conn.prepare(&sql)?;
     let mut rows = stmt.query_map(params_from_iter(args.iter()), |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
-    if let Some(set) = computed {
+    if let Some(set) = c.computed {
         rows.retain(|id| set.contains(id));
     }
     Ok(rows)
+}
+
+/// Une valeur d'un filtre et son nombre de morceaux.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Facet {
+    pub value: String,
+    pub count: i64,
+}
+
+/// Compteurs des filtres rapides : pour chaque filtre, le nombre de morceaux de chaque valeur
+/// selon les autres filtres actifs.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Facets {
+    pub years: Vec<Facet>,
+    pub genres: Vec<Facet>,
+    pub languages: Vec<Facet>,
+    pub formats: Vec<Facet>,
+    pub keys: Vec<Facet>,
+    pub rating: Vec<Facet>,
+    pub energy: Vec<Facet>,
+}
+
+fn facet(conn: &Connection, q: &Query, skip: &str, expr: &str) -> Result<Vec<(Option<String>, i64)>, AppError> {
+    let c = conditions(conn, q, skip)?;
+    if c.empty {
+        return Ok(vec![]);
+    }
+    let mut sql = format!("SELECT CAST({expr} AS TEXT), count(*) FROM tracks t");
+    let mut args: Vec<rusqlite::types::Value> = Vec::new();
+    if let Some(r) = c.ranked {
+        sql.push_str(" JOIN json_each(?) je ON je.value = t.id");
+        args.push(r.into());
+    }
+    if !c.wheres.is_empty() {
+        sql.push_str(" WHERE ");
+        sql.push_str(&c.wheres.join(" AND "));
+    }
+    args.extend(c.args);
+    sql.push_str(&format!(" GROUP BY CAST({expr} AS TEXT) COLLATE NOCASE"));
+    let mut st = conn.prepare(&sql)?;
+    let rows = st.query_map(params_from_iter(args.iter()), |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+fn sorted(m: HashMap<String, i64>) -> Vec<Facet> {
+    let mut v: Vec<Facet> = m.into_iter().map(|(value, count)| Facet { value, count }).collect();
+    v.sort_by(|a, b| b.count.cmp(&a.count).then(a.value.cmp(&b.value)));
+    v
+}
+
+pub fn facets(conn: &Connection, q: &Query) -> Result<Facets, AppError> {
+    let plain = |skip: &str, expr: &str| -> Result<Vec<Facet>, AppError> {
+        let mut m: HashMap<String, i64> = HashMap::new();
+        for (v, n) in facet(conn, q, skip, expr)? {
+            if let Some(v) = v.filter(|v| !v.trim().is_empty()) {
+                *m.entry(v.trim().to_string()).or_default() += n;
+            }
+        }
+        Ok(sorted(m))
+    };
+    let mut f = Facets {
+        years: plain("years", "t.year")?,
+        genres: plain("genres", "trim(t.genre)")?,
+        formats: plain("formats", "lower(t.format)")?,
+        rating: plain("rating", "t.rating")?,
+        energy: plain("energy", "(SELECT energy FROM analysis a WHERE a.track_id = t.id)")?,
+        ..Default::default()
+    };
+    let mut langs: HashMap<String, i64> = HashMap::new();
+    for (v, n) in facet(conn, q, "languages", "t.languages")? {
+        for l in v.unwrap_or_default().split(',').map(str::trim).filter(|l| !l.is_empty()) {
+            *langs.entry(l.to_lowercase()).or_default() += n;
+        }
+    }
+    f.languages = sorted(langs);
+    let mut keys: HashMap<String, i64> = HashMap::new();
+    for (v, n) in facet(conn, q, "keys", "t.musical_key")? {
+        if let Some(c) = v.as_deref().and_then(camelot_of) {
+            *keys.entry(c).or_default() += n;
+        }
+    }
+    f.keys = sorted(keys);
+    Ok(f)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -247,6 +524,35 @@ pub struct TrackRow {
     /// Nom latin (lot A2) et son origine : « auto », « musicbrainz » ou « manual ».
     pub latin: Option<String>,
     pub latin_source: Option<String>,
+    /// Langues du morceau (lot A4), codes ISO 639-1.
+    pub languages: Vec<String>,
+    /// Date d'ajout à la bibliothèque (secondes).
+    pub added_at: Option<i64>,
+}
+
+/// Langues d'un morceau, saisies à la main ou en lot (jamais devinées) : « set » remplace,
+/// « add » ajoute, « remove » retire.
+pub fn set_languages(conn: &Connection, ids: &[i64], langs: &[String], mode: &str) -> Result<usize, AppError> {
+    let clean: Vec<String> = langs.iter().map(|l| l.trim().to_lowercase()).filter(|l| l.len() >= 2 && l.len() <= 3 && l.chars().all(|c| c.is_ascii_alphabetic())).collect();
+    let mut n = 0;
+    for &id in ids {
+        let cur: Option<String> = conn.query_row("SELECT languages FROM tracks WHERE id = ?1", [id], |r| r.get(0)).optional()?.flatten();
+        let mut set: Vec<String> = cur.unwrap_or_default().split(',').filter(|x| !x.is_empty()).map(String::from).collect();
+        match mode {
+            "add" => {
+                for l in &clean {
+                    if !set.contains(l) {
+                        set.push(l.clone());
+                    }
+                }
+            }
+            "remove" => set.retain(|l| !clean.contains(l)),
+            _ => set = clean.clone(),
+        }
+        let v = if set.is_empty() { None } else { Some(set.join(",")) };
+        n += conn.execute("UPDATE tracks SET languages = ?2, languages_at = unixepoch() WHERE id = ?1", rusqlite::params![id, v])?;
+    }
+    Ok(n)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -274,7 +580,7 @@ pub fn rows(conn: &Connection, ids: &[i64], mounts: &HashMap<i64, PathBuf>) -> R
                 (SELECT max(played_at) FROM plays p WHERE p.track_id = t.id),
                 (SELECT lufs FROM loudness l WHERE l.track_id = t.id),
                 (SELECT energy FROM analysis a WHERE a.track_id = t.id),
-                t.latin, t.latin_source
+                t.latin, t.latin_source, t.languages, t.added_at
          FROM tracks t JOIN volumes v ON v.id = t.volume_id WHERE t.id IN ({marks})"
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -324,6 +630,8 @@ pub fn rows(conn: &Connection, ids: &[i64], mounts: &HashMap<i64, PathBuf>) -> R
             energy: r.get(32)?,
             latin: r.get(33)?,
             latin_source: r.get(34)?,
+            languages: r.get::<_, Option<String>>(35)?.map(|l| l.split(',').filter(|x| !x.is_empty()).map(String::from).collect()).unwrap_or_default(),
+            added_at: r.get(36)?,
         })
     })?;
     for row in iter {
@@ -473,4 +781,93 @@ mod tests {
         assert_eq!(page.len(), 200);
     }
 
+
+    /// Bibliothèque de filtres : (genre, année, note, langue, tonalité).
+    fn filtres_db() -> Connection {
+        let c = open_in_memory().unwrap();
+        c.execute("INSERT INTO volumes (id, uid, label) VALUES (1, 'v', 'v')", []).unwrap();
+        let rows = [
+            ("House", 2012, 4, "fr", "8A"),
+            ("Deep House", 2014, 5, "fr", "9A"),
+            ("Tech House", 2011, 4, "en", "8A"),
+            ("Afro House", 2016, 5, "fr", "8A"),
+            ("House", 2013, 2, "fr", "3B"),
+            ("Hip-Hop", 2012, 5, "fr", "8A"),
+            ("Techno", 2010, 4, "", "8B"),
+        ];
+        for (i, (g, y, r, l, k)) in rows.iter().enumerate() {
+            c.execute(
+                "INSERT INTO tracks (volume_id, rel_path, file_name, format, genre, year, rating, languages, musical_key)
+                 VALUES (1, ?1, ?1, 'mp3', ?2, ?3, ?4, nullif(?5, ''), ?6)",
+                rusqlite::params![format!("f{i}.mp3"), g, y, r, l, k],
+            )
+            .unwrap();
+        }
+        for (g, p) in [("Deep House", "House"), ("Tech House", "House"), ("Afro House", "House")] {
+            crate::library::genres::set_parent(&c, g, Some(p)).unwrap();
+        }
+        c
+    }
+
+    #[test]
+    fn filtres_rapides_combines() {
+        let c = filtres_db();
+        let range = |a: f64, b: f64| Some(Range { min: Some(a), max: Some(b) });
+        // Années 2010-2015, House (sous-genres compris), 4 étoiles ou plus.
+        let q = Query { years: range(2010.0, 2015.0), genres: vec!["House".into()], min_rating: 4, ..Default::default() };
+        assert_eq!(ids(&c, &q).unwrap().len(), 3, "House 2012, Deep House 2014, Tech House 2011");
+        // Sans les sous-genres : seulement House.
+        let q2 = Query { genre_no_sub: true, ..q.clone() };
+        assert_eq!(ids(&c, &q2).unwrap().len(), 1);
+        // Genre sauf Hip-Hop.
+        let q3 = Query { genres_not: vec!["Hip-Hop".into()], ..Default::default() };
+        assert_eq!(ids(&c, &q3).unwrap().len(), 6);
+        // Langue, tonalité Camelot, valeurs d'un même filtre en OU.
+        let q4 = Query { languages: vec!["fr".into()], keys: vec!["8A".into(), "9A".into()], ..Default::default() };
+        assert_eq!(ids(&c, &q4).unwrap().len(), 4);
+        // Compteurs : chaque filtre compté selon les autres.
+        let f = facets(&c, &q).unwrap();
+        let years: Vec<&str> = f.years.iter().map(|x| x.value.as_str()).collect();
+        assert!(years.contains(&"2016") && !years.contains(&"2013"), "les années comptent selon les autres filtres (note 4+)");
+        assert!(f.genres.iter().any(|g| g.value == "Hip-Hop"), "le filtre Genre compte aussi les genres non choisis");
+        assert_eq!(f.languages.iter().find(|l| l.value == "fr").map(|l| l.count), Some(2));
+        // Langues en lot.
+        set_languages(&c, &[7], &["es".into(), "EN".into()], "set").unwrap();
+        assert_eq!(ids(&c, &Query { languages: vec!["es".into()], ..Default::default() }).unwrap(), vec![7]);
+    }
+
+    #[test]
+    fn filtre_enregistre_mis_a_jour() {
+        let c = filtres_db();
+        let q = Query { genres: vec!["House".into()], min_rating: 4, ..Default::default() };
+        let rules = crate::playlists::Rules { match_all: true, rules: vec![crate::playlists::Rule { field: "filters".into(), op: "is".into(), value: serde_json::to_string(&q).unwrap() }] };
+        let pid = crate::playlists::create(&c, "House 4+", Some(&rules)).unwrap();
+        let p = crate::playlists::get(&c, pid).unwrap();
+        assert_eq!(crate::playlists::track_ids(&c, &p).unwrap().len(), 4);
+        c.execute("INSERT INTO tracks (volume_id, rel_path, file_name, format, genre, rating) VALUES (1, 'n.mp3', 'n.mp3', 'mp3', 'Deep House', 5)", []).unwrap();
+        assert_eq!(crate::playlists::track_ids(&c, &p).unwrap().len(), 5, "un nouveau morceau qui correspond entre tout seul");
+    }
+
+    #[test]
+    fn filtres_rapides_sur_100000_morceaux() {
+        let mut conn = open_in_memory().unwrap();
+        fill_fast(&mut conn, 100_000);
+        conn.execute("UPDATE tracks SET year = 2000 + (id % 25), bpm = 110 + (id % 30), languages = CASE WHEN id % 3 = 0 THEN 'fr' ELSE 'en' END", []).unwrap();
+        let q = Query {
+            years: Some(Range { min: Some(2010.0), max: Some(2015.0) }),
+            genres: vec!["Techno".into()],
+            min_rating: 3,
+            languages: vec!["fr".into()],
+            bpm: Some(Range { min: Some(120.0), max: Some(130.0) }),
+            ..Default::default()
+        };
+        let t = Instant::now();
+        let r = ids(&conn, &q).unwrap();
+        let elapsed = t.elapsed();
+        assert!(!r.is_empty());
+        eprintln!("filtres sur 100 000 morceaux : {elapsed:?}");
+        if !cfg!(debug_assertions) {
+            assert!(elapsed.as_millis() < 200, "{elapsed:?}");
+        }
+    }
 }

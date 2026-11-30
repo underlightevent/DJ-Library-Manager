@@ -31,7 +31,97 @@ export interface LibraryQuery {
   /** Historique de jeu : « never » ou « recent » (30 jours). */
   played: string | null;
   sort: SortKey[];
+  // ---------- Filtres rapides (lot A4) ----------
+  years?: Range | null;
+  genres?: string[];
+  genresNot?: string[];
+  /** Décoche « Inclure les sous-genres ». */
+  genreNoSub?: boolean;
+  languages?: string[];
+  languagesNot?: string[];
+  bpm?: Range | null;
+  /** Clés Camelot. */
+  keys?: string[];
+  energy?: Range | null;
+  /** Secondes. */
+  duration?: Range | null;
+  formatsNot?: string[];
+  hasCover?: boolean;
+  suspect?: boolean | null;
+  addedDays?: number | null;
+  notPlayedDays?: number | null;
+  artists?: string[];
+  artistsNot?: string[];
 }
+
+export interface Range {
+  min: number | null;
+  max: number | null;
+}
+
+export interface Facet {
+  value: string;
+  count: number;
+}
+
+/** Compteurs des filtres rapides : chaque valeur, selon les autres filtres actifs. */
+export interface Facets {
+  years: Facet[];
+  genres: Facet[];
+  languages: Facet[];
+  formats: Facet[];
+  keys: Facet[];
+  rating: Facet[];
+  energy: Facet[];
+}
+
+/** Filtres rapides actifs (pour « Tout effacer » et « Enregistrer »). */
+export function quickFiltersActive(q: LibraryQuery): boolean {
+  return !!(
+    q.years ||
+    q.genres?.length ||
+    q.genresNot?.length ||
+    q.languages?.length ||
+    q.languagesNot?.length ||
+    q.bpm ||
+    q.keys?.length ||
+    q.energy ||
+    q.duration ||
+    q.formatsNot?.length ||
+    q.hasCover ||
+    q.suspect != null ||
+    q.addedDays != null ||
+    q.notPlayedDays != null ||
+    q.artists?.length ||
+    q.artistsNot?.length
+  );
+}
+
+export const clearedQuickFilters: Partial<LibraryQuery> = {
+  years: null,
+  genres: [],
+  genresNot: [],
+  genreNoSub: false,
+  languages: [],
+  languagesNot: [],
+  bpm: null,
+  keys: [],
+  energy: null,
+  duration: null,
+  formatsNot: [],
+  hasCover: false,
+  suspect: null,
+  addedDays: null,
+  notPlayedDays: null,
+  artists: [],
+  artistsNot: [],
+  formats: [],
+  noCover: false,
+  minRating: 0,
+  status: null,
+  tag: null,
+  played: null,
+};
 
 export const emptyQuery: LibraryQuery = {
   search: "",
@@ -94,6 +184,10 @@ export interface TrackRow {
   /** Nom latin (lot A2) et son origine. */
   latin: string | null;
   latinSource: "auto" | "musicbrainz" | "manual" | null;
+  /** Langues (codes ISO 639-1), lot A4. */
+  languages: string[];
+  /** Date d'ajout (secondes). */
+  addedAt: number | null;
 }
 
 export interface RootInfo {
@@ -170,6 +264,8 @@ const previewRows: TrackRow[] = Array.from({ length: previewCount }, (_, i) => (
   energy: 1 + (i % 10),
   latin: null,
   latinSource: null,
+  languages: i % 3 === 0 ? ["fr"] : i % 3 === 1 ? ["en"] : [],
+  addedAt: 1_760_000_000 + i * 3600,
 }));
 // Aperçu : un morceau en cyrillique, pour voir le nom latin.
 if (previewRows[4]) Object.assign(previewRows[4], { title: "Группа крови", mainArtist: "Кино", artists: ["Кино"], latin: "Kino – Gruppa krovi", latinSource: "auto" });
@@ -182,7 +278,12 @@ export async function libraryQuery(query: LibraryQuery): Promise<number[]> {
         (!s || `${r.title} ${r.mainArtist} ${r.genre}`.toLowerCase().includes(s)) &&
         (query.formats.length === 0 || query.formats.includes(r.format)) &&
         (!query.noCover || r.coverCount === 0) &&
-        r.rating >= query.minRating,
+        r.rating >= query.minRating &&
+        (!query.years || ((query.years.min == null || (r.year ?? 0) >= query.years.min) && (query.years.max == null || (r.year ?? 0) <= query.years.max))) &&
+        (!query.genres?.length || query.genres.some((g) => r.genre?.toLowerCase().includes(g.toLowerCase()))) &&
+        (!query.genresNot?.length || !query.genresNot.some((g) => r.genre?.toLowerCase().includes(g.toLowerCase()))) &&
+        (!query.languages?.length || query.languages.some((l) => r.languages.includes(l))) &&
+        (!query.bpm || ((query.bpm.min == null || (r.bpm ?? 0) >= query.bpm.min) && (query.bpm.max == null || (r.bpm ?? 0) <= query.bpm.max))),
     );
     const k = query.sort[0];
     if (k) {
@@ -219,6 +320,42 @@ export interface LatinReport {
 export async function latinGenerate(ids: number[]): Promise<LatinReport> {
   if (!inTauri) return { musicbrainz: 0, automatic: ids.length };
   return invoke<LatinReport>("latin_generate", { ids });
+}
+
+function countBy(rows: TrackRow[], get: (r: TrackRow) => (string | number | null)[]): Facet[] {
+  const m = new Map<string, number>();
+  for (const r of rows) for (const v of get(r)) if (v != null && v !== "") m.set(String(v), (m.get(String(v)) ?? 0) + 1);
+  return [...m.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+}
+
+export async function libraryFacets(query: LibraryQuery): Promise<Facets> {
+  if (!inTauri) {
+    const ids = new Set(await libraryQuery(query));
+    const rows = previewRows.filter((r) => ids.has(r.id));
+    return {
+      years: countBy(rows, (r) => [r.year]),
+      genres: countBy(rows, (r) => [r.genre]),
+      languages: countBy(rows, (r) => r.languages),
+      formats: countBy(rows, (r) => [r.format]),
+      keys: countBy(rows, (r) => [r.key === "Am" ? "8A" : r.key === "C" ? "8B" : r.key === "F#m" ? "11A" : "5B"]),
+      rating: countBy(rows, (r) => [r.rating]),
+      energy: countBy(rows, (r) => [r.energy]),
+    };
+  }
+  return invoke<Facets>("library_facets", { query });
+}
+
+/** Langues des morceaux : « set » remplace, « add » ajoute, « remove » retire. */
+export async function tracksSetLanguages(ids: number[], languages: string[], mode: "set" | "add" | "remove"): Promise<number> {
+  if (!inTauri) {
+    for (const id of ids) {
+      const r = previewRows[id - 1];
+      if (!r) continue;
+      r.languages = mode === "set" ? [...languages] : mode === "add" ? [...new Set([...r.languages, ...languages])] : r.languages.filter((l) => !languages.includes(l));
+    }
+    return ids.length;
+  }
+  return invoke<number>("tracks_set_languages", { ids, languages, mode });
 }
 
 export async function libraryRows(ids: number[]): Promise<TrackRow[]> {

@@ -450,6 +450,14 @@ const MIGRATIONS: &[&str] = &[
           OR OLD.album IS NOT NEW.album OR OLD.genre IS NOT NEW.genre OR OLD.file_name IS NOT NEW.file_name
           OR OLD.latin IS NOT NEW.latin
         BEGIN INSERT INTO search_log (track_id) VALUES (NEW.id); END;",
+    // 19 — Filtres rapides (lot A4) : langues du morceau (codes ISO séparés par des virgules,
+    // jamais devinées) et leur date (partage) ; date d'ajout à la bibliothèque.
+    "ALTER TABLE tracks ADD COLUMN languages TEXT;
+    ALTER TABLE tracks ADD COLUMN languages_at INTEGER;
+    ALTER TABLE tracks ADD COLUMN added_at INTEGER;
+    UPDATE tracks SET added_at = coalesce(indexed_at, unixepoch());
+    CREATE TRIGGER tracks_added AFTER INSERT ON tracks WHEN NEW.added_at IS NULL
+        BEGIN UPDATE tracks SET added_at = unixepoch() WHERE id = NEW.id; END;",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

@@ -461,6 +461,30 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Filtres rapides
+
+Sous la barre « Trier par », une ligne de **puces** affine la liste en quelques clics. Cliquez sur une puce pour ouvrir ses choix ; le petit × la retire.
+
+| Puce | Ce qu'elle propose |
+| --- | --- |
+| Année | décennies (70s, 80s, 90s, 2000s…), plage de / à, années une par une |
+| Genre | l'arbre des genres (Réglages › Genres), cases à cocher ; « Inclure les sous-genres » coché par défaut |
+| Langue | langues présentes dans la bibliothèque et langues courantes |
+| Note | au moins n étoiles |
+| BPM, Énergie, Durée | plage de / à (énergie de 1 à 10, durée en minutes) |
+| Tonalité | roue Camelot (1A à 12B) et « Compatibles avec » (même clé, ±1, relative A/B) |
+| Format | WAV, AIFF, FLAC, MP3… ; qualité suspecte ou non |
+| Ajout | ajoutés depuis 1, 7, 30, 90 ou 365 jours |
+| Joué | jamais joué, joué récemment, pas joué depuis 30, 90, 180 ou 365 jours |
+| Divers | dans Rekordbox ou non, avec ou sans pochette |
+
+- Chaque valeur affiche son **nombre de morceaux**, recalculé selon les autres filtres actifs.
+- Entre filtres différents : tous doivent être vrais (ET). Entre valeurs d'un même filtre : l'une ou l'autre (OU). Le bouton ⊘ d'une valeur l'**exclut** (« Genre sauf Hip-Hop »).
+- **Tout effacer** retire tous les filtres ; **Enregistrer** crée un **filtre intelligent** (Playlists et filtres) avec ces filtres et la recherche : il se met à jour tout seul quand un morceau correspond.
+- **Trier par** propose aussi Année, Genre, Langue, BPM et Aléatoire ; Maj + clic sur les en-têtes trie sur plusieurs niveaux.
+
+**Langues d'un morceau.** Dans le panneau de détail, ligne **Langues** : « + » ajoute une langue, × la retire. Pour plusieurs morceaux : **… › Langues…** (ajouter, retirer ou remplacer). Les langues ne sont jamais devinées : quand des paroles ont été trouvées en ligne, leur langue est seulement **proposée** (« Paroles trouvées en anglais. Ajouter cette langue »). Elles restent dans l'application (rien n'est écrit dans les fichiers) et suivent sur vos autres ordinateurs avec la bibliothèque partagée.
+
 ## Rechercher dans la bibliothèque
 
 La case de recherche (**Ctrl+F**) cherche dans le titre, la version, les artistes, l'album, le genre, le nom du fichier et le nom latin. Les résultats arrivent pendant la frappe, les plus pertinents en premier : mot exact, puis début de mot, puis mot approché ; le titre et l'artiste comptent plus que l'album ou le genre. Elle pardonne :

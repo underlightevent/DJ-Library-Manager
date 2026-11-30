@@ -44,6 +44,7 @@ import { CleanDialog, ParseDialog } from "./components/TagsPreviewDialog";
 import { DEFAULT_TEMPLATE, renamePreview, type CleanRules, type SavedTemplate } from "./core/rename";
 import { OtherView } from "./components/MainView";
 import { LibraryView } from "./components/LibraryView";
+import { LanguagesDialog } from "./components/LanguagesEdit";
 import { FoldersView } from "./components/FoldersView";
 import { DetailPanel } from "./components/DetailPanel";
 import { PlayerBar, type PlayModes } from "./components/PlayerBar";
@@ -478,6 +479,7 @@ export default function App() {
   }, []);
   // Propositions de rattachement de genres à valider (lot A3) : badge sur Réglages.
   const [genreProps, setGenreProps] = useState(0);
+  const [languagesIds, setLanguagesIds] = useState<number[] | null>(null);
   useEffect(() => {
     const refresh = () => void genreProposals().then((p) => setGenreProps(p.length)).catch(() => {});
     refresh();
@@ -595,6 +597,7 @@ export default function App() {
     { id: "tags", label: t("actions.tags"), disabled: selection.size === 0, run: () => setTagsRows(selectedRows) },
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
+    { id: "languages", label: t("actions.languages"), disabled: selection.size === 0, run: () => setLanguagesIds([...selection]) },
     {
       id: "latin",
       label: t("actions.latin"),
@@ -1014,6 +1017,7 @@ export default function App() {
               onAddFolder={() => void addFolder()}
               density={density}
               keyNotation={keyNotation}
+              onToast={toast.show}
             />
           ) : view === "folders" ? (
             <FoldersView roots={lib.roots} onAddFolder={() => void addFolder()} onChanged={() => void lib.refresh()} onToast={toast.show} />
@@ -1294,6 +1298,9 @@ export default function App() {
             { ...moreActions.find((a) => a.id === "quarantine")!, danger: true },
           ]}
         />
+      )}
+      {languagesIds && (
+        <LanguagesDialog ids={languagesIds} onClose={() => setLanguagesIds(null)} onDone={(n) => toast.show(t("languages.done", { count: n }))} />
       )}
       {prepDialog?.kind === "similar" && prepDialog.row && (
         <SimilarDialog id={prepDialog.row.id} onClose={() => setPrepDialog(null)} onPlay={(id) => void playTrack(id)} onToast={toast.show} />

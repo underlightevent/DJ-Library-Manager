@@ -119,7 +119,12 @@
       "recent": "Ajoutés récemment",
       "artist": "Artiste principal",
       "title": "Titre",
-      "custom": "Colonnes du tableau"
+      "custom": "Colonnes du tableau",
+      "year": "Année (récents d'abord)",
+      "genre": "Genre",
+      "language": "Langue",
+      "bpm": "BPM",
+      "random": "Aléatoire"
     },
     "tag": "Étiquette",
     "anyTag": "Toutes",
@@ -359,7 +364,19 @@
   },
   "languages": {
     "fr": "Français",
-    "en": "English"
+    "en": "English",
+    "label": "Langues",
+    "add": "Ajouter une langue",
+    "choose": "Choisir…",
+    "remove": "Retirer {{name}}",
+    "suggest": "Paroles trouvées en {{name}}.",
+    "apply": "Ajouter cette langue",
+    "dialogTitle": "Langues de {{count}} morceau(x)",
+    "dialogHint": "Cochez des langues, puis ajoutez-les, retirez-les ou remplacez les langues des morceaux choisis (sans rien cocher, « Remplacer » les efface). Rien n'est écrit dans les fichiers.",
+    "addMode": "Ajouter",
+    "removeMode": "Retirer",
+    "setMode": "Remplacer",
+    "done": "Langues mises à jour pour {{count}} morceau(x)."
   },
   "errors": {
     "title": "Un problème est survenu",
@@ -478,7 +495,8 @@
     "bpmTap": "Taper le BPM du morceau en lecture…",
     "analyzeAll": "Analyser…",
     "exportTo": "Exporter vers…",
-    "latin": "Générer les noms latins"
+    "latin": "Générer les noms latins",
+    "languages": "Langues…"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -1009,7 +1027,8 @@
     "newName": "Nom de la nouvelle playlist",
     "createWith": "Créer",
     "created_one": "Playlist « {{name}} » créée avec {{count}} morceau.",
-    "created_other": "Playlist « {{name}} » créée avec {{count}} morceaux."
+    "created_other": "Playlist « {{name}} » créée avec {{count}} morceaux.",
+    "savedFilters": "Filtres rapides enregistrés depuis la bibliothèque"
   },
   "rekordbox": {
     "intro": "L'application ne touche jamais à la base de Rekordbox : elle passe par le fichier XML officiel. Importez votre collection pour savoir quels morceaux sont dans Rekordbox (badge « RB ») et les protéger.",
@@ -2392,7 +2411,8 @@
         "stems": "Sépare les pistes du morceau sélectionné.",
         "usbcheck": "Contrôle une clé USB avant une soirée.",
         "bpmtap": "Ouvre l'outil BPM pour taper le tempo.",
-        "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier."
+        "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier.",
+        "languages": "Ajoute, retire ou remplace les langues des morceaux choisis."
       }
     },
     "title": "Raccourcis clavier",
@@ -2502,5 +2522,44 @@
     "exported": "Arbre des genres exporté.",
     "imported": "{{count}} rattachement(s) importé(s).",
     "badFile": "Ce fichier n'est pas un arbre de genres exporté par l'application."
+  },
+  "quickFilters": {
+    "title": "Filtres rapides",
+    "year": "Année",
+    "decade": "{{d}}s",
+    "from": "De",
+    "to": "à",
+    "genre": "Genre",
+    "searchGenre": "Chercher un genre",
+    "includeSub": "Inclure les sous-genres",
+    "language": "Langue",
+    "languageHint": "Les langues se saisissent dans le détail d'un morceau ou en lot (… › Langues…).",
+    "rating": "Note",
+    "atLeast": "{{stars}} ou plus",
+    "key": "Tonalité",
+    "compatibleWith": "Compatibles avec",
+    "energy": "Énergie",
+    "duration": "Durée",
+    "quality": "Format",
+    "suspectOnly": "qualité suspecte",
+    "notSuspect": "qualité non suspecte",
+    "added": "Ajout",
+    "addedLabel": "Ajoutés depuis {{n}} jour(s)",
+    "notPlayedSince": "Pas joués depuis {{n}} jours",
+    "misc": "Divers",
+    "miscHint": "La provenance, le marqueur « explicite » et les champs personnalisés n'existent pas encore dans la bibliothèque.",
+    "inRekordbox": "Dans Rekordbox",
+    "notInRekordbox": "Pas dans Rekordbox",
+    "withCover": "Avec pochette",
+    "except": "sauf",
+    "exclude": "Exclure {{name}}",
+    "none": "Aucune valeur.",
+    "clearOne": "Retirer ce filtre",
+    "clearAll": "Tout effacer",
+    "save": "Enregistrer",
+    "saveHint": "Crée un filtre intelligent avec ces filtres : il se met à jour tout seul",
+    "saveName": "Nom du filtre intelligent",
+    "saveDefault": "Mon filtre",
+    "saved": "Filtre intelligent « {{name}} » créé (Playlists et filtres)."
   }
 }

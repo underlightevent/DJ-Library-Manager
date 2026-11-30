@@ -5,8 +5,8 @@ import { librarySuggest, onEvent } from "../core/library";
 import { FolderPlus, SearchX, Unplug } from "lucide-react";
 import type { LibraryQuery, RootInfo, SortKey, TrackRow, VolumeStatus } from "../core/library";
 import { TrackTable } from "./table/TrackTable";
+import { QuickFilters } from "./QuickFilters";
 
-const FORMATS = ["wav", "mp3", "flac", "aiff", "m4a"];
 
 /** Tris proposés dans la barre de filtres (le tableau permet aussi de cliquer sur les colonnes). */
 const SORT_PRESETS: Record<string, SortKey[]> = {
@@ -27,6 +27,20 @@ const SORT_PRESETS: Record<string, SortKey[]> = {
     { field: "title", desc: false },
   ],
   title: [{ field: "title", desc: false }],
+  year: [
+    { field: "year", desc: true },
+    { field: "mainArtist", desc: false },
+  ],
+  genre: [
+    { field: "genre", desc: false },
+    { field: "mainArtist", desc: false },
+  ],
+  language: [
+    { field: "language", desc: false },
+    { field: "mainArtist", desc: false },
+  ],
+  bpm: [{ field: "bpm", desc: false }],
+  random: [{ field: "random:1", desc: false }],
 };
 
 const sameSort = (a: SortKey[], b: SortKey[]) =>
@@ -53,6 +67,7 @@ interface Props {
   revealId: number | null;
   density: "compact" | "comfortable";
   keyNotation: "camelot" | "musical";
+  onToast?: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 }
 
 export function LibraryView(p: Props) {
@@ -103,9 +118,7 @@ export function LibraryView(p: Props) {
     );
   }
 
-  const filtersActive = query.formats.length > 0 || query.noCover || query.minRating > 0 || query.status != null || query.tag != null || query.played != null;
-  const toggleFormat = (f: string) =>
-    set({ formats: query.formats.includes(f) ? query.formats.filter((x) => x !== f) : [...query.formats, f] });
+  const filtersActive = query.status != null || query.tag != null;
 
   return (
     <div className="library">
@@ -137,15 +150,6 @@ export function LibraryView(p: Props) {
             {t("library.folderFilter", { name: query.folder[1].split("/").pop() || "/" })} ×
           </button>
         )}
-        {FORMATS.map((f) => (
-          <button key={f} className="chip" aria-pressed={query.formats.includes(f)} onClick={() => toggleFormat(f)}>
-            {f.toUpperCase()}
-          </button>
-        ))}
-        <span className="chip-sep" />
-        <button className="chip" aria-pressed={query.noCover} onClick={() => set({ noCover: !query.noCover })}>
-          {t("library.noCover")}
-        </button>
         <button
           className="chip"
           aria-pressed={query.status === "problems"}
@@ -153,16 +157,6 @@ export function LibraryView(p: Props) {
         >
           {t("library.problems")}
         </button>
-        <label className="chip-select">
-          {t("library.minRating")}
-          <select value={query.minRating} onChange={(e) => set({ minRating: Number(e.target.value) })}>
-            {[0, 1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n === 0 ? t("library.anyRating") : "★".repeat(n)}
-              </option>
-            ))}
-          </select>
-        </label>
         {tags.length > 0 && (
           <label className="chip-select">
             {t("library.tag")}
@@ -175,25 +169,20 @@ export function LibraryView(p: Props) {
           </label>
         )}
         <label className="chip-select">
-          {t("library.played")}
-          <select value={query.played ?? ""} onChange={(e) => set({ played: e.target.value || null })}>
-            <option value="">{t("library.playedAny")}</option>
-            <option value="never">{t("library.playedNever")}</option>
-            <option value="recent">{t("library.playedRecent")}</option>
-          </select>
-        </label>
-        <label className="chip-select">
           {t("library.sortBy")}
           <select
-            value={Object.keys(SORT_PRESETS).find((k) => sameSort(SORT_PRESETS[k], query.sort)) ?? "custom"}
-            onChange={(e) => SORT_PRESETS[e.target.value] && set({ sort: SORT_PRESETS[e.target.value] })}
+            value={query.sort[0]?.field.startsWith("random") ? "random" : (Object.keys(SORT_PRESETS).find((k) => sameSort(SORT_PRESETS[k], query.sort)) ?? "custom")}
+            onChange={(e) =>
+              SORT_PRESETS[e.target.value] &&
+              set({ sort: e.target.value === "random" ? [{ field: `random:${Math.floor(Math.random() * 1e6)}`, desc: false }] : SORT_PRESETS[e.target.value] })
+            }
           >
             {Object.keys(SORT_PRESETS).map((k) => (
               <option key={k} value={k}>
                 {t(`library.sort.${k}`)}
               </option>
             ))}
-            {!Object.values(SORT_PRESETS).some((s) => sameSort(s, query.sort)) && (
+            {!query.sort[0]?.field.startsWith("random") && !Object.values(SORT_PRESETS).some((s) => sameSort(s, query.sort)) && (
               <option value="custom">{t("library.sort.custom")}</option>
             )}
           </select>
@@ -209,6 +198,7 @@ export function LibraryView(p: Props) {
         </span>
       </div>
 
+      <QuickFilters query={query} onChange={set} onToast={p.onToast} />
       {suggestion && (
         <p className="did-you-mean" role="status">
           {t("library.didYouMean")}{" "}

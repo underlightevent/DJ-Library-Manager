@@ -5021,3 +5021,121 @@ section > .folder-actions > .text-input {
   justify-content: space-between;
   gap: var(--space-2);
 }
+
+/* Lot A4 : filtres rapides */
+.quick-filters {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.qf {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.qf-clear {
+  margin-left: -6px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.qf-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  width: 300px;
+  max-height: 420px;
+  overflow: auto;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.qf-values {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.qf-values li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.qf-values li label {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.qf-values li.excluded label span {
+  text-decoration: line-through;
+  color: var(--color-error, #c0392b);
+}
+.qf-values.compact li {
+  justify-content: space-between;
+}
+.qf-decades,
+.qf-wheel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.qf-range {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+.qf-range label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.qf-range input {
+  width: 90px;
+}
+.qf-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.languages-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-2);
+}
+.languages-line .field-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  width: 100%;
+}
+.languages-line .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.chip-static {
+  cursor: default;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.languages-suggest {
+  width: 100%;
+}
+.lang-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px;
+  margin: var(--space-2) 0;
+}

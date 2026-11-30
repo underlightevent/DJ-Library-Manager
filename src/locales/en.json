@@ -119,7 +119,12 @@
       "recent": "Recently added",
       "artist": "Main artist",
       "title": "Title",
-      "custom": "Table columns"
+      "custom": "Table columns",
+      "year": "Year (newest first)",
+      "genre": "Genre",
+      "language": "Language",
+      "bpm": "BPM",
+      "random": "Random"
     },
     "tag": "Tag",
     "anyTag": "All",
@@ -359,7 +364,19 @@
   },
   "languages": {
     "fr": "Français",
-    "en": "English"
+    "en": "English",
+    "label": "Languages",
+    "add": "Add a language",
+    "choose": "Choose…",
+    "remove": "Remove {{name}}",
+    "suggest": "Lyrics found in {{name}}.",
+    "apply": "Add this language",
+    "dialogTitle": "Languages of {{count}} track(s)",
+    "dialogHint": "Tick languages, then add them, remove them or replace the selected tracks' languages (with nothing ticked, “Replace” clears them). Nothing is written to the files.",
+    "addMode": "Add",
+    "removeMode": "Remove",
+    "setMode": "Replace",
+    "done": "Languages updated for {{count}} track(s)."
   },
   "errors": {
     "title": "Something went wrong",
@@ -478,7 +495,8 @@
     "bpmTap": "Tap the BPM of the playing track…",
     "analyzeAll": "Analyze…",
     "exportTo": "Export to…",
-    "latin": "Generate Latin names"
+    "latin": "Generate Latin names",
+    "languages": "Languages…"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -1009,7 +1027,8 @@
     "newName": "New playlist name",
     "createWith": "Create",
     "created_one": "Playlist “{{name}}” created with {{count}} track.",
-    "created_other": "Playlist “{{name}}” created with {{count}} tracks."
+    "created_other": "Playlist “{{name}}” created with {{count}} tracks.",
+    "savedFilters": "Quick filters saved from the library"
   },
   "rekordbox": {
     "intro": "The app never touches the Rekordbox database: it uses the official XML file. Import your collection to know which tracks are in Rekordbox (“RB” badge) and protect them.",
@@ -2392,7 +2411,8 @@
         "stems": "Separates the selected track's stems.",
         "usbcheck": "Checks a USB stick before a gig.",
         "bpmtap": "Opens the BPM tool to tap the tempo.",
-        "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing."
+        "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing.",
+        "languages": "Adds, removes or replaces the languages of the selected tracks."
       }
     },
     "title": "Keyboard shortcuts",
@@ -2502,5 +2522,44 @@
     "exported": "Genre tree exported.",
     "imported": "{{count}} placement(s) imported.",
     "badFile": "This file is not a genre tree exported by the app."
+  },
+  "quickFilters": {
+    "title": "Quick filters",
+    "year": "Year",
+    "decade": "{{d}}s",
+    "from": "From",
+    "to": "to",
+    "genre": "Genre",
+    "searchGenre": "Find a genre",
+    "includeSub": "Include sub-genres",
+    "language": "Language",
+    "languageHint": "Languages are entered in a track's details or in bulk (… › Languages…).",
+    "rating": "Rating",
+    "atLeast": "{{stars}} or more",
+    "key": "Key",
+    "compatibleWith": "Compatible with",
+    "energy": "Energy",
+    "duration": "Duration",
+    "quality": "Format",
+    "suspectOnly": "suspect quality",
+    "notSuspect": "not suspect",
+    "added": "Added",
+    "addedLabel": "Added in the last {{n}} day(s)",
+    "notPlayedSince": "Not played for {{n}} days",
+    "misc": "Other",
+    "miscHint": "Source, the “explicit” flag and custom fields do not exist in the library yet.",
+    "inRekordbox": "In Rekordbox",
+    "notInRekordbox": "Not in Rekordbox",
+    "withCover": "With artwork",
+    "except": "except",
+    "exclude": "Exclude {{name}}",
+    "none": "No value.",
+    "clearOne": "Remove this filter",
+    "clearAll": "Clear all",
+    "save": "Save",
+    "saveHint": "Creates a smart filter with these filters: it updates itself",
+    "saveName": "Smart filter name",
+    "saveDefault": "My filter",
+    "saved": "Smart filter “{{name}}” created (Playlists and filters)."
   }
 }

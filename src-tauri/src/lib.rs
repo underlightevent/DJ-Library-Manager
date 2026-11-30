@@ -207,6 +207,21 @@ async fn library_query(state: State<'_, AppState>, query: Query) -> Result<Vec<i
     state.with_db(|c| library::query::ids(c, &query))
 }
 
+/// Compteurs des filtres rapides (lot A4).
+#[tauri::command]
+async fn library_facets(state: State<'_, AppState>, query: Query) -> Result<library::query::Facets, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || library::query::facets(&db::open_worker(lib.db_path())?, &query)).await
+}
+
+/// Langues des morceaux choisis (lot A4).
+#[tauri::command]
+async fn tracks_set_languages(state: State<'_, AppState>, ids: Vec<i64>, languages: Vec<String>, mode: String) -> Result<usize, AppError> {
+    let n = state.with_db(|c| library::query::set_languages(c, &ids, &languages, &mode))?;
+    state.library()?.notify_changed(true);
+    Ok(n)
+}
+
 /// « Vouliez-vous dire… » : correction proposée quand rien ne répond exactement (lot A2).
 #[tauri::command]
 async fn library_suggest(state: State<'_, AppState>, text: String) -> Result<Option<String>, AppError> {
@@ -1955,6 +1970,8 @@ pub fn run() {
             library_rescan,
             library_query,
             library_suggest,
+            library_facets,
+            tracks_set_languages,
             track_set_latin,
             latin_generate,
             library_rows,

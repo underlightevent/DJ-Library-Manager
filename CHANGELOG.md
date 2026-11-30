@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.19 — Filtres rapides (lot A4, à valider)
+
+- Nouvelle ligne de filtres : année (décennies, plage), genre (arbre, sous-genres compris ou non), langue, note, BPM, tonalité (roue Camelot, compatibles), énergie, durée, format et qualité, date d'ajout, lecture, divers.
+- Compteurs en direct, exclusion d'une valeur (« sauf »), Tout effacer, Enregistrer en filtre intelligent qui se met à jour seul.
+- Nouveau champ Langues (détail, et « … › Langues… » en lot), jamais deviné ; partagé entre vos ordinateurs.
+- Tri par année, genre, langue, BPM ou aléatoire.
+
 ## 0.9.18 — Arbre des genres (lot A3, à valider)
 
 - Réglages › Genres devient un arbre (famille, genre, sous-genre) : glisser-déposer, nombre de morceaux sous-genres compris, fusion annulable, export / import.

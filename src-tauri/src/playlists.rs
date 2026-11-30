@@ -68,10 +68,21 @@ fn column(field: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// Condition SQL d'un filtre intelligent, avec ses paramètres.
-pub fn rules_sql(r: &Rules) -> Result<(String, Vec<rusqlite::types::Value>), AppError> {
+pub fn rules_sql(conn: &Connection, r: &Rules) -> Result<(String, Vec<rusqlite::types::Value>), AppError> {
     let mut parts = Vec::new();
     let mut args: Vec<rusqlite::types::Value> = Vec::new();
     for rule in &r.rules {
+        // Filtres rapides enregistrés (lot A4) : la requête entière, recalculée à chaque fois.
+        if rule.field == "filters" {
+            let mut q: crate::library::query::Query =
+                serde_json::from_str(&rule.value).map_err(|_| AppError::InvalidSetting("filtre enregistré illisible".into()))?;
+            q.playlist = None;
+            q.sort.clear();
+            let (cond, a) = crate::library::query::conditions(conn, &q, "")?.single();
+            parts.push(format!("({cond})"));
+            args.extend(a);
+            continue;
+        }
         let (col, kind) = column(&rule.field).ok_or_else(|| AppError::InvalidSetting(format!("champ inconnu : {}", rule.field)))?;
         let v = rule.value.trim().to_string();
         let part = match (kind, rule.op.as_str()) {
@@ -156,7 +167,7 @@ fn clean_name(name: &str) -> Result<String, AppError> {
 
 pub fn create(conn: &Connection, name: &str, rules: Option<&Rules>) -> Result<i64, AppError> {
     if let Some(r) = rules {
-        rules_sql(r)?; // règles vérifiées avant d'être gardées
+        rules_sql(conn, r)?; // règles vérifiées avant d'être gardées
     }
     conn.execute(
         "INSERT INTO playlists (name, kind, rules) VALUES (?1, ?2, ?3)",
@@ -176,7 +187,7 @@ pub fn update(conn: &Connection, id: i64, name: Option<&str>, rules: Option<&Rul
         conn.execute("UPDATE playlists SET name = ?2 WHERE id = ?1", params![id, clean_name(n)?])?;
     }
     if let Some(r) = rules {
-        rules_sql(r)?;
+        rules_sql(conn, r)?;
         conn.execute("UPDATE playlists SET rules = ?2 WHERE id = ?1 AND kind = 'smart'", params![id, serde_json::to_string(r).unwrap_or_default()])?;
     }
     Ok(())
@@ -213,7 +224,7 @@ pub fn remove_tracks(conn: &Connection, id: i64, ids: &[i64]) -> Result<(), AppE
 pub fn track_ids(conn: &Connection, p: &PlaylistInfo) -> Result<Vec<i64>, AppError> {
     if p.kind == "smart" {
         let rules = p.rules.clone().unwrap_or_default();
-        let (cond, args) = rules_sql(&rules)?;
+        let (cond, args) = rules_sql(conn, &rules)?;
         let sql = format!(
             "SELECT t.id FROM tracks t WHERE t.status != 'quarantined' AND ({cond})
              ORDER BY (t.main_artist IS NULL), t.main_artist COLLATE NOCASE, t.title COLLATE NOCASE, t.id"

@@ -44,6 +44,18 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
         </select>
       </label>
       {value.rules.map((r, i) => {
+        // Filtres rapides enregistrés depuis la bibliothèque (lot A4) : non modifiables ici.
+        if (r.field === "filters")
+          return (
+            <div key={i} className="rule-row">
+              <span className="muted">{t("playlists.savedFilters")}</span>
+              <span />
+              <span />
+              <button className="icon-btn" aria-label={t("playlists.removeRule")} onClick={() => onChange({ ...value, rules: value.rules.filter((_, k) => k !== i) })}>
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+          );
         const kind = RULE_FIELDS[r.field] ?? "text";
         const needsValue = !["empty", "not_empty", "is_true", "is_false"].includes(r.op);
         return (

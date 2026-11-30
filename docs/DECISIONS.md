@@ -612,3 +612,17 @@ Pour chaque genre de la bibliothèque sans parent : d'abord la taxonomie de dép
 
 ### D-860 · Fusion
 La fusion réutilise le renommage du catalogue : écriture sûre des tags et historique (Ctrl+Z). L'aperçu est le message de confirmation qui annonce le nombre de morceaux corrigés.
+
+## Lot A4 — Filtres rapides (version 0.9.19)
+
+### D-861 · Modèle de filtres commun
+La requête de la bibliothèque (`Query`) devient le modèle commun : les filtres rapides s'y ajoutent (année, genres et exclusions avec ou sans sous-genres, langues, BPM, clés Camelot, énergie, durée, formats exclus, qualité suspecte, date d'ajout, pas joué depuis, artistes). Une seule fonction construit les conditions SQL (`query::conditions`), utilisée par le tableau, les compteurs, les filtres intelligents enregistrés, et ensuite par la recherche en langage courant (B2) et le générateur (D2). Compteurs : pour chaque filtre, un regroupement SQL avec tous les autres filtres actifs (méthode habituelle des filtres à facettes), calculé à part du tableau pour ne pas le ralentir.
+
+### D-862 · Filtre enregistré
+« Enregistrer » crée un filtre intelligent avec une règle spéciale `filters` qui contient la requête (JSON) : elle est recalculée à chaque affichage, donc à jour. Dans l'éditeur de filtres intelligents, cette règle s'affiche « Filtres rapides enregistrés » (non modifiable, supprimable).
+
+### D-863 · Champ Langue et date d'ajout
+Colonnes `languages` (codes ISO 639-1 séparés par des virgules), `languages_at` (partage, le plus récent l'emporte) et `added_at` (date d'ajout ; pour les morceaux déjà là, la date de leur dernière lecture des tags) — migration 19. Les langues restent dans l'application : pas d'écriture dans les tags (le tag TLAN n'est pas lu par les logiciels DJ). Jamais devinées : la langue des paroles trouvées est proposée, jamais appliquée seule. Provenance, « explicite » et champs personnalisés n'existent pas dans la bibliothèque : la puce Divers l'indique.
+
+### D-864 · Tonalité
+Les tonalités sont rangées en notation musicale (« Am ») ou telles que lues ; le filtre compare en Camelot après normalisation (`normalize_key` puis `to_camelot`).

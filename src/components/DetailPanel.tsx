@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
 import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
+import { LanguagesLine } from "./LanguagesEdit";
 import { onEvent, trackSetLatin, type TrackRow } from "../core/library";
 import type { Changes, EditableField } from "../core/edit";
 import { trackCover } from "../core/edit";
@@ -556,6 +557,7 @@ export function DetailPanel(p: Props) {
         <TextField field="version" rows={rows} value={common(rows, (r) => r.version)} onCommit={(v) => edit({ version: v })} onLock={p.onLock} />
         <ArtistsField rows={rows} onCommit={(a) => edit({ artists: a })} onLock={p.onLock} />
         {single && <LatinLine row={single} />}
+        {single && <LanguagesLine row={single} />}
         <TextField field="album" rows={rows} value={common(rows, (r) => r.album)} onCommit={(v) => edit({ album: v })} onLock={p.onLock} />
         <div className="edit-row">
           <TextField field="year" rows={rows} inputMode="numeric" value={common(rows, (r) => (r.year == null ? null : String(r.year)))} onCommit={(v) => { const n = parseNum(v, true); if (n !== undefined) edit({ year: n }); }} onLock={p.onLock} />
