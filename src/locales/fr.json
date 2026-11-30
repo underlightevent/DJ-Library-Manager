@@ -2383,8 +2383,8 @@
           "text": "« Préparer la transition » synchronise et place les morceaux ; « Rejouer » recommence à l'identique."
         },
         "save": {
-          "title": "Enregistrer et sauvegarder",
-          "text": "« Enregistrer » mémorise vos gestes ; sauvegardez la transition avec une note, exportez-la en WAV."
+          "title": "La bibliothèque",
+          "text": "Cherchez un morceau en bas, puis glissez-le sur une platine (ou double-clic). Une fois la transition réussie : note, commentaire, Sauvegarder, export WAV."
         }
       },
       "remaster": {
@@ -3333,7 +3333,7 @@
   "studio": {
     "deckA": "Platine A",
     "deckB": "Platine B",
-    "dropHere": "Glissez un morceau ici, ou « Charger dans A / B » avec la sélection",
+    "dropHere": "Platine vide",
     "noBpm": "Ce morceau n'a pas de BPM : la synchronisation est désactivée.",
     "noBpmShort": "BPM inconnu",
     "stretching": "calcul du tempo…",
@@ -3392,6 +3392,26 @@
     "killShort": "KILL",
     "filterOff": "neutre",
     "lowPass": "passe-bas",
-    "highPass": "passe-haut"
+    "highPass": "passe-haut",
+    "dropHint": "glissez un morceau depuis la bibliothèque en bas",
+    "noKey": "tonalité ?",
+    "waveSeek": "Cliquez pour aller à cet endroit du morceau",
+    "play": "Lecture / pause",
+    "cueHint": "Revenir au point cue",
+    "keylockShort": "Tonalité",
+    "loopsJumps": "Sauts et boucles",
+    "gridTab": "Grille",
+    "jump": "Sauter (temps)",
+    "loop": "Boucle (temps)",
+    "gridRekordbox": "Grille importée de Rekordbox.",
+    "library": "Bibliothèque",
+    "libSearch": "Chercher un morceau",
+    "libHint": "Glissez un morceau sur une platine, ou double-clic pour le charger.",
+    "toA": "Charger dans A",
+    "toB": "Charger dans B",
+    "steps": "Étapes de la transition",
+    "step1": "Chargez un morceau sur chaque platine",
+    "step1Done": "Morceaux chargés",
+    "saveShort": "Sauvegarder"
   }
 }

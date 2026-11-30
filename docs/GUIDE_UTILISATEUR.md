@@ -465,7 +465,11 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Studio** (barre latérale) : deux platines (A et B) et une table de mixage simple, pour tester, régler, rejouer et enregistrer une transition pendant la préparation. Il complète l'essai d'enchaînement des sets et le DJ edit (il ne les remplace pas). Ce n'est pas un outil de mix en direct.
 
-**Charger** : glissez un morceau sur une platine, ou sélectionnez-en deux dans la bibliothèque puis **Charger la sélection dans A / B** ; « Tester cette transition » (set list) ouvre directement la paire.
+**L'écran, d'un coup d'œil** : platine A (bleue) à gauche, platine B (orange) à droite, table de mixage au centre ; dessous, les deux formes d'onde zoomées ; puis les **4 étapes** d'une transition (l'étape en cours est encadrée, les étapes faites passent au vert) ; et tout en bas, **la bibliothèque**. Le panneau de détail se masque sur cet écran pour laisser toute la place.
+
+**Charger** : cherchez un morceau dans la bibliothèque en bas, puis glissez-le sur une platine, ou double-cliquez (il va sur la platine vide, sinon sur celle qui ne joue pas), ou utilisez **Charger dans A / B**. « Tester cette transition » (set list) ouvre directement la paire.
+
+**Se déplacer dans un morceau** : cliquez (ou glissez) sur sa forme d'onde : la lecture va à cet endroit. Sur la forme d'onde zoomée, le clic avance ou recule par rapport à la tête de lecture.
 
 **Platines** : titre, BPM d'origine → BPM actuel, tonalité et compatibilité avec l'autre platine, temps écoulé et restant ; forme d'onde générale (vert : point d'entrée, rouge : point de sortie, jaune : cue) et, en dessous, les deux formes d'onde **zoomées, alignées l'une sous l'autre**, avec les temps et les numéros de mesure. Commandes : lecture / pause, CUE, poser cue, **SYNC** (même tempo, temps alignés), tempo ±8, ±16 ou ±50 %, **verrouillage de tonalité** (cadenas, activé par défaut : le tempo change sans changer la tonalité ; quelques secondes de calcul après un changement), petits décalages de ±10 ms, sauts de 1, 4, 16 ou 32 temps, boucles de 1 à 32 temps calées sur la grille.
 

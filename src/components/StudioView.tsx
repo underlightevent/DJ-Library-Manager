@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Circle, Download, Headphones, Link2, Lock, LockOpen, Pause, Play, RotateCcw, Save, Square, Wand2 } from "lucide-react";
+import { Circle, Download, Headphones, Link2, Lock, LockOpen, Pause, Play, RotateCcw, Save, Search, SkipBack, Square, Wand2 } from "lucide-react";
 import {
   studioDeck,
   studioExport,
@@ -19,7 +19,8 @@ import {
   type StudioState,
   type TransitionInfo,
 } from "../core/studio";
-import { libraryRows, type TrackRow } from "../core/library";
+import { emptyQuery, libraryRows, type SortKey, type TrackRow } from "../core/library";
+import { useLibrary } from "../core/useLibrary";
 import { formatDuration, formatKey } from "../core/format";
 import { useDropTarget } from "../core/dnd";
 import { useAction } from "../core/keys";
@@ -27,8 +28,12 @@ import { pickSave } from "../core/rekordbox";
 import { isCoreError } from "../core/api";
 import { HelpTip } from "./HelpUi";
 import { Knob } from "./Knob";
+import { TrackTable } from "./table/TrackTable";
+import { useShortcutText } from "./Shortcuts";
 
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
+type D = "a" | "b";
+const COLOR: Record<D, string> = { a: "#4aa3df", b: "#f0a030" };
 
 /** Compatibilité de deux tonalités Camelot (« 8A », « 9A »). */
 function camelotCompat(a?: string | null, b?: string | null): "same" | "compatible" | "close" | "clash" | "unknown" {
@@ -46,64 +51,138 @@ function camelotCompat(a?: string | null, b?: string | null): "same" | "compatib
   return "clash";
 }
 
-/** Forme d'onde : vue générale (tout le morceau) ou zoomée (±`span` s autour de la position). */
-function Wave({ peaks, d, zoom, color }: { peaks: number[]; d: DeckState; zoom?: number; color: string }) {
+/** Position actuelle, calculée à chaque image entre deux nouvelles du cœur (affichage fluide). */
+function livePos(d: DeckState, at: number): number {
+  if (!d.playing) return d.pos;
+  let p = d.pos + ((performance.now() - at) / 1000) * d.tempo;
+  if (d.looping && p >= d.looping[1]) p = d.looping[0] + ((p - d.looping[0]) % (d.looping[1] - d.looping[0]));
+  return Math.min(p, d.duration);
+}
+
+/** Forme d'onde dessinée à chaque image : générale (tout le morceau) ou zoomée (±`span` s).
+ * Un clic (ou un glissé) place la lecture à cet endroit. */
+function Wave({ peaks, state, color, span, onSeek, label }: {
+  peaks: number[];
+  state: { d: DeckState; at: number };
+  color: string;
+  span?: number;
+  onSeek: (t: number) => void;
+  label: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const live = useRef(state);
+  live.current = state;
+  const cache = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const w = (c.width = c.clientWidth * devicePixelRatio);
-    const h = (c.height = c.clientHeight * devicePixelRatio);
-    const g = c.getContext("2d");
-    if (!g) return;
-    g.clearRect(0, 0, w, h);
-    if (!peaks.length || !d.duration) return;
-    const from = zoom ? d.pos - zoom : 0;
-    const to = zoom ? d.pos + zoom : d.duration;
-    const sx = (t: number) => ((t - from) / (to - from)) * w;
-    // Pics : 1 valeur toutes les 10 ms.
-    g.fillStyle = color;
-    for (let x = 0; x < w; x++) {
-      const t0 = from + (x / w) * (to - from);
-      const t1 = from + ((x + 1) / w) * (to - from);
-      let m = 0;
-      for (let i = Math.max(0, Math.floor(t0 * 100)); i <= Math.min(peaks.length - 1, Math.floor(t1 * 100)); i++) m = Math.max(m, peaks[i]);
-      const y = (m / 255) * (h / 2);
-      g.fillRect(x, h / 2 - y, 1, y * 2 || 1);
-    }
-    // Grille : temps et mesures.
-    if (zoom && d.grid) {
-      const beat = 60 / d.grid.bpm;
-      let k = Math.ceil((from - d.grid.start) / beat);
-      for (let t = d.grid.start + k * beat; t < to; t += beat, k++) {
-        const bar = k % 4 === 0;
-        g.fillStyle = bar ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.35)";
-        g.fillRect(sx(t), 0, bar ? 2 : 1, h);
-        if (bar) {
-          g.fillStyle = "rgba(255,255,255,0.8)";
-          g.font = `${10 * devicePixelRatio}px sans-serif`;
-          g.fillText(String(Math.floor(k / 4) + 1), sx(t) + 3, 11 * devicePixelRatio);
+    cache.current = null;
+  }, [peaks, span]);
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const c = ref.current;
+      if (!c) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(c.clientWidth * dpr));
+      const h = Math.max(1, Math.round(c.clientHeight * dpr));
+      if (c.width !== w || c.height !== h) {
+        c.width = w;
+        c.height = h;
+        cache.current = null;
+      }
+      const g = c.getContext("2d");
+      if (!g) return;
+      const { d, at } = live.current;
+      const pos = livePos(d, at);
+      g.clearRect(0, 0, w, h);
+      if (!peaks.length || !d.duration) return;
+      const bars = (from: number, to: number, ctx: CanvasRenderingContext2D) => {
+        ctx.fillStyle = color;
+        const per = (to - from) / w;
+        for (let x = 0; x < w; x++) {
+          const t0 = from + x * per;
+          let m = 0;
+          const i0 = Math.max(0, Math.floor(t0 * 100));
+          const i1 = Math.min(peaks.length - 1, Math.floor((t0 + per) * 100));
+          for (let i = i0; i <= i1; i++) if (peaks[i] > m) m = peaks[i];
+          const y = (m / 255) * (h / 2 - 2);
+          if (y > 0) ctx.fillRect(x, h / 2 - y, 1, y * 2);
+        }
+      };
+      const from = span ? pos - span : 0;
+      const to = span ? pos + span : d.duration;
+      const sx = (t: number) => ((t - from) / (to - from)) * w;
+      if (span) {
+        bars(from, to, g);
+      } else {
+        // Vue générale : dessinée une fois de côté, puis recopiée à chaque image.
+        if (!cache.current) {
+          const off = document.createElement("canvas");
+          off.width = w;
+          off.height = h;
+          const oc = off.getContext("2d");
+          if (oc) bars(0, d.duration, oc);
+          cache.current = off;
+        }
+        g.drawImage(cache.current, 0, 0);
+        // Partie déjà jouée assombrie.
+        g.fillStyle = "rgba(0,0,0,0.35)";
+        g.fillRect(0, 0, sx(pos), h);
+      }
+      // Grille : temps, mesures et leur numéro (vue zoomée).
+      if (span && d.grid) {
+        const beat = 60 / d.grid.bpm;
+        let k = Math.ceil((from - d.grid.start) / beat);
+        g.font = `${10 * dpr}px sans-serif`;
+        for (let t = d.grid.start + k * beat; t < to; t += beat, k++) {
+          const bar = ((k % 4) + 4) % 4 === 0;
+          g.fillStyle = bar ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.25)";
+          g.fillRect(Math.round(sx(t)), 0, bar ? 2 : 1, h);
+          if (bar) g.fillText(String(Math.floor(k / 4) + 1), sx(t) + 4, 12 * dpr);
         }
       }
-    }
-    // Repères : point d'entrée, de sortie, cue, boucle.
-    const mark = (t: number | null, col: string) => {
-      if (t == null || t < from || t > to) return;
-      g.fillStyle = col;
-      g.fillRect(sx(t) - 1, 0, 2, h);
+      const mark = (t: number | null, col: string) => {
+        if (t == null || t < from || t > to) return;
+        g.fillStyle = col;
+        g.fillRect(Math.round(sx(t)) - 1, 0, 3, h);
+      };
+      mark(d.entry, "#2ecc71");
+      mark(d.exit, "#e74c3c");
+      mark(d.cue, "#f1c40f");
+      if (d.looping) {
+        g.fillStyle = "rgba(52,152,219,0.25)";
+        g.fillRect(sx(d.looping[0]), 0, sx(d.looping[1]) - sx(d.looping[0]), h);
+      }
+      g.fillStyle = "#fff";
+      g.fillRect(Math.round(span ? w / 2 : sx(pos)) - 1, 0, 2, h);
     };
-    mark(d.entry, "#2ecc71");
-    mark(d.exit, "#e74c3c");
-    mark(d.cue, "#f1c40f");
-    if (d.looping) {
-      g.fillStyle = "rgba(52,152,219,0.25)";
-      g.fillRect(sx(d.looping[0]), 0, sx(d.looping[1]) - sx(d.looping[0]), h);
-    }
-    // Tête de lecture.
-    g.fillStyle = "#fff";
-    g.fillRect(zoom ? w / 2 - 1 : sx(d.pos) - 1, 0, 2, h);
-  }, [peaks, d, zoom, color]);
-  return <canvas ref={ref} className={zoom ? "st-wave zoom" : "st-wave"} />;
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [peaks, color, span]);
+  const seekAt = (e: RPointerEvent<HTMLCanvasElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width;
+    const { d, at } = live.current;
+    if (!d.duration) return;
+    const t = span ? livePos(d, at) + (x - 0.5) * 2 * span : x * d.duration;
+    onSeek(Math.max(0, Math.min(d.duration, t)));
+  };
+  return (
+    <canvas
+      ref={ref}
+      className={span ? "sx-wave zoom" : "sx-wave"}
+      role="slider"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(state.d.duration)}
+      aria-valuenow={Math.round(state.d.pos)}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        seekAt(e);
+      }}
+      onPointerMove={(e) => e.buttons === 1 && seekAt(e)}
+    />
+  );
 }
 
 /** Niveau en dB ↔ gain linéaire ; −26 dB ou moins = coupure totale. */
@@ -112,15 +191,14 @@ const dbToLin = (d: number) => (d <= KILL_DB ? 0 : Math.round(10 ** (d / 20) * 1
 const linToDb = (l: number) => (l <= 0 ? KILL_DB : Math.max(KILL_DB, Math.min(6, Math.round(20 * Math.log10(l) * 2) / 2)));
 const dbText = (d: number, kill: string) => (d <= KILL_DB ? kill : `${d > 0 ? "+" : ""}${d.toLocaleString(undefined, { maximumFractionDigits: 1 })} dB`);
 
-/** Bouton rotatif d'une voie (comme dans Remaster), avec coupure totale pour l'égaliseur. */
 function MixKnob({ label, lin, min, onChange, kill }: { label: string; lin: number; min: number; onChange: (lin: number) => void; kill?: boolean }) {
   const { t } = useTranslation();
   const db = linToDb(lin);
   return (
-    <div className="st-knob">
+    <div className="sx-knob">
       <Knob compact label={label} value={Math.max(min, db)} min={min} max={6} step={0.5} def={0} display={dbText(db, t("studio.killed"))} onChange={(d) => onChange(dbToLin(d))} />
       {kill && (
-        <button className={`st-kill${lin === 0 ? " on" : ""}`} onClick={() => onChange(lin === 0 ? 1 : 0)} title={t("studio.kill")} aria-pressed={lin === 0}>
+        <button className={`sx-kill${lin === 0 ? " on" : ""}`} onClick={() => onChange(lin === 0 ? 1 : 0)} title={t("studio.kill")} aria-pressed={lin === 0}>
           {t("studio.killShort")}
         </button>
       )}
@@ -128,9 +206,11 @@ function MixKnob({ label, lin, min, onChange, kill }: { label: string; lin: numb
   );
 }
 
-function DeckPanel({ which, d, row, other, peaks, keyNotation, canCue, onLoad, onToast }: {
-  which: "a" | "b";
+/** Platine : en-tête bien lisible, forme d'onde cliquable, commandes groupées. */
+function Deck({ which, d, at, row, other, peaks, keyNotation, canCue, onLoad, onToast }: {
+  which: D;
   d: DeckState;
+  at: number;
   row?: TrackRow;
   other?: TrackRow;
   peaks: number[];
@@ -140,14 +220,17 @@ function DeckPanel({ which, d, row, other, peaks, keyNotation, canCue, onLoad, o
   onToast: Toast;
 }) {
   const { t } = useTranslation();
+  const sc = useShortcutText();
   const [range, setRange] = useState(8);
   const [taps, setTaps] = useState<number[]>([]);
+  const [more, setMore] = useState<"loops" | "grid" | null>(null);
   const drop = useDropTarget<HTMLDivElement>("tracks", (p) => p.kind === "tracks" && p.ids[0] != null && onLoad(p.ids[0]));
   const cmd = (a: string, v?: number) =>
-    void studioDeck(which, a, v).catch((e) => onToast(isCoreError(e) && e.detail.includes("continuous_active") ? t("continuous.previewBlocked") : isCoreError(e) && e.detail.includes("no_bpm") ? t("studio.noBpm") : t("errors.internal"), undefined, "error"));
+    void studioDeck(which, a, v).catch((e) =>
+      onToast(isCoreError(e) && e.detail.includes("continuous_active") ? t("continuous.previewBlocked") : isCoreError(e) && e.detail.includes("no_bpm") ? t("studio.noBpm") : t("errors.internal"), undefined, "error"),
+    );
   const keyA = row?.key ? formatKey(row.key, "camelot") : null;
-  const keyB = other?.key ? formatKey(other.key, "camelot") : null;
-  const compat = camelotCompat(keyA, keyB);
+  const compat = camelotCompat(keyA, other?.key ? formatKey(other.key, "camelot") : null);
   const pct = (d.tempo - 1) * 100;
   const tap = () => {
     const now = performance.now();
@@ -155,97 +238,194 @@ function DeckPanel({ which, d, row, other, peaks, keyNotation, canCue, onLoad, o
     setTaps(list);
     if (list.length >= 4) {
       const iv = (list[list.length - 1] - list[0]) / (list.length - 1);
-      const bpm = Math.round((60000 / iv) * 10) / 10;
-      void studioGrid(which, d.grid?.start ?? d.pos, bpm);
+      void studioGrid(which, d.grid?.start ?? d.pos, Math.round((60000 / iv) * 10) / 10);
     }
   };
+  const loaded = d.id != null;
   return (
-    <section className={`st-deck deck-${which}`} ref={drop} aria-label={t(`studio.deck${which.toUpperCase()}`)}>
-      <header>
-        <strong className="st-letter">{which.toUpperCase()}</strong>
-        <div className="st-title">
-          {row ? `${row.mainArtist ? `${row.mainArtist} – ` : ""}${row.title ?? row.fileName}${row.version ? ` (${row.version})` : ""}` : t("studio.dropHere")}
+    <section className={`sx-deck sx-deck-${which}${loaded ? "" : " empty"}`} ref={drop} aria-label={t(`studio.deck${which.toUpperCase()}`)} style={{ ["--deck" as string]: COLOR[which] }}>
+      <header className="sx-head">
+        <span className="sx-letter">{which.toUpperCase()}</span>
+        <div className="sx-names">
+          <div className="sx-title">{row ? row.title ?? row.fileName : t("studio.dropHere")}</div>
+          <div className="sx-artist">{row ? `${row.mainArtist ?? ""}${row.version ? ` · ${row.version}` : ""}` : t("studio.dropHint")}</div>
+        </div>
+        <div className="sx-bpm">
+          <strong className="tabular">{d.bpm ? d.bpm.toFixed(1) : "—"}</strong>
+          <span>BPM</span>
         </div>
       </header>
-      <div className="st-info tabular small">
-        <span>{d.bpmOrig ? `${d.bpmOrig.toFixed(1)} → ${d.bpm?.toFixed(2)} BPM` : t("studio.noBpmShort")}</span>
-        <span>{row?.key ? formatKey(row.key, keyNotation) : "—"}</span>
+      <div className="sx-meta small">
+        <span className="sx-badge">{row?.key ? formatKey(row.key, keyNotation) : t("studio.noKey")}</span>
         <span className={`match-badge key-${compat}`}>{t(`setlist.keys.${compat}`)}</span>
-        <span>{formatDuration(d.pos * 1000)} / −{formatDuration(Math.max(0, d.duration - d.pos) * 1000)}</span>
-        {d.stretching && <span className="muted">{t("studio.stretching")}</span>}
+        <span className="tabular">{formatDuration(d.pos * 1000)}</span>
+        <span className="tabular muted">−{formatDuration(Math.max(0, d.duration - d.pos) * 1000)}</span>
+        {d.stretching && <span className="sx-busy">{t("studio.stretching")}</span>}
       </div>
-      <Wave peaks={peaks} d={d} color={which === "a" ? "#5dade2" : "#f5b041"} />
-      <div className="st-buttons">
-        <button className="btn" onClick={() => cmd("toggle")} disabled={d.id == null}>{d.playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}</button>
-        <button className="btn btn-small" onClick={() => cmd("cue")}>CUE</button>
-        <button className="btn btn-small" onClick={() => cmd("set_cue")}>{t("studio.setCue")}</button>
-        <button className="btn btn-small" onClick={() => cmd("sync")} disabled={!d.bpmOrig} title={d.bpmOrig ? t("studio.syncHint") : t("studio.noBpm")}><Link2 size={14} aria-hidden /> SYNC</button>
+      <Wave peaks={peaks} state={{ d, at }} color={COLOR[which]} onSeek={(s) => cmd("seek", s)} label={t("studio.waveSeek")} />
+
+      <div className="sx-transport">
+        <button className="sx-play" onClick={() => cmd("toggle")} disabled={!loaded} title={`${t("studio.play")} (${sc(which === "a" ? "studio.playA" : "studio.playB")})`}>
+          {d.playing ? <Pause size={22} aria-hidden /> : <Play size={22} aria-hidden />}
+        </button>
+        <button className="sx-btn" onClick={() => cmd("cue")} disabled={!loaded} title={t("studio.cueHint")}><SkipBack size={14} aria-hidden /> CUE</button>
+        <button className="sx-btn" onClick={() => cmd("set_cue")} disabled={!loaded}>{t("studio.setCue")}</button>
+        <button className="sx-btn sx-sync" onClick={() => cmd("sync")} disabled={!d.bpmOrig} title={d.bpmOrig ? t("studio.syncHint") : t("studio.noBpm")}>
+          <Link2 size={14} aria-hidden /> SYNC
+        </button>
         <HelpTip id="sync" />
-        <button className="icon-btn" aria-pressed={d.keylock} onClick={() => cmd("keylock", d.keylock ? 0 : 1)} title={t("studio.keylock")}>{d.keylock ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}</button>
+        <span className="sx-spacer" />
+        <button className={`sx-btn${d.keylock ? " on" : ""}`} aria-pressed={d.keylock} onClick={() => cmd("keylock", d.keylock ? 0 : 1)} title={t("studio.keylock")}>
+          {d.keylock ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />} {t("studio.keylockShort")}
+        </button>
         <HelpTip id="keylock" />
-        <button className="icon-btn" aria-pressed={d.pfl} disabled={!canCue} onClick={() => cmd("pfl", d.pfl ? 0 : 1)} title={canCue ? t("studio.pfl") : t("studio.pflOff")}><Headphones size={14} aria-hidden /></button>
+        <button className={`sx-btn${d.pfl ? " on" : ""}`} aria-pressed={d.pfl} disabled={!canCue} onClick={() => cmd("pfl", d.pfl ? 0 : 1)} title={canCue ? t("studio.pfl") : t("studio.pflOff")}>
+          <Headphones size={14} aria-hidden />
+        </button>
       </div>
-      <div className="st-tempo">
-        <select className="text-input" value={range} onChange={(e) => setRange(Number(e.target.value))} aria-label={t("studio.range")}>
+
+      <div className="sx-tempo">
+        <span className="sx-label">{t("studio.tempo")}</span>
+        <input className="sx-range" type="range" min={-range} max={range} step={0.02} value={Math.max(-range, Math.min(range, pct))} onChange={(e) => cmd("tempo", 1 + Number(e.target.value) / 100)} onDoubleClick={() => cmd("tempo", 1)} aria-label={t("studio.tempo")} />
+        <strong className="tabular sx-pct">{pct >= 0 ? "+" : ""}{pct.toFixed(1)} %</strong>
+        <select className="text-input sx-select" value={range} onChange={(e) => setRange(Number(e.target.value))} aria-label={t("studio.range")}>
           {[8, 16, 50].map((r) => (
             <option key={r} value={r}>±{r} %</option>
           ))}
         </select>
-        <input className="st-range" type="range" min={-range} max={range} step={0.02} value={Math.max(-range, Math.min(range, pct))} onChange={(e) => cmd("tempo", 1 + Number(e.target.value) / 100)} onDoubleClick={() => cmd("tempo", 1)} aria-label={t("studio.tempo")} />
-        <span className="tabular small">{pct >= 0 ? "+" : ""}{pct.toFixed(2)} %</span>
-        <button className="btn btn-small" onClick={() => cmd("nudge", -0.01)} title={t("studio.nudge")}>−10 ms</button>
-        <button className="btn btn-small" onClick={() => cmd("nudge", 0.01)} title={t("studio.nudge")}>+10 ms</button>
+        <button className="sx-btn small" onClick={() => cmd("nudge", -0.01)} title={t("studio.nudge")}>◀</button>
+        <button className="sx-btn small" onClick={() => cmd("nudge", 0.01)} title={t("studio.nudge")}>▶</button>
       </div>
-      <div className="st-jumps small">
-        {[-32, -16, -4, -1, 1, 4, 16, 32].map((n) => (
-          <button key={n} className="chip" onClick={() => cmd("jump", n)}>{n > 0 ? `+${n}` : n}</button>
-        ))}
-        <span className="st-sep" />
-        {[1, 2, 4, 8, 16, 32].map((n) => (
-          <button key={n} className="chip" aria-pressed={!!d.looping && Math.abs((d.looping[1] - d.looping[0]) * (d.grid?.bpm ?? 120) / 60 - n) < 0.01} onClick={() => cmd("loop", n)}>⟳{n}</button>
-        ))}
-        <button className="chip" onClick={() => cmd("loop_off")} disabled={!d.looping}>{t("studio.loopOff")}</button>
+
+      <div className="sx-tabs">
+        <button className={`sx-tab${more === "loops" ? " on" : ""}`} onClick={() => setMore(more === "loops" ? null : "loops")}>{t("studio.loopsJumps")}</button>
+        <button className={`sx-tab${more === "grid" ? " on" : ""}`} onClick={() => setMore(more === "grid" ? null : "grid")}>
+          {t("studio.gridTab")} {loaded && d.gridSource !== "rekordbox" && <span className="sx-dot" title={t("studio.gridTag")} />}
+        </button>
       </div>
-      {d.id != null && d.gridSource !== "rekordbox" && (
-        <div className="st-grid small">
-          <span className="muted">{d.gridSource === "manual" ? t("studio.gridManual") : d.gridSource === "tag" ? t("studio.gridTag") : t("studio.gridNone")}</span>
-          <button className="btn btn-small" disabled={!d.bpmOrig} onClick={() => void studioGrid(which, d.pos, d.bpmOrig ?? 120)}>{t("studio.firstBeatHere")}</button>
-          <button className="btn btn-small" disabled={!d.grid} onClick={() => d.grid && void studioGrid(which, d.grid.start - 0.01, d.grid.bpm)}>−10 ms</button>
-          <button className="btn btn-small" disabled={!d.grid} onClick={() => d.grid && void studioGrid(which, d.grid.start + 0.01, d.grid.bpm)}>+10 ms</button>
-          <button className="btn btn-small" onClick={tap}>{t("studio.tap")}</button>
+      {more === "loops" && (
+        <div className="sx-pad">
+          <div className="sx-row">
+            <span className="sx-label">{t("studio.jump")}</span>
+            {[-16, -4, -1, 1, 4, 16].map((n) => (
+              <button key={n} className="sx-chip" onClick={() => cmd("jump", n)}>{n > 0 ? `+${n}` : n}</button>
+            ))}
+          </div>
+          <div className="sx-row">
+            <span className="sx-label">{t("studio.loop")}</span>
+            {[1, 2, 4, 8, 16, 32].map((n) => (
+              <button key={n} className="sx-chip" aria-pressed={!!d.looping && Math.abs(((d.looping[1] - d.looping[0]) * (d.grid?.bpm ?? 120)) / 60 - n) < 0.01} onClick={() => cmd("loop", n)}>{n}</button>
+            ))}
+            <button className="sx-chip" onClick={() => cmd("loop_off")} disabled={!d.looping}>{t("studio.loopOff")}</button>
+          </div>
+        </div>
+      )}
+      {more === "grid" && (
+        <div className="sx-pad">
+          <p className="small muted">{d.gridSource === "rekordbox" ? t("studio.gridRekordbox") : d.gridSource === "manual" ? t("studio.gridManual") : d.gridSource === "tag" ? t("studio.gridTag") : t("studio.gridNone")}</p>
+          <div className="sx-row">
+            <button className="sx-chip" disabled={!d.bpmOrig} onClick={() => void studioGrid(which, d.pos, d.bpmOrig ?? 120)}>{t("studio.firstBeatHere")}</button>
+            <button className="sx-chip" disabled={!d.grid} onClick={() => d.grid && void studioGrid(which, d.grid.start - 0.01, d.grid.bpm)}>−10 ms</button>
+            <button className="sx-chip" disabled={!d.grid} onClick={() => d.grid && void studioGrid(which, d.grid.start + 0.01, d.grid.bpm)}>+10 ms</button>
+            <button className="sx-chip" onClick={tap}>{t("studio.tap")}</button>
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-/** Studio (lot E) : deux platines, une table de mixage, préparer, rejouer, enregistrer. */
-export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [number, number] | null; selection: number[]; keyNotation: "camelot" | "musical"; onToast: Toast }) {
+/** Bibliothèque intégrée en bas : chercher, puis glisser sur une platine ou « → A / → B ». */
+const StudioLibrary = memo(function StudioLibrary({ keyNotation, onLoad }: { keyNotation: "camelot" | "musical"; onLoad: (d: D | "auto", id: number) => void }) {
   const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const lib = useLibrary({ ...emptyQuery, search, sort });
+  const first = [...sel][0];
+  return (
+    <section className="sx-library" aria-label={t("studio.library")}>
+      <div className="sx-lib-bar">
+        <strong>{t("studio.library")}</strong>
+        <label className="search sx-lib-search">
+          <Search size={14} aria-hidden />
+          <input value={search} placeholder={t("studio.libSearch")} aria-label={t("studio.libSearch")} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <span className="muted small">{t("studio.libHint")}</span>
+        <span className="sx-spacer" />
+        <button className="sx-btn sx-to-a" disabled={first == null} onClick={() => first != null && onLoad("a", first)}>{t("studio.toA")}</button>
+        <button className="sx-btn sx-to-b" disabled={first == null} onClick={() => first != null && onLoad("b", first)}>{t("studio.toB")}</button>
+      </div>
+      <div className="sx-lib-table">
+        <TrackTable
+          ids={lib.ids}
+          rows={lib.rows}
+          staleRows={lib.staleRows}
+          rowsVersion={lib.rowsVersion}
+          onNeedRows={lib.needRows}
+          sort={sort}
+          onSortChange={setSort}
+          selection={sel}
+          onSelectionChange={(s) => setSel(s)}
+          onActivate={(id) => onLoad("auto", id)}
+          density="compact"
+          keyNotation={keyNotation}
+          columnsKey="table.columns.studio"
+          dragFrom="studio"
+        />
+      </div>
+    </section>
+  );
+});
+
+/** Studio (lot E) : deux platines, une table de mixage, les étapes d'une transition, et la
+ * bibliothèque en bas pour charger les morceaux. */
+export function StudioView({ pair, keyNotation, onToast }: { pair: [number, number] | null; selection?: number[]; keyNotation: "camelot" | "musical"; onToast: Toast }) {
+  const { t } = useTranslation();
+  const sc = useShortcutText();
   const [s, setS] = useState<StudioState | null>(null);
+  const [at, setAt] = useState(() => performance.now());
   const [rows, setRows] = useState<Map<number, TrackRow>>(new Map());
   const [peaks, setPeaks] = useState<{ a: number[]; b: number[] }>({ a: [], b: [] });
   const [bars, setBars] = useState(8);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [saved, setSaved] = useState<TransitionInfo[]>([]);
-  const refresh = () => void studioState().then(setS).catch(() => {});
+  const sRef = useRef<StudioState | null>(null);
+  sRef.current = s;
   useEffect(() => {
-    refresh();
-    const h = setInterval(refresh, 120);
-    return () => clearInterval(h);
+    let alive = true;
+    const tick = () =>
+      void studioState()
+        .then((x) => {
+          if (!alive) return;
+          setS(x);
+          setAt(performance.now());
+        })
+        .catch(() => {});
+    tick();
+    const h = setInterval(tick, 150);
+    return () => {
+      alive = false;
+      clearInterval(h);
+    };
   }, []);
-  const load = async (d: "a" | "b", id: number) => {
+  const load = async (d: D | "auto", id: number) => {
+    const cur = sRef.current;
+    // Double-clic dans la bibliothèque : la platine vide, sinon celle qui ne joue pas.
+    const deck: D = d !== "auto" ? d : cur?.a.id == null ? "a" : cur?.b.id == null ? "b" : cur.a.playing ? "b" : "a";
     try {
-      await studioLoad(d, id);
-      setPeaks((p) => ({ ...p, [d]: [] }));
-      const w = await studioWaveform(d);
-      setPeaks((p) => ({ ...p, [d]: w }));
+      await studioLoad(deck, id);
+      setPeaks((p) => ({ ...p, [deck]: [] }));
+      const w = await studioWaveform(deck);
+      setPeaks((p) => ({ ...p, [deck]: w }));
     } catch {
       onToast(t("studio.loadError"), undefined, "error");
     }
   };
-  // « Tester cette transition » (set list, suggestions) : les deux morceaux, puis préparer.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const [stableLoad] = useState(() => (d: D | "auto", id: number) => void loadRef.current(d, id));
   useEffect(() => {
     if (!pair) return;
     void (async () => {
@@ -260,11 +440,10 @@ export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [n
   useEffect(() => {
     const want = [ida, idb].filter((x): x is number => x != null && !rows.has(x));
     if (want.length) void libraryRows(want).then((r) => setRows((m) => new Map([...m, ...r.map((x) => [x.id, x] as const)])));
-    const list = async () => {
+    void (async () => {
       const all = [...(ida != null ? await studioTransitions(ida) : []), ...(idb != null ? await studioTransitions(idb) : [])];
       setSaved(all.filter((x, i) => all.findIndex((y) => y.id === x.id) === i));
-    };
-    void list();
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ida, idb]);
   const err = (e: unknown) => {
@@ -272,8 +451,8 @@ export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [n
     onToast(d.includes("continuous_active") ? t("continuous.previewBlocked") : d.includes("two_tracks") ? t("studio.twoTracks") : d.includes("not_prepared") ? t("studio.notPrepared") : t("errors.internal"), undefined, "error");
   };
   const set = (ctl: string, v: number) => void studioSet(ctl, v).catch(err);
-  const prepare = () => void studioPrepare(bars).then(refresh).catch(err);
-  const replay = (record = false) => void studioReplay(record).then(refresh).catch(err);
+  const prepare = () => void studioPrepare(bars).catch(err);
+  const replay = (record = false) => void studioReplay(record).catch(err);
   useAction("studio.playA", () => void studioDeck("a", "toggle").catch(err), true);
   useAction("studio.playB", () => void studioDeck("b", "toggle").catch(err), true);
   useAction("studio.syncB", () => void studioDeck("b", "sync").catch(err), true);
@@ -301,17 +480,24 @@ export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [n
     }
   };
   if (!s) return null;
-  const vu = (v: number) => <span className="st-vu"><span style={{ height: `${Math.min(100, v * 100)}%` }} className={v > 0.95 ? "hot" : undefined} /></span>;
-  const strip = (d: "a" | "b") => {
+  const both = ida != null && idb != null;
+  const vu = (v: number) => (
+    <span className="sx-vu" aria-hidden>
+      <span style={{ height: `${Math.min(100, v * 100)}%` }} className={v > 0.95 ? "hot" : undefined} />
+    </span>
+  );
+  const strip = (d: D) => {
     const c = s[d].ch;
     return (
-      <div className="st-strip">
-        <strong>{d.toUpperCase()}</strong>
+      <div className="sx-strip" style={{ ["--deck" as string]: COLOR[d] }}>
+        <div className="sx-strip-head">{d.toUpperCase()}</div>
+        <div className="sx-strip-body">
+        <div className="sx-knobs">
         <MixKnob label={t("studio.gain")} lin={c.gain} min={-12} onChange={(v) => set(`${d}.gain`, v)} />
         <MixKnob label={t("studio.high")} lin={c.high} min={KILL_DB} kill onChange={(v) => set(`${d}.high`, v)} />
         <MixKnob label={t("studio.mid")} lin={c.mid} min={KILL_DB} kill onChange={(v) => set(`${d}.mid`, v)} />
         <MixKnob label={t("studio.low")} lin={c.low} min={KILL_DB} kill onChange={(v) => set(`${d}.low`, v)} />
-        <div className="st-knob">
+        <div className="sx-knob">
           <Knob
             compact
             label={t("studio.filter")}
@@ -324,78 +510,93 @@ export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [n
             onChange={(v) => set(`${d}.filter`, v / 100)}
           />
         </div>
-        <label className="st-fader">
-          <input className="st-range" type="range" min={0} max={1} step={0.01} value={c.fader} onChange={(e) => set(`${d}.fader`, Number(e.target.value))} onDoubleClick={() => set(`${d}.fader`, 1)} aria-label={t("studio.fader")} />
+        </div>
+        <div className="sx-fader">
+          <input className="sx-range vertical" type="range" min={0} max={1} step={0.01} value={c.fader} onChange={(e) => set(`${d}.fader`, Number(e.target.value))} onDoubleClick={() => set(`${d}.fader`, 1)} aria-label={`${t("studio.fader")} ${d.toUpperCase()}`} />
           {vu(s.vu[d === "a" ? 0 : 1])}
-        </label>
+        </div>
+        </div>
       </div>
     );
   };
+  const step = !both ? 0 : !s.prepared ? 1 : s.gestures === 0 && !s.recording ? 2 : 3;
   return (
-    <div className="studio">
-      <div className="st-decks">
-        <DeckPanel which="a" d={s.a} row={ida != null ? rows.get(ida) : undefined} other={idb != null ? rows.get(idb) : undefined} peaks={peaks.a} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("a", id)} onToast={onToast} />
-        <div className="st-mixer" aria-label={t("studio.mixer")}>
-          {strip("a")}
-          {strip("b")}
-          <div className="st-master">
-            <label className="small">
-              {t("studio.crossfader")}
-              <input className="st-range" type="range" min={-1} max={1} step={0.01} value={s.xfader} onChange={(e) => set("xfader", Number(e.target.value))} onDoubleClick={() => set("xfader", 0)} />
-            </label>
-            <label className="check-row small">
-              <input type="checkbox" checked={s.sharp} onChange={(e) => set("curve", e.target.checked ? 1 : 0)} /> {t("studio.sharp")}
-            </label>
+    <div className="sx">
+      <div className="sx-top">
+        <Deck which="a" d={s.a} at={at} row={ida != null ? rows.get(ida) : undefined} other={idb != null ? rows.get(idb) : undefined} peaks={peaks.a} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("a", id)} onToast={onToast} />
+        <div className="sx-mixer" aria-label={t("studio.mixer")}>
+          <div className="sx-strips">
+            {strip("a")}
+            {strip("b")}
+          </div>
+          <div className="sx-master">
             <MixKnob label={t("studio.master")} lin={s.master} min={-24} onChange={(v) => set("master", Math.min(1.5, v))} />
             {vu(s.vu[2])}
           </div>
+          <div className="sx-xfader">
+            <span className="sx-xa">A</span>
+            <input className="sx-range" type="range" min={-1} max={1} step={0.01} value={s.xfader} onChange={(e) => set("xfader", Number(e.target.value))} onDoubleClick={() => set("xfader", 0)} aria-label={t("studio.crossfader")} />
+            <span className="sx-xb">B</span>
+          </div>
+          <label className="sx-curve small">
+            <input type="checkbox" checked={s.sharp} onChange={(e) => set("curve", e.target.checked ? 1 : 0)} /> {t("studio.sharp")}
+          </label>
         </div>
-        <DeckPanel which="b" d={s.b} row={idb != null ? rows.get(idb) : undefined} other={ida != null ? rows.get(ida) : undefined} peaks={peaks.b} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("b", id)} onToast={onToast} />
+        <Deck which="b" d={s.b} at={at} row={idb != null ? rows.get(idb) : undefined} other={ida != null ? rows.get(ida) : undefined} peaks={peaks.b} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("b", id)} onToast={onToast} />
       </div>
-      <div className="st-zooms">
-        <Wave peaks={peaks.a} d={s.a} zoom={4} color="#5dade2" />
-        <Wave peaks={peaks.b} d={s.b} zoom={4} color="#f5b041" />
+
+      <div className="sx-zooms">
+        <Wave peaks={peaks.a} state={{ d: s.a, at }} color={COLOR.a} span={4} onSeek={(x) => void studioDeck("a", "seek", x)} label={t("studio.waveSeek")} />
+        <Wave peaks={peaks.b} state={{ d: s.b, at }} color={COLOR.b} span={4} onSeek={(x) => void studioDeck("b", "seek", x)} label={t("studio.waveSeek")} />
       </div>
-      <div className="st-transport">
-        <button className="btn btn-small" disabled={!selection.length} onClick={() => void load("a", selection[0])}>{t("studio.loadA")}</button>
-        <button className="btn btn-small" disabled={!selection.length} onClick={() => void load("b", selection[selection.length > 1 ? 1 : 0])}>{t("studio.loadB")}</button>
-        <span className="st-sep" />
-        <label className="small">
-          {t("studio.prelisten")}
-          <select className="text-input" value={bars} onChange={(e) => setBars(Number(e.target.value))}>
+
+      <div className="sx-steps" role="group" aria-label={t("studio.steps")}>
+        <div className={`sx-step${step === 0 ? " now" : " done"}`}>
+          <span className="sx-n">1</span>
+          <span>{both ? t("studio.step1Done") : t("studio.step1")}</span>
+        </div>
+        <div className={`sx-step${step === 1 ? " now" : step > 1 ? " done" : ""}`}>
+          <span className="sx-n">2</span>
+          <select className="text-input sx-select" value={bars} onChange={(e) => setBars(Number(e.target.value))} aria-label={t("studio.prelisten")}>
             {[4, 8, 16, 32].map((b) => (
               <option key={b} value={b}>{t("studio.bars", { n: b })}</option>
             ))}
           </select>
-        </label>
-        <button className="btn btn-primary" disabled={ida == null || idb == null} onClick={prepare}><Wand2 size={14} aria-hidden /> {t("studio.prepare")}</button>
-        <button className="btn" disabled={!s.prepared} onClick={() => replay(false)}><RotateCcw size={14} aria-hidden /> {t("studio.replay")}</button>
-        <button className={`btn${s.recording ? " st-rec" : ""}`} disabled={!s.prepared} onClick={() => replay(true)}><Circle size={14} aria-hidden /> {s.recording ? t("studio.recording") : t("studio.record")}</button>
-        <button className="btn" onClick={() => void studioStop()}><Square size={14} aria-hidden /> {t("studio.stop")}</button>
-        <span className="muted small">{t("studio.gestures", { n: s.gestures })}</span>
-        <span className="st-sep" />
-        <span className="st-stars" role="radiogroup" aria-label={t("studio.rating")}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} className={`st-star${n <= rating ? " on" : ""}`} onClick={() => setRating(n === rating ? 0 : n)} aria-label={`${n}`}>★</button>
-          ))}
-        </span>
-        <input className="text-input" value={comment} placeholder={t("studio.comment")} onChange={(e) => setComment(e.target.value)} aria-label={t("studio.comment")} />
-        <button className="btn" disabled={!s.prepared} onClick={() => void save()}><Save size={14} aria-hidden /> {t("studio.save")}</button>
+          <button className="sx-btn primary" disabled={!both} onClick={prepare} title={sc("studio.prepare")}><Wand2 size={14} aria-hidden /> {t("studio.prepare")}</button>
+        </div>
+        <div className={`sx-step${step === 2 ? " now" : step > 2 ? " done" : ""}`}>
+          <span className="sx-n">3</span>
+          <button className={`sx-btn${s.recording ? " rec" : ""}`} disabled={!s.prepared} onClick={() => replay(true)} title={sc("studio.record")}><Circle size={14} aria-hidden /> {s.recording ? t("studio.recording") : t("studio.record")}</button>
+          <button className="sx-btn" disabled={!s.prepared} onClick={() => replay(false)} title={sc("studio.replay")}><RotateCcw size={14} aria-hidden /> {t("studio.replay")}</button>
+          <button className="sx-btn" onClick={() => void studioStop()}><Square size={14} aria-hidden /> {t("studio.stop")}</button>
+          <span className="muted small">{t("studio.gestures", { n: s.gestures })}</span>
+        </div>
+        <div className={`sx-step${step === 3 ? " now" : ""}`}>
+          <span className="sx-n">4</span>
+          <span className="sx-stars" role="radiogroup" aria-label={t("studio.rating")}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} className={`sx-star${n <= rating ? " on" : ""}`} onClick={() => setRating(n === rating ? 0 : n)} aria-label={`${n}`}>★</button>
+            ))}
+          </span>
+          <input className="text-input sx-comment" value={comment} placeholder={t("studio.comment")} onChange={(e) => setComment(e.target.value)} aria-label={t("studio.comment")} />
+          <button className="sx-btn" disabled={!s.prepared} onClick={() => void save()}><Save size={14} aria-hidden /> {t("studio.saveShort")}</button>
+        </div>
       </div>
       {saved.length > 0 && (
-        <div className="st-saved small">
-          <strong>{t("studio.savedList")}</strong>
+        <details className="sx-saved small">
+          <summary>{t("studio.savedList")} ({saved.length})</summary>
           {saved.map((x) => (
-            <div key={x.id} className="st-saved-row">
+            <div key={x.id} className="sx-saved-row">
               <span>{x.aTitle} → {x.bTitle}</span>
               <span className="muted">{"★".repeat(x.rating)} {x.comment}</span>
-              <button className="btn btn-small" onClick={() => void studioOpen(x.id).then(async () => { setPeaks({ a: await studioWaveform("a"), b: await studioWaveform("b") }); }).catch(err)}>{t("studio.open")}</button>
-              <button className="btn btn-small" onClick={() => void exportOne(x)}><Download size={12} aria-hidden /> {t("studio.exportShort")}</button>
+              <button className="sx-btn small" onClick={() => void studioOpen(x.id).then(async () => setPeaks({ a: await studioWaveform("a"), b: await studioWaveform("b") })).catch(err)}>{t("studio.open")}</button>
+              <button className="sx-btn small" onClick={() => void exportOne(x)}><Download size={12} aria-hidden /> WAV</button>
             </div>
           ))}
-        </div>
+        </details>
       )}
-      <p className="hint small">{t("studio.hint")}</p>
+
+      <StudioLibrary keyNotation={keyNotation} onLoad={stableLoad} />
     </div>
   );
 }

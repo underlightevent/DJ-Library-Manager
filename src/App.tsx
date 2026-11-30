@@ -1406,7 +1406,7 @@ export default function App() {
             />
           )}
         </main>
-        {detailOpen && (
+        {detailOpen && view !== "studio" && (
           <DetailPanel
             selected={selectedRows}
             selectionSize={selection.size}

@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.27 — Studio repensé (à valider)
+
+- Écran plus lisible : platine A bleue, B orange, table de mixage au centre ; commandes regroupées ; boutons rotatifs sur deux colonnes.
+- Formes d'onde fluides ; un clic sur la forme d'onde déplace la lecture à cet endroit.
+- Les 4 étapes d'une transition (charger, préparer, enregistrer / rejouer, sauvegarder) numérotées, l'étape en cours mise en avant.
+- Bibliothèque intégrée en bas : chercher, puis glisser sur une platine ou double-cliquer.
+
 ## 0.9.26 — Aide intégrée et visite guidée (lot F, à valider)
 
 - Visite guidée à la première ouverture de chaque écran (Suivant, Précédent, Passer, clavier), relançable depuis le menu « … ».

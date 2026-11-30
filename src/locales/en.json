@@ -2383,8 +2383,8 @@
           "text": "“Prepare the transition” syncs and places the tracks; “Replay” starts again identically."
         },
         "save": {
-          "title": "Record and save",
-          "text": "“Record” remembers your moves; save the transition with a rating, export it as WAV."
+          "title": "The library",
+          "text": "Find a track below, then drag it onto a deck (or double-click). Once the transition works: rating, comment, Save, WAV export."
         }
       },
       "remaster": {
@@ -3333,7 +3333,7 @@
   "studio": {
     "deckA": "Deck A",
     "deckB": "Deck B",
-    "dropHere": "Drag a track here, or “Load into A / B” with the selection",
+    "dropHere": "Empty deck",
     "noBpm": "This track has no BPM: sync is disabled.",
     "noBpmShort": "Unknown BPM",
     "stretching": "computing tempo…",
@@ -3392,6 +3392,26 @@
     "killShort": "KILL",
     "filterOff": "neutral",
     "lowPass": "low-pass",
-    "highPass": "high-pass"
+    "highPass": "high-pass",
+    "dropHint": "drag a track from the library below",
+    "noKey": "key ?",
+    "waveSeek": "Click to jump to this point of the track",
+    "play": "Play / pause",
+    "cueHint": "Back to the cue point",
+    "keylockShort": "Key lock",
+    "loopsJumps": "Jumps and loops",
+    "gridTab": "Grid",
+    "jump": "Jump (beats)",
+    "loop": "Loop (beats)",
+    "gridRekordbox": "Grid imported from Rekordbox.",
+    "library": "Library",
+    "libSearch": "Find a track",
+    "libHint": "Drag a track onto a deck, or double-click to load it.",
+    "toA": "Load into A",
+    "toB": "Load into B",
+    "steps": "Transition steps",
+    "step1": "Load a track on each deck",
+    "step1Done": "Tracks loaded",
+    "saveShort": "Save"
   }
 }
