@@ -568,3 +568,8 @@ Une base SQLite dans un dossier synchronisé s'abîme si deux ordinateurs l'util
 
 ### D-848 · Un seul logo partout
 Logo définitif fourni par l'utilisateur (marque géométrique en dégradé rouge → orange, fond transparent), utilisé partout et remplaçant D-843 et D-844 : icône de l'application et de l'installateur (fond transparent, la marque occupe 88 % du carré ; le dégradé reste visible sur une barre des tâches claire ou sombre), barre latérale, écran d'accueil, Notice, README. Fichier source : `src-tauri/icons/logo-source.png`.
+
+## Phase « Grande mise à jour » — décisions après le lot 0
+
+### D-849 · Périmètre de la phase
+Fiche événement, liste « à ne pas jouer » et notes de transition ne sont pas créées (inutiles à l'utilisateur) ; les lots C1, D1, D2 et E sont adaptés en conséquence (détail dans `docs/PHASE_MISE_A_JOUR.md`, « Décisions après le lot 0 »). Le Studio complète l'essai d'enchaînement et le DJ edit. Toutes les nouvelles données passent par la bibliothèque partagée (D-847), sans connexion à un compte. Import des grilles et repères Rekordbox au début du lot C2.

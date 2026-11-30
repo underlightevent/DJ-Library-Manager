@@ -31,6 +31,19 @@ de validation du lot. Termine par un rapport en français : ce qui est fait,
 ce qui reste, et les étapes pour que je teste moi-même.
 ```
 
+## Décisions après le lot 0 (30 novembre 2026)
+
+Réponses de l'utilisateur au rapport `docs/LOT0_ETAT_DES_LIEUX.md`. Elles priment sur le reste de ce document.
+
+1. **Fiche événement et déroulé, liste « à ne pas jouer », notes de transition : abandonnées.** Ne pas les créer. Retirer des lots tout ce qui s'y rattache :
+   - C1 : pas de source « playlists d'une fiche événement » ;
+   - D1 : pas d'action « Joindre à la fiche événement », pas de saisie du lien depuis une fiche ;
+   - D2 : pas de lien avec une fiche événement ni de « set list par moment du déroulé » ; pas d'ajout automatique de la liste « à ne pas jouer » ; l'option « morceaux joués récemment au même lieu » devient « morceaux joués récemment » (historique d'écoute) ; pas d'enregistrement dans une fiche ;
+   - E : la sauvegarde d'une transition est autonome (rattachée aux deux morceaux, retrouvable depuis chacun), sans notes de transition préexistantes.
+2. **Le Studio (lot E) vient en complément** de l'essai d'enchaînement réglable des sets (version 0.9.11) et du DJ edit : il ne les remplace pas.
+3. **Toutes les nouvelles données sont partagées entre les ordinateurs** d'un même utilisateur par la bibliothèque partagée de la version 0.9.14 (dossier cloud) : arbre des genres et propositions refusées, champ Langue, noms latins, raccourcis, filtres enregistrés, set lists générées et leurs versions, transitions du Studio, réglages de la lecture continue. Aucune connexion à un compte n'est demandée : le partage passe par le dossier cloud déjà ajouté sur chaque ordinateur. Chaque lot ajoute ses données à ce partage et le teste.
+4. **Grilles et repères Rekordbox** : leur import (éléments `TEMPO` et `POSITION_MARK` du XML) est fait au début du lot C2, premier lot qui en a besoin ; le lot E les réutilise.
+
 ## Règles communes
 
 *À partir d'ici, le texte s'adresse à Codex.*
