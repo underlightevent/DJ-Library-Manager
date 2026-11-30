@@ -1,6 +1,6 @@
 [package]
 name = "dj-library-manager"
-version = "0.9.24"
+version = "0.9.25"
 description = "Gestionnaire de bibliothèque audio pour DJ"
 edition = "2021"
 rust-version = "1.80"
@@ -49,6 +49,7 @@ flate2 = "1"
 getrandom = "0.3"
 ebur128 = "0.1"
 any_ascii = "0.3.3"
+timestretch = { version = "0.17.0", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Power"] }

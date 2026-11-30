@@ -63,6 +63,8 @@ pub struct AppState {
     online: Option<Arc<online::Online>>,
     /// Lecture continue (lot C2).
     continuous: Option<Arc<audio::queue::Continuous>>,
+    /// Studio (lot E).
+    studio: Option<Arc<audio::studio_ctl::Studio>>,
 }
 
 impl AppState {
@@ -324,6 +326,148 @@ fn audio_set_headphone(name: Option<String>) {
 fn app_quit_confirmed(app: tauri::AppHandle) {
     QUIT_CONFIRMED.store(true, std::sync::atomic::Ordering::Relaxed);
     app.exit(0);
+}
+
+// ---------- Studio (lot E) ----------
+
+impl AppState {
+    fn studio(&self) -> Result<&Arc<audio::studio_ctl::Studio>, AppError> {
+        self.studio.as_ref().ok_or(AppError::DatabaseUnavailable)
+    }
+}
+
+fn deck_of(d: &str) -> char {
+    if d == "b" {
+        'b'
+    } else {
+        'a'
+    }
+}
+
+#[tauri::command]
+async fn studio_load(state: State<'_, AppState>, deck: String, id: i64) -> Result<(), AppError> {
+    let s = state.studio()?.clone();
+    blocking(move || s.load(deck_of(&deck), id)).await
+}
+
+#[tauri::command]
+fn studio_deck(state: State<'_, AppState>, deck: String, action: String, value: Option<f64>) -> Result<(), AppError> {
+    state.studio()?.deck_cmd(deck_of(&deck), &action, value)
+}
+
+#[tauri::command]
+fn studio_set(state: State<'_, AppState>, ctl: String, value: f32) -> Result<(), AppError> {
+    state.studio()?.set(&ctl, value)
+}
+
+#[tauri::command]
+fn studio_prepare(state: State<'_, AppState>, bars: u32) -> Result<(), AppError> {
+    state.studio()?.prepare(bars.clamp(1, 32))
+}
+
+#[tauri::command]
+fn studio_replay(state: State<'_, AppState>, record: bool) -> Result<(), AppError> {
+    state.studio()?.replay(record)
+}
+
+#[tauri::command]
+fn studio_stop(state: State<'_, AppState>) -> Result<(), AppError> {
+    state.studio()?.stop();
+    Ok(())
+}
+
+#[tauri::command]
+fn studio_state(state: State<'_, AppState>) -> Result<audio::studio_ctl::StudioState, AppError> {
+    Ok(state.studio()?.state())
+}
+
+#[tauri::command]
+fn studio_waveform(state: State<'_, AppState>, deck: String) -> Result<Vec<u8>, AppError> {
+    Ok(state.studio()?.waveform(deck_of(&deck)))
+}
+
+#[tauri::command]
+fn studio_grid(state: State<'_, AppState>, deck: String, start: f64, bpm: f64) -> Result<(), AppError> {
+    if !(40.0..=250.0).contains(&bpm) {
+        return Err(AppError::InvalidSetting("bpm".into()));
+    }
+    state.studio()?.set_grid(deck_of(&deck), start, bpm)
+}
+
+#[tauri::command]
+fn studio_save(state: State<'_, AppState>, rating: u8, comment: String) -> Result<i64, AppError> {
+    state.studio()?.save(rating, &comment)
+}
+
+#[tauri::command]
+async fn studio_open(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
+    let s = state.studio()?.clone();
+    blocking(move || s.open(id)).await
+}
+
+/// Transitions enregistrées d'un morceau (comme morceau A ou B).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TransitionInfo {
+    id: i64,
+    a_id: i64,
+    b_id: i64,
+    a_title: String,
+    b_title: String,
+    rating: u8,
+    comment: String,
+    updated_at: i64,
+}
+
+#[tauri::command]
+async fn studio_transitions(state: State<'_, AppState>, track_id: i64) -> Result<Vec<TransitionInfo>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let mut st = conn.prepare(
+            "SELECT s.id, s.a_id, s.b_id, s.data, s.updated_at,
+                    coalesce(a.main_artist || ' – ', '') || coalesce(a.title, a.file_name), coalesce(b.main_artist || ' – ', '') || coalesce(b.title, b.file_name)
+             FROM studio_transitions s JOIN tracks a ON a.id = s.a_id JOIN tracks b ON b.id = s.b_id
+             WHERE s.a_id = ?1 OR s.b_id = ?1 ORDER BY s.updated_at DESC",
+        )?;
+        let rows = st.query_map([track_id], |r| {
+            let data: String = r.get(3)?;
+            let s: audio::studio_ctl::Saved = serde_json::from_str(&data).unwrap_or_default();
+            Ok(TransitionInfo { id: r.get(0)?, a_id: r.get(1)?, b_id: r.get(2)?, updated_at: r.get(4)?, a_title: r.get(5)?, b_title: r.get(6)?, rating: s.rating, comment: s.comment })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    })
+    .await
+}
+
+/// Rendu audio d'une transition enregistrée en WAV (24 bits), dans le dossier choisi.
+#[tauri::command]
+async fn studio_export(state: State<'_, AppState>, id: i64, path: String) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let (a, b, data): (i64, i64, String) = conn.query_row("SELECT a_id, b_id, data FROM studio_transitions WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        let s: audio::studio_ctl::Saved = serde_json::from_str(&data).unwrap_or_default();
+        let studio = audio::studio_ctl::Studio::new(lib.clone());
+        studio.load('a', a)?;
+        studio.load('b', b)?;
+        let (ta, tb) = {
+            let mut d = studio.desk.lock().map_err(|_| AppError::Poisoned)?;
+            (d.deck('a').track.clone(), d.deck('b').track.clone())
+        };
+        let (Some(ta), Some(tb)) = (ta, tb) else { return Err(AppError::InvalidSetting("two_tracks".into())) };
+        let out = audio::studio_ctl::render_transition(ta, tb, &s).map_err(AppError::InvalidSetting)?;
+        let dest = std::path::PathBuf::from(&path);
+        // Jamais par-dessus un fichier existant (les fichiers d'origine ne sont pas touchés).
+        if dest.exists() {
+            return Err(AppError::InvalidSetting("exists".into()));
+        }
+        let mut w = remaster::engine::Wav24::create(&dest, audio::studio::RATE, 2)?;
+        w.write(&out)?;
+        w.finish()?;
+        Ok(())
+    })
+    .await
 }
 
 // ---------- Import de playlists externes (lot D1) ----------
@@ -2151,7 +2295,8 @@ pub fn run() {
                 o.start_worker();
             }
             let continuous = library.as_ref().map(|lib| audio::queue::Continuous::spawn(lib.clone(), Some(app.handle().clone())));
-            app.manage(AppState { db: Mutex::new(db), db_path, db_error, log_dir, library, tasks, player, online, continuous });
+            let studio = library.as_ref().map(|lib| audio::studio_ctl::Studio::new(lib.clone()));
+            app.manage(AppState { db: Mutex::new(db), db_path, db_error, log_dir, library, tasks, player, online, continuous, studio });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -2172,6 +2317,19 @@ pub fn run() {
             universal_online,
             match_external,
             natural_parse,
+            studio_load,
+            studio_deck,
+            studio_set,
+            studio_prepare,
+            studio_replay,
+            studio_stop,
+            studio_state,
+            studio_waveform,
+            studio_grid,
+            studio_save,
+            studio_open,
+            studio_transitions,
+            studio_export,
             playlist_import,
             youtube_key_set,
             youtube_key_status,

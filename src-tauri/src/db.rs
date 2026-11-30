@@ -476,6 +476,23 @@ const MIGRATIONS: &[&str] = &[
         items      TEXT NOT NULL DEFAULT '[]',
         fetched_at INTEGER NOT NULL
     );",
+    // 23 — Studio (lot E) : grilles réglées à la main (jamais envoyées à Rekordbox) et
+    // transitions enregistrées (morceaux, points, tempo, gestes, note, commentaire).
+    "CREATE TABLE studio_grids (
+        track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        start    REAL NOT NULL,
+        bpm      REAL NOT NULL
+    );
+    CREATE TABLE studio_transitions (
+        id         INTEGER PRIMARY KEY,
+        uid        TEXT NOT NULL UNIQUE,
+        a_id       INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+        b_id       INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+        data       TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX studio_transitions_a ON studio_transitions(a_id);
+    CREATE INDEX studio_transitions_b ON studio_transitions(b_id);",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

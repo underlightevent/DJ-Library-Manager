@@ -4,6 +4,7 @@ import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors
 import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
 import { LanguagesLine } from "./LanguagesEdit";
+import { studioTransitions, type TransitionInfo } from "../core/studio";
 import { onEvent, trackSetLatin, type TrackRow } from "../core/library";
 import type { Changes, EditableField } from "../core/edit";
 import { trackCover } from "../core/edit";
@@ -266,6 +267,35 @@ function LatinLine({ row }: { row: TrackRow }) {
       >
         ✎
       </button>
+    </div>
+  );
+}
+
+/** Transitions du Studio enregistrées avec ce morceau (lot E). */
+function TransitionsLine({ row }: { row: TrackRow }) {
+  const { t } = useTranslation();
+  const [list, setList] = useState<TransitionInfo[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void studioTransitions(row.id).then((l) => alive && setList(l)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [row.id]);
+  if (!list.length) return null;
+  return (
+    <div>
+      <dt>{t("studio.savedList")}</dt>
+      <dd>
+        {list.map((x) => (
+          <div key={x.id} className="small">
+            <button className="link-btn" onClick={() => window.dispatchEvent(new CustomEvent("studio:open", { detail: x.id }))}>
+              {x.aTitle} → {x.bTitle}
+            </button>{" "}
+            <span className="muted">{"★".repeat(x.rating)}</span>
+          </div>
+        ))}
+      </dd>
     </div>
   );
 }
@@ -600,6 +630,7 @@ export function DetailPanel(p: Props) {
             {single.status === "ok" && info(t("quality.title"), <QualityLine row={single} revision={p.revision} />)}
             {single.status === "ok" && info(t("prep.structure"), <StructureLine row={single} />)}
             {single.status === "ok" && <LyricsInfo row={single} label={t("prep.lyricsLabel")} />}
+            <TransitionsLine row={single} />
             {info(t("detail.duration"), formatDuration(single.durationMs))}
             {single.userTags.length > 0 && info(t("columns.userTags"), <TagChips tags={single.userTags} />)}
             {single.lufs != null && info(t("columns.lufs"), `${single.lufs.toLocaleString(locale, { maximumFractionDigits: 1 })} LUFS`)}

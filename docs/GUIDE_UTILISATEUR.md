@@ -461,6 +461,26 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Studio : banc d'essai de transitions
+
+**Studio** (barre latérale) : deux platines (A et B) et une table de mixage simple, pour tester, régler, rejouer et enregistrer une transition pendant la préparation. Il complète l'essai d'enchaînement des sets et le DJ edit (il ne les remplace pas). Ce n'est pas un outil de mix en direct.
+
+**Charger** : glissez un morceau sur une platine, ou sélectionnez-en deux dans la bibliothèque puis **Charger la sélection dans A / B** ; « Tester cette transition » (set list) ouvre directement la paire.
+
+**Platines** : titre, BPM d'origine → BPM actuel, tonalité et compatibilité avec l'autre platine, temps écoulé et restant ; forme d'onde générale (vert : point d'entrée, rouge : point de sortie, jaune : cue) et, en dessous, les deux formes d'onde **zoomées, alignées l'une sous l'autre**, avec les temps et les numéros de mesure. Commandes : lecture / pause, CUE, poser cue, **SYNC** (même tempo, temps alignés), tempo ±8, ±16 ou ±50 %, **verrouillage de tonalité** (cadenas, activé par défaut : le tempo change sans changer la tonalité ; quelques secondes de calcul après un changement), petits décalages de ±10 ms, sauts de 1, 4, 16 ou 32 temps, boucles de 1 à 32 temps calées sur la grille.
+
+**Grilles et repères** : ceux du XML Rekordbox importé (grilles de temps, repères mémoire, fondus). Sans grille Rekordbox, elle vient du BPM du tag et se cale à la main : **Premier temps ici**, décalage ±10 ms, **Tap tempo**. Cette grille reste dans l'application (jamais envoyée à Rekordbox). Sans BPM, la synchronisation est désactivée.
+
+**Table de mixage** : par platine, gain, égaliseur 3 bandes avec coupure totale (×), filtre passe-bas / passe-haut sur un seul bouton, fader ; crossfader (courbe douce ou sèche), volume général avec limiteur, vumètres. Pré-écoute au casque (icône casque) si une sortie casque est choisie (Réglages › Lecture continue). Si la lecture continue est active, le Studio ne joue que sur la sortie casque, ou refuse de jouer et l'explique.
+
+**Préparer, rejouer, enregistrer** :
+1. **Préparer la transition** : synchronise B sur A, place A à son point de sortie moins la pré-écoute (8 mesures, réglable) et arme B pour partir sur la mesure, à son point d'entrée. Points suggérés : sortie de A au repère de fondu de sortie, sinon au dernier repère mémoire, sinon 32 mesures avant la fin audible ; entrée de B au repère de fondu d'entrée, sinon au premier repère mémoire, sinon au premier temps.
+2. **Enregistrer** : rejoue depuis la pré-écoute et mémorise vos mouvements (crossfader, faders, égaliseur, filtre). **Rejouer** les refait à l'identique, autant de fois que voulu. Pour modifier, réenregistrez.
+3. **Sauvegarder la transition** (note de 1 à 5, commentaire) : elle est retrouvable depuis chacun des deux morceaux (panneau de détail, « Transitions enregistrées ») et suit sur vos autres ordinateurs.
+4. **WAV** : rendu de la transition (pré-écoute, transition, puis 8 mesures) en WAV 24 bits, pour la réécouter sur téléphone. Deux exports donnent exactement le même son. Les fichiers d'origine ne sont jamais touchés.
+
+Raccourcis (modifiables) : Q / P lecture A / B, S synchroniser B, Ctrl+Entrée préparer, R rejouer, Maj+R enregistrer.
+
 ## Générateur de set list
 
 **Set list** (barre latérale) construit automatiquement une set list de 15 minutes à 10 heures. Les morceaux sont choisis et ordonnés selon le **tempo (BPM)** et la **tonalité** (roue Camelot), pour des enchaînements cohérents, en suivant le **rythme de la soirée**. Vous ajustez ensuite le résultat. (Le bouton « Générer un set » de l'écran Sets reste disponible pour une proposition rapide.)

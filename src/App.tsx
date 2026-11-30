@@ -46,6 +46,8 @@ import { OtherView } from "./components/MainView";
 import { LibraryView } from "./components/LibraryView";
 import { ContinuousView } from "./components/ContinuousView";
 import { SetlistView } from "./components/SetlistView";
+import { StudioView } from "./components/StudioView";
+import { studioOpen } from "./core/studio";
 import { ImportPlaylistDialog } from "./components/ImportPlaylistDialog";
 import { appQuitConfirmed, continuousAdd, continuousStart, useContinuous } from "./core/continuous";
 import { SplitPanel, loadSplit, saveSplit, sourceOf, sourceQuery, type SplitState } from "./components/SplitPanel";
@@ -506,7 +508,17 @@ export default function App() {
   const [importUrl, setImportUrl] = useState<string | null>(null);
   // Studio (lot E) : paire de morceaux à tester.
   const [studioPair, setStudioPair] = useState<[number, number] | null>(null);
-  void studioPair;
+  // « Ouvrir dans le Studio » depuis le panneau de détail (transition enregistrée).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<number>).detail;
+      setView("studio");
+      void studioOpen(id).catch(() => {});
+    };
+    window.addEventListener("studio:open", on);
+    return () => window.removeEventListener("studio:open", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const offs = [
       onEvent<{ kind: string; id?: number; reason?: string }>("continuous:notice", (n) => {
@@ -1238,6 +1250,8 @@ export default function App() {
                 setView("library");
               }}
             />
+          ) : view === "studio" ? (
+            <StudioView pair={studioPair} selection={orderedSelection()} keyNotation={keyNotation} onToast={toast.show} />
           ) : view === "setlist" ? (
             <SetlistView
               selection={orderedSelection()}

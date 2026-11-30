@@ -19,6 +19,7 @@ import {
   Settings,
   ShieldAlert,
   Radio,
+  SlidersHorizontal,
   Wand2,
   type LucideIcon,
 } from "lucide-react";
@@ -61,6 +62,7 @@ const TOOLS: NavEntry[] = [
   { id: "sets", icon: ListOrdered },
   { id: "setlist", icon: Wand2 },
   { id: "continuous", icon: Radio },
+  { id: "studio", icon: SlidersHorizontal },
   { id: "remaster", icon: WandSparkles },
   { id: "watch", icon: Radar },
   { id: "stats", icon: BarChart3 },

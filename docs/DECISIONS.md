@@ -678,3 +678,14 @@ Nouveau module `prep/setlist.rs` à côté du générateur rapide de la phase 8 
 
 ### D-878 · Enregistrement et versions
 Une set list enregistrée est un **set** (playlist « set », déjà partagée entre ordinateurs). Ses critères et ses versions sont rangés dans la colonne `rules` du set (inutilisée pour un set) : ils voyagent avec lui. Chaque morceau d'une version garde artiste et titre pour être retrouvé sur un autre ordinateur. Export : la fenêtre « Exporter vers… » existante ; PDF : impression du navigateur intégré (mise en page d'impression dédiée). « Exclure les versions explicites » : non réalisé, le marqueur « explicite » n'existe pas dans la bibliothèque. Lien avec une fiche événement : retiré (fiche abandonnée).
+
+## Lot E — Studio (version 0.9.25)
+
+### D-879 · Changement de tempo : timestretch plutôt que Signalsmith Stretch
+La phase proposait Signalsmith Stretch (module Rust, MIT) et, en alternative, `timestretch`. Le module Rust de Signalsmith compile du C++ et génère ses liaisons avec `bindgen`, qui exige libclang (absent de cet ordinateur, et des compilations Windows / macOS habituelles). Retenu : `timestretch` 0.17 (MIT, 100 % Rust, pensé pour la musique électronique), en calcul « portable » (même résultat partout, exports identiques). Contrôle sur un son de test : 440 Hz accéléré de 6 % reste à 440 Hz (à moins de 1 %).
+
+### D-880 · Moteur du Studio
+Mélangeur indépendant (`audio/studio.rs`) : deux platines lisant leur son en mémoire, égaliseur 3 bandes par séparation (passe-bas 250 Hz, passe-haut 3,5 kHz, le reste en médiums ; gain de 0 = coupure totale), filtre unique (passe-bas de 20 kHz à 200 Hz, passe-haut de 20 Hz à 5 kHz), crossfader à puissance constante ou sec, limiteur général. Tempo avec tonalité gardée : le morceau entier est recalculé en tâche de fond à chaque nouveau tempo (quelques secondes) ; en attendant, la platine accélère l'ancien son (tonalité qui suit, brièvement). Synchronisation : tempo de B = BPM actuel de A / BPM de B, puis décalage de B d'une fraction de temps pour aligner les phases (grilles Rekordbox, manuelles ou du tag). Gestes : réglages horodatés à l'échantillon près depuis le départ de la pré-écoute, rejoués à l'identique ; le rendu exporté passe par le même calcul. Pré-écoute au casque : seconde sortie (sortie casque des réglages), voies marquées « casque ».
+
+### D-881 · Données et limites
+Tables `studio_grids` (grilles réglées à la main) et `studio_transitions` (morceaux, points, tempo, gestes, note, commentaire) : migration 23. Les transitions suivent sur les autres ordinateurs (photo partagée, le plus récent l'emporte). Il n'existait pas de « notes de transition » (abandonnées après le lot 0) : la transition sauvegardée est autonome. **Non réalisé** : export MP3 (aucun encodeur MP3 à licence permissive dans l'application ; WAV seulement), affectation MIDI (pas de module MIDI dans l'application).

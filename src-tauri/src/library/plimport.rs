@@ -7,7 +7,6 @@ use std::collections::HashSet;
 use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::matching::{match_ext, Ext, Match};
 use crate::error::AppError;
@@ -327,16 +326,6 @@ pub fn from_link(conn: &Connection, http: &Http, url: &str) -> Result<ImportResu
         Err(NetError::Rejected { status: 403, .. }) => hint("youtube_quota", "youtube"),
         Err(e) => Err(e.into()),
     }
-}
-
-/// Rapport CSV (présents, autres versions, à confirmer, manquants) à envoyer au client.
-pub fn report_csv(items: &[(String, String, String)]) -> String {
-    let mut s = String::from("Statut;Morceau demandé;Fichier trouvé\n");
-    for (status, wanted, found) in items {
-        let q = |x: &str| format!("\"{}\"", x.replace('"', "\"\""));
-        s.push_str(&format!("{};{};{}\n", q(status), q(wanted), q(found)));
-    }
-    s
 }
 
 #[cfg(test)]

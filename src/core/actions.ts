@@ -60,6 +60,13 @@ export const ACTIONS: ActionDef[] = [
   { id: "continuous.skip", tool: "continuous", scope: "tool", defaults: ["Mod+Alt+N"] },
   { id: "continuous.stop", tool: "continuous", scope: "tool", defaults: [] },
   { id: "continuous.fullscreen", tool: "continuous", scope: "tool", defaults: ["Mod+Shift+F"] },
+  // ---------- Studio (lot E) ----------
+  { id: "studio.playA", tool: "studio", scope: "tool", defaults: ["Q"] },
+  { id: "studio.playB", tool: "studio", scope: "tool", defaults: ["P"] },
+  { id: "studio.syncB", tool: "studio", scope: "tool", defaults: ["S"] },
+  { id: "studio.prepare", tool: "studio", scope: "tool", defaults: ["Mod+Enter"] },
+  { id: "studio.replay", tool: "studio", scope: "tool", defaults: ["R"] },
+  { id: "studio.record", tool: "studio", scope: "tool", defaults: ["Shift+R"] },
   { id: "search.online", tool: "search", scope: "global", defaults: ["Mod+L"] },
   { id: "search.addWishlist", tool: "search", scope: "tool", defaults: ["Mod+D"], inFields: true },
   // ---------- Bibliothèque ----------

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.25 — Studio, banc d'essai de transitions (lot E, à valider)
+
+- Nouvel écran « Studio » : deux platines (formes d'onde générale et zoomée alignées, grille et mesures, BPM, tonalité et compatibilité), SYNC, tempo ±8 / 16 / 50 % avec verrouillage de tonalité, cue, sauts, boucles, grille à caler (premier temps, ±10 ms, tap tempo).
+- Table de mixage : gain, égaliseur 3 bandes avec coupure, filtre, faders, crossfader (doux ou sec), volume général avec limiteur, vumètres, pré-écoute au casque.
+- Préparer la transition (points suggérés d'après les repères Rekordbox), Rejouer, Enregistrer les gestes, sauvegarder (note, commentaire), export WAV identique d'un rendu à l'autre ; « Tester cette transition » depuis la set list.
+
 ## 0.9.24 — Générateur de set list (lot D2, à valider)
 
 - Nouvel écran « Set list » : de 15 min à 10 h, genres (avec répartition), années, langues, note, playlists sources, artistes et titres favoris (« doit être joué » / « à privilégier »), bannissements, rythme (progressive, dynamique, stable, courbe dessinée), remixes, versions, BPM, harmonie Camelot, diversité, graine, poids avancés.

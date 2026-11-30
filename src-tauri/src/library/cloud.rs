@@ -179,6 +179,16 @@ pub struct SharedPlaylist {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
+pub struct SharedTransition {
+    pub uid: String,
+    pub a: Option<Key>,
+    pub b: Option<Key>,
+    pub data: String,
+    pub updated: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct SharedMix {
     pub playlist: String,
     pub a: Option<Key>,
@@ -209,6 +219,8 @@ pub struct Snapshot {
     pub playlists: Vec<SharedPlaylist>,
     pub deleted_playlists: Vec<(String, i64)>,
     pub mixes: Vec<SharedMix>,
+    /// Transitions du Studio (lot E).
+    pub transitions: Vec<SharedTransition>,
     pub analyses: Vec<SharedAnalysis>,
     /// Réglages partagés : (clé, valeur, date de modification).
     pub settings: Vec<(String, String, i64)>,
@@ -392,6 +404,13 @@ pub fn build_snapshot(conn: &Connection, roots: &[CloudRoot]) -> Result<Snapshot
         snap.deleted_playlists = d.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         let mut mx = conn.prepare("SELECT playlist_id, a_id, b_id, opts FROM set_mixes")?;
         let mixes: Vec<(i64, i64, i64, String)> = mx.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+        let mut tr = conn.prepare("SELECT uid, a_id, b_id, data, updated_at FROM studio_transitions")?;
+        let trs: Vec<(String, i64, i64, String, i64)> = tr.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.collect::<Result<_, _>>()?;
+        for (uid, a, b, data, updated) in trs {
+            if let (Some(ka), Some(kb)) = (keys.get(&a), keys.get(&b)) {
+                snap.transitions.push(SharedTransition { uid, a: Some(ka.clone()), b: Some(kb.clone()), data, updated });
+            }
+        }
         for (p, a, b, opts) in mixes {
             if let (Some(pu), Some(ka), Some(kb)) = (uid_of.get(&p), keys.get(&a), keys.get(&b)) {
                 snap.mixes.push(SharedMix { playlist: pu.clone(), a: Some(ka.clone()), b: Some(kb.clone()), opts });
@@ -619,6 +638,16 @@ pub fn merge(conn: &Connection, roots: &[CloudRoot], snap: &Snapshot) -> Result<
         let pid: Option<i64> = conn.query_row("SELECT id FROM playlists WHERE uid = ?1", [&mx.playlist], |r| r.get(0)).optional()?;
         if let (Some(pid), Some(ta), Some(tb)) = (pid, id_of(conn, a)?, id_of(conn, b)?) {
             conn.execute("INSERT OR IGNORE INTO set_mixes (playlist_id, a_id, b_id, opts) VALUES (?1, ?2, ?3, ?4)", params![pid, ta, tb, mx.opts])?;
+        }
+    }
+    for t in &snap.transitions {
+        let (Some(a), Some(b)) = (&t.a, &t.b) else { continue };
+        if let (Some(ta), Some(tb)) = (id_of(conn, a)?, id_of(conn, b)?) {
+            conn.execute(
+                "INSERT INTO studio_transitions (uid, a_id, b_id, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(uid) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at WHERE excluded.updated_at > studio_transitions.updated_at",
+                params![t.uid, ta, tb, t.data, t.updated],
+            )?;
         }
     }
     for (k, v, at) in &snap.settings {
