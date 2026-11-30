@@ -359,6 +359,7 @@ pub fn store(
     set_text("key", "musical_key", t.key.as_deref())?;
     set_text("remixer", "remixer", t.remixer.as_deref())?;
     set_text("label", "label", t.label.as_deref())?;
+    conn.execute("UPDATE tracks SET isrc = ?2 WHERE id = ?1", params![id, info.isrc])?;
     if !keep("year") {
         conn.execute("UPDATE tracks SET year = ?2 WHERE id = ?1", params![id, t.year])?;
     }

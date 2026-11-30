@@ -1,0 +1,43 @@
+{
+  "_info": "Vocabulaire de la recherche en langage courant (lot B2), en français et en anglais. Modifiable : chaque liste donne les mots (sans accents ni majuscules nécessaires) qui posent un filtre.",
+  "languages": {
+    "fr": ["francophone", "francophones", "francais", "francaise", "francaises", "en francais", "french", "in french"],
+    "en": ["anglophone", "anglophones", "anglais", "anglaise", "en anglais", "english", "in english"],
+    "es": ["espagnol", "espagnole", "hispanophone", "en espagnol", "spanish", "in spanish"],
+    "it": ["italien", "italienne", "en italien", "italian", "in italian"],
+    "de": ["allemand", "allemande", "en allemand", "german", "in german"],
+    "pt": ["portugais", "portugaise", "lusophone", "en portugais", "portuguese", "in portuguese", "bresilien", "brazilian"],
+    "nl": ["neerlandais", "en neerlandais", "dutch"],
+    "ar": ["arabe", "en arabe", "arabic"],
+    "ja": ["japonais", "en japonais", "japanese"],
+    "ko": ["coreen", "en coreen", "korean"],
+    "zh": ["chinois", "en chinois", "chinese"],
+    "ru": ["russe", "en russe", "russian"],
+    "el": ["grec", "grecque", "en grec", "greek"],
+    "tr": ["turc", "turque", "en turc", "turkish"]
+  },
+  "genres": {
+    "Hip-Hop": ["rap", "hip hop", "hiphop"],
+    "Deep House": ["deep"],
+    "Drum & Bass": ["dnb", "drum and bass", "drum n bass"],
+    "Variété française": ["variete", "variete francaise", "french pop"],
+    "R&B": ["rnb", "r and b"]
+  },
+  "energy": {
+    "calme": { "words": ["calme", "calmes", "doux", "douce", "chill", "calm", "soft", "mellow"], "min": 1, "max": 4 },
+    "energique": { "words": ["energique", "energiques", "puissant", "energetic", "banger", "bangers"], "min": 7, "max": 10 }
+  },
+  "moments": {
+    "warm-up": { "words": ["warm up", "warmup", "warm-up", "echauffement"], "min": 1, "max": 5 },
+    "peak": { "words": ["peak", "peak time", "peaktime", "pic"], "min": 8, "max": 10 },
+    "closing": { "words": ["closing", "fin de soiree", "cloture"], "min": 3, "max": 7 }
+  },
+  "tempo": {
+    "lent": { "words": ["lent", "lents", "lente", "slow"], "min": null, "max": 110 },
+    "rapide": { "words": ["rapide", "rapides", "fast", "uptempo"], "min": 128, "max": null }
+  },
+  "favorites": ["mes favoris", "favoris", "mes preferes", "my favorites", "favorites", "favourites"],
+  "never_played": ["jamais joue", "jamais joues", "jamais jouee", "never played", "unplayed"],
+  "exclude": ["sans", "pas de", "sauf", "hors", "without", "no", "except", "not"],
+  "by": ["de", "par", "by", "from"]
+}

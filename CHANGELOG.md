@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.20 — Recherche universelle et langage courant (lots B1 et B2, à valider)
+
+- La case de recherche ouvre un panneau en trois sections : bibliothèque, liste de téléchargement, en ligne (Deezer et iTunes) ; badges « Déjà dans ta bibliothèque », « Autre version possédée », « À confirmer », « Manquant » ; extrait 30 s, ajout à la liste de téléchargement (Ctrl+D), liens magasins ; hors connexion sans erreur.
+- Nouvelle brique d'appariement (ISRC, artiste / titre / version, durée), réutilisée par l'import de playlists.
+- Phrases comprises : « house francophone 2010-2015 », « techno sans hard 130-135 bpm »… → « Rechercher avec filtres » (Entrée), en français et en anglais, hors connexion.
+
 ## 0.9.19 — Filtres rapides (lot A4, à valider)
 
 - Nouvelle ligne de filtres : année (décennies, plage), genre (arbre, sous-genres compris ou non), langue, note, BPM, tonalité (roue Camelot, compatibles), énergie, durée, format et qualité, date d'ajout, lecture, divers.

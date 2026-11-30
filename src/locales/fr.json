@@ -2269,7 +2269,8 @@
       },
       "search": {
         "focus": "Rechercher dans la bibliothèque",
-        "online": "Rechercher en ligne"
+        "online": "Rechercher en ligne",
+        "addWishlist": "Ajouter à la liste de téléchargement"
       },
       "library": {
         "rename": "Renommer",
@@ -2338,7 +2339,8 @@
       },
       "search": {
         "focus": "Place le curseur dans la recherche en haut.",
-        "online": "Cherche en ligne les informations des morceaux sélectionnés."
+        "online": "Cherche en ligne les informations des morceaux sélectionnés.",
+        "addWishlist": "Dans la recherche universelle : ajoute le résultat en ligne choisi à la liste de téléchargement."
       },
       "library": {
         "rename": "Renomme les fichiers sélectionnés selon le modèle.",
@@ -2561,5 +2563,47 @@
     "saveName": "Nom du filtre intelligent",
     "saveDefault": "Mon filtre",
     "saved": "Filtre intelligent « {{name}} » créé (Playlists et filtres)."
+  },
+  "matching": {
+    "status": {
+      "present": "Déjà dans ta bibliothèque",
+      "other_version": "Autre version possédée",
+      "uncertain": "À confirmer",
+      "missing": "Manquant"
+    }
+  },
+  "universal": {
+    "title": "Recherche universelle",
+    "library": "Dans ta bibliothèque",
+    "wishlist": "Dans ta liste de téléchargement",
+    "online": "En ligne",
+    "showAll": "Tout voir dans le tableau ({{count}})",
+    "noneLocal": "Aucun morceau de la bibliothèque.",
+    "noneOnline": "Aucun résultat en ligne.",
+    "searching": "recherche…",
+    "offline": "Hors ligne — résultats locaux uniquement.",
+    "minChars": "La recherche en ligne commence à 3 caractères.",
+    "preview": "Écouter l'extrait (30 s)",
+    "noPreview": "Pas d'extrait disponible pour ce titre.",
+    "addWishlist": "Ajouter à la liste de téléchargement",
+    "addWishlistShort": "Liste",
+    "inWishlist": "Dans la liste",
+    "addedWishlist": "« {{title}} » ajouté à la liste de téléchargement.",
+    "openStore": "Ouvrir dans…",
+    "wishStatus": {
+      "wanted": "à trouver",
+      "found": "trouvé",
+      "ignored": "ignoré"
+    },
+    "keys": "↑ ↓ pour choisir, Entrée pour écouter, {{add}} pour ajouter à la liste de téléchargement, Échap pour fermer."
+  },
+  "continuous": {
+    "previewBlocked": "Lecture continue en cours : rien d'autre ne peut passer dans la salle. Choisissez une sortie casque (Réglages › Lecture continue) pour écouter à part."
+  },
+  "natural": {
+    "apply": "Rechercher avec filtres :",
+    "rest": "texte cherché : « {{words}} »",
+    "enter": "Entrée pour appliquer",
+    "tag": "étiquette"
   }
 }

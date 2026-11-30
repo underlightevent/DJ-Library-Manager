@@ -60,4 +60,6 @@ pub struct FileInfo {
     /// Texte exact du champ titre (avant séparation de la version et de l'artiste).
     #[serde(skip)]
     pub raw_title: Option<String>,
+    /// ISRC (lot B1 : appariement sûr).
+    pub isrc: Option<String>,
 }

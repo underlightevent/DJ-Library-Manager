@@ -458,6 +458,9 @@ const MIGRATIONS: &[&str] = &[
     UPDATE tracks SET added_at = coalesce(indexed_at, unixepoch());
     CREATE TRIGGER tracks_added AFTER INSERT ON tracks WHEN NEW.added_at IS NULL
         BEGIN UPDATE tracks SET added_at = unixepoch() WHERE id = NEW.id; END;",
+    // 20 — Recherche universelle (lot B1) : ISRC lu dans les fichiers (appariement sûr).
+    "ALTER TABLE tracks ADD COLUMN isrc TEXT;
+    CREATE INDEX tracks_isrc ON tracks(isrc) WHERE isrc IS NOT NULL;",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

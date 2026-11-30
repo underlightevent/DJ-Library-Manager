@@ -12,6 +12,11 @@ Résumé :
 | Deezer | **non** | ses conditions interdisent toute copie locale du contenu et tout usage commercial |
 | iTunes Search | **non** | ses conditions réservent les pochettes à la promotion de l'iTunes Store |
 
+## Recherche universelle (lot B1)
+
+- Deezer : `https://api.deezer.com/search?q=…` (sans clé). Seul le texte tapé est envoyé. Aucune réponse gardée sur le disque (conditions de Deezer). Extraits : adresse obtenue au moment de l'écoute, jamais gardée.
+- iTunes Search : `https://itunes.apple.com/search?media=music&entity=song&term=…` (sans clé). Environ 20 appels par minute ([source](https://performance-partners.apple.com/search-api)) : un appel toutes les 3,1 s au plus, réponses gardées 24 h.
+
 ## MusicBrainz
 
 - Pages : [Rate Limiting](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting), [API](https://musicbrainz.org/doc/MusicBrainz_API).

@@ -207,6 +207,67 @@ async fn library_query(state: State<'_, AppState>, query: Query) -> Result<Vec<i
     state.with_db(|c| library::query::ids(c, &query))
 }
 
+/// Recherche universelle (lot B1), sections locales : bibliothèque et liste de téléchargement.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UniversalLocal {
+    library: Vec<i64>,
+    library_total: usize,
+    wishlist: Vec<watch::WishItem>,
+}
+
+#[tauri::command]
+async fn universal_local(state: State<'_, AppState>, text: String) -> Result<UniversalLocal, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let ids = library::query::ids(&conn, &Query { search: text.clone(), ..Default::default() })?;
+        Ok(UniversalLocal { library_total: ids.len(), library: ids.into_iter().take(8).collect(), wishlist: library::universal::wishlist_hits(&conn, &text)? })
+    })
+    .await
+}
+
+/// Recherche universelle, section en ligne : « deezer » ou « itunes ».
+#[tauri::command]
+async fn universal_online(state: State<'_, AppState>, text: String, source: String) -> Result<library::universal::OnlineResults, AppError> {
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let found = match source.as_str() {
+            "itunes" => library::universal::itunes(&online.http, &text),
+            _ => library::universal::deezer(&online.http, &text),
+        };
+        match found {
+            Ok(f) => Ok(library::universal::OnlineResults { hits: library::universal::hits(&conn, f)?, offline: false }),
+            Err(online::http::NetError::Offline) => Ok(library::universal::OnlineResults { hits: vec![], offline: true }),
+            Err(e) => {
+                log::warn!("Recherche universelle ({source}) : {e}");
+                Ok(library::universal::OnlineResults { hits: vec![], offline: false })
+            }
+        }
+    })
+    .await
+}
+
+/// Recherche en langage courant (lot B2) : filtres reconnus dans une phrase.
+#[tauri::command]
+async fn natural_parse(state: State<'_, AppState>, text: String) -> Result<library::natural::Parsed, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        library::natural::parse(&conn, &text, lib.db_path().parent())
+    })
+    .await
+}
+
+/// Appariement d'un morceau extérieur (lot B1).
+#[tauri::command]
+async fn match_external(state: State<'_, AppState>, ext: library::matching::Ext) -> Result<library::matching::Match, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || library::matching::match_ext(&db::open_worker(lib.db_path())?, &ext)).await
+}
+
 /// Compteurs des filtres rapides (lot A4).
 #[tauri::command]
 async fn library_facets(state: State<'_, AppState>, query: Query) -> Result<library::query::Facets, AppError> {
@@ -1971,6 +2032,10 @@ pub fn run() {
             library_query,
             library_suggest,
             library_facets,
+            universal_local,
+            universal_online,
+            match_external,
+            natural_parse,
             tracks_set_languages,
             track_set_latin,
             latin_generate,

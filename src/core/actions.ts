@@ -53,6 +53,7 @@ export const ACTIONS: ActionDef[] = [
   // ---------- Recherche ----------
   { id: "search.focus", tool: "search", scope: "global", defaults: ["Mod+F"], inFields: true },
   { id: "search.online", tool: "search", scope: "global", defaults: ["Mod+L"] },
+  { id: "search.addWishlist", tool: "search", scope: "tool", defaults: ["Mod+D"], inFields: true },
   // ---------- Bibliothèque ----------
   { id: "library.rename", tool: "library", scope: "tool", defaults: ["Mod+R"] },
   { id: "library.reveal", tool: "library", scope: "tool", defaults: ["Mod+Shift+R"] },

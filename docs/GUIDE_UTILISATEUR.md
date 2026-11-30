@@ -461,6 +461,27 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Recherche universelle
+
+La case de recherche du haut cherche **à la fois** dans trois endroits. Dès que vous tapez, un panneau s'ouvre sous la case :
+1. **Dans ta bibliothèque** : les morceaux trouvés (recherche qui pardonne les fautes). Clic ou Entrée : lecture. « Tout voir dans le tableau » ferme le panneau ; le tableau montre tous les résultats.
+2. **Dans ta liste de téléchargement** : les titres déjà notés à acheter (écran Sorties).
+3. **En ligne** (à partir de 3 lettres) : le catalogue Deezer, complété par iTunes ; un même titre trouvé sur les deux n'apparaît qu'une fois. Chaque résultat montre pochette, titre, version, artistes, album, année, durée et source, et un **badge** :
+   - **Déjà dans ta bibliothèque** (même ISRC, ou même artiste, titre et version, durée à 3 secondes près ; le meilleur fichier est retenu) ;
+   - **Autre version possédée** (par exemple vous avez l'Extended, le résultat est un Radio Edit) ;
+   - **À confirmer** (ressemblance approchée) ;
+   - **Manquant**.
+   Boutons : ▶ écoute l'extrait de 30 secondes dans le lecteur ; **Liste** l'ajoute à la liste de téléchargement (titre, artistes, version, ISRC, lien, pochette) ; **Ouvrir dans…** Deezer / Apple Music, Beatport, Bandcamp, Juno, Traxsource.
+- Clavier : ↑ ↓ pour passer d'un résultat à l'autre (toutes sections), **Entrée** lit le morceau ou l'extrait, **Ctrl+D** (Cmd+D, modifiable) ajoute le résultat en ligne à la liste de téléchargement, **Échap** ferme le panneau.
+- Hors connexion : « Hors ligne — résultats locaux uniquement », sans erreur. Seul le texte de la recherche part sur internet.
+- L'ISRC des fichiers est lu à l'indexation : il se remplit au fur et à mesure que les morceaux sont relus (nouveaux morceaux, fichiers modifiés).
+
+## Recherche en langage courant
+
+Tapez une phrase dans la case de recherche : « house francophone 2010-2015 », « techno sans hard 130-135 bpm », « années 80 en français 4 étoiles », « deep house calme jamais joué », ou en anglais « french house 2010-2015 ». En tête du panneau, une ligne propose **« Rechercher avec filtres : House · français · 2010–2015 »** : **Entrée** (ou un clic) pose ces filtres dans la ligne de filtres rapides, où vous pouvez les modifier. Rien n'est appliqué sans votre accord. Les mots non compris restent une recherche texte (affichés en gris dans la ligne). Une recherche simple (« daft punk ») ne propose aucun filtre.
+
+Ce qui est compris (français et anglais) : genres et sous-genres de votre arbre (et quelques synonymes : « rap », « deep », « dnb »…) ; langues (« francophone », « en français », « english »…) ; années (« 2010-2015 », « entre 2010 et 2015 », « années 80 », « 90s », « après 2020 », « avant 2000 ») ; BPM (« 124 bpm », « 120-126 bpm », « lent », « rapide ») ; tonalité (« 8A », « compatible 8A ») ; note (« 4 étoiles », « mes favoris ») ; énergie (« calme », « énergique ») et moments (« warm-up », « peak », « closing » : votre étiquette du même nom si elle existe, sinon une plage d'énergie) ; artistes (« de Daft Punk ») ; exclusions (« sans », « pas de », « sauf ») ; durée et lecture (« moins de 4 minutes », « jamais joué », « pas joué depuis 6 mois », « ajouté ce mois-ci »). Tout se fait sur l'ordinateur, sans internet ni IA. Le vocabulaire est le fichier `nl_vocabulary.json` du dossier de l'application (modifiable).
+
 ## Filtres rapides
 
 Sous la barre « Trier par », une ligne de **puces** affine la liste en quelques clics. Cliquez sur une puce pour ouvrir ses choix ; le petit × la retire.

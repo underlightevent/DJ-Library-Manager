@@ -2269,7 +2269,8 @@
       },
       "search": {
         "focus": "Search the library",
-        "online": "Search online"
+        "online": "Search online",
+        "addWishlist": "Add to download list"
       },
       "library": {
         "rename": "Rename",
@@ -2338,7 +2339,8 @@
       },
       "search": {
         "focus": "Puts the cursor in the search box at the top.",
-        "online": "Searches online for the selected tracks' information."
+        "online": "Searches online for the selected tracks' information.",
+        "addWishlist": "In universal search: adds the chosen online result to the download list."
       },
       "library": {
         "rename": "Renames the selected files with the template.",
@@ -2561,5 +2563,47 @@
     "saveName": "Smart filter name",
     "saveDefault": "My filter",
     "saved": "Smart filter “{{name}}” created (Playlists and filters)."
+  },
+  "matching": {
+    "status": {
+      "present": "Already in your library",
+      "other_version": "Other version owned",
+      "uncertain": "To confirm",
+      "missing": "Missing"
+    }
+  },
+  "universal": {
+    "title": "Universal search",
+    "library": "In your library",
+    "wishlist": "In your download list",
+    "online": "Online",
+    "showAll": "See all in the table ({{count}})",
+    "noneLocal": "No track in the library.",
+    "noneOnline": "No online result.",
+    "searching": "searching…",
+    "offline": "Offline — local results only.",
+    "minChars": "Online search starts at 3 characters.",
+    "preview": "Play preview (30 s)",
+    "noPreview": "No preview available for this title.",
+    "addWishlist": "Add to download list",
+    "addWishlistShort": "List",
+    "inWishlist": "In the list",
+    "addedWishlist": "“{{title}}” added to the download list.",
+    "openStore": "Open in…",
+    "wishStatus": {
+      "wanted": "wanted",
+      "found": "found",
+      "ignored": "ignored"
+    },
+    "keys": "↑ ↓ to choose, Enter to play, {{add}} to add to the download list, Esc to close."
+  },
+  "continuous": {
+    "previewBlocked": "Continuous play is running: nothing else can play in the room. Choose a headphone output (Settings › Continuous play) to listen separately."
+  },
+  "natural": {
+    "apply": "Search with filters:",
+    "rest": "text searched: “{{words}}”",
+    "enter": "Enter to apply",
+    "tag": "tag"
   }
 }

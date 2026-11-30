@@ -626,3 +626,14 @@ Colonnes `languages` (codes ISO 639-1 séparés par des virgules), `languages_at
 
 ### D-864 · Tonalité
 Les tonalités sont rangées en notation musicale (« Am ») ou telles que lues ; le filtre compare en Camelot après normalisation (`normalize_key` puis `to_camelot`).
+
+## Lots B1 et B2 — Recherche universelle et langage courant (version 0.9.20)
+
+### D-865 · Appariement
+Brique `library/matching.rs`, partagée par la recherche universelle et l'import de playlists (D1) : 1) ISRC identique ; 2) titre sans version ni « feat. », artiste principal (ou l'un des artistes) et famille de version (« Original Mix », « Album Version » et rien = même version ; « Radio Edit » et « Edit » ; « Extended » et « Club Mix »…) avec une durée à 3 s près → « présent », le meilleur fichier (sans perte d'abord, puis débit) ; même version mais durée éloignée → « à confirmer » ; autre version → « autre version » ; 3) sinon le premier résultat de la recherche tolérante, avec un score selon les mots du titre en commun → « à confirmer » à partir de 55 sur 100, sinon « manquant ». Les candidats viennent de l'index de recherche du lot A2 : rapide même sur 100 000 morceaux. L'ISRC des fichiers est maintenant lu et gardé (migration 20) ; les morceaux déjà indexés le reçoivent quand ils sont relus.
+
+### D-866 · Recherche universelle
+Panneau sous la case de recherche du haut (une seule barre). Deezer (`/search?q=`) et iTunes Search (`/search?entity=song`) sont interrogés en parallèle à partir de 3 caractères, 300 ms après la dernière frappe ; doublons fusionnés par artiste, titre et famille de version normalisés. iTunes : réponses gardées 24 h, un appel toutes les 3,1 s au plus (environ 20 par minute). Deezer : aucune réponse gardée sur le disque (ses conditions interdisent la copie locale, déjà noté pour la phase 2) : la phase demandait 24 h, ce point est volontairement écarté pour Deezer. Les extraits réutilisent l'écoute de la veille musicale (adresse cherchée au moment de l'écoute, son en mémoire seulement).
+
+### D-867 · Langage courant
+Analyseur local (`library/natural.rs`) : motifs chiffrés (BPM, années, note, tonalité, durée, lecture, ajout) puis groupes de mots les plus longs reconnus parmi les genres de la bibliothèque (arbre compris), les synonymes et le vocabulaire (`resources/nl_vocabulary.json`, copié au premier usage dans le dossier de l'application, modifiable). Les genres passent avant les langues (« variété française » est un genre). « sans X » où X n'est pas un genre : exclut les sous-genres du genre choisi qui contiennent ce mot (« techno sans hard » → sauf Hard Techno). « warm-up », « peak », « closing » utilisent l'étiquette du même nom si elle existe, sinon une plage d'énergie. Le résultat est une requête du modèle de filtres commun : la ligne « Rechercher avec filtres » l'applique sur demande seulement.

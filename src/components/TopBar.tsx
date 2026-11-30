@@ -6,6 +6,7 @@ import { Globe, ListTodo, Loader2, Moon, MoreHorizontal, PanelRight, PenLine, Se
 import type { ResolvedTheme } from "../core/theme";
 import type { TaskInfo } from "../core/library";
 import { TasksPanel } from "./TasksPanel";
+import { UniversalSearch } from "./UniversalSearch";
 
 export interface MoreAction {
   id: string;
@@ -33,6 +34,11 @@ interface Props {
   tasks: TaskInfo[];
   runningTasks: number;
   modKey: string;
+  /** Recherche universelle (lot B1). */
+  onPlayTrack: (id: number) => void;
+  onToast: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
+  previewBlocked?: () => boolean;
+  onApplyFilters?: (patch: Partial<import("../core/library").LibraryQuery>) => void;
 }
 
 function useOnline() {
@@ -56,6 +62,7 @@ export function TopBar(p: Props) {
   const [tasksOpen, setTasksOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [uOpen, setUOpen] = useState(false);
   const themeLabel = p.resolvedTheme === "dark" ? t("topbar.themeToLight") : t("topbar.themeToDark");
 
   // Raccourci (registre) : aller dans la recherche.
@@ -67,6 +74,7 @@ export function TopBar(p: Props) {
 
   return (
     <header className="topbar" data-tauri-drag-region>
+      <div className="search-wrap">
       <label className="search">
         <Search size={16} aria-hidden />
         <span className="visually-hidden">{t("topbar.searchPlaceholder")}</span>
@@ -76,9 +84,18 @@ export function TopBar(p: Props) {
           spellCheck={false}
           placeholder={`${t("topbar.searchPlaceholder")} (${sc("search.focus")})`}
           value={p.search}
-          onChange={(e) => p.onSearchChange(e.target.value)}
+          onChange={(e) => {
+            p.onSearchChange(e.target.value);
+            setUOpen(true);
+          }}
+          onFocus={() => setUOpen(true)}
+          onBlur={() => setUOpen(false)}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
+              if (uOpen && p.search) {
+                setUOpen(false);
+                return;
+              }
               p.onSearchChange("");
               (e.target as HTMLInputElement).blur();
             }
@@ -90,6 +107,26 @@ export function TopBar(p: Props) {
           </button>
         )}
       </label>
+      <UniversalSearch
+        text={p.search}
+        open={uOpen}
+        onClose={() => setUOpen(false)}
+        onPlayTrack={(id) => {
+          setUOpen(false);
+          p.onPlayTrack(id);
+        }}
+        onShowAll={() => {
+          setUOpen(false);
+          searchRef.current?.blur();
+        }}
+        onToast={p.onToast}
+        previewBlocked={p.previewBlocked}
+        onApplyFilters={(patch) => {
+          setUOpen(false);
+          p.onApplyFilters?.(patch);
+        }}
+      />
+      </div>
 
       <button className="btn" onClick={p.onSearchOnline} disabled={p.renameDisabled} title={`${t("topbar.searchOnline")} (${p.modKey}+L)`}>
         <Globe size={16} aria-hidden />

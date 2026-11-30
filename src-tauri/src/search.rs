@@ -330,6 +330,17 @@ impl Index {
     }
 }
 
+impl Index {
+    /// Morceaux trouvés, du plus pertinent au moins pertinent (petits index d'appoint).
+    pub fn search_ids(&self, text: &str) -> Vec<i64> {
+        let q = words(text);
+        if q.is_empty() {
+            return vec![];
+        }
+        combine(&q, vec![self.raw(&q, None)]).ids
+    }
+}
+
 /// Correction d'un mot cherché dans un index.
 #[derive(Clone)]
 enum Fix {

@@ -5139,3 +5139,117 @@ section > .folder-actions > .text-input {
   gap: 4px;
   margin: var(--space-2) 0;
 }
+
+/* Lot B1 : recherche universelle */
+.search-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 520px;
+  display: flex;
+}
+.search-wrap .search {
+  flex: 1;
+}
+.universal {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(760px, 92vw);
+  max-height: 70vh;
+  overflow: auto;
+  z-index: 60;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+.universal section + section {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+.universal h3 {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.u-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.u-row.active,
+.u-row:hover {
+  background: var(--color-hover, rgba(127, 127, 127, 0.12));
+}
+.u-title {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.u-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.u-main .muted {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.u-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--color-border);
+  flex: none;
+}
+.u-shop {
+  width: 120px;
+  font-size: 12px;
+}
+.u-foot {
+  margin: var(--space-2) 0 0;
+}
+.match-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+  background: var(--color-surface-2, rgba(127, 127, 127, 0.15));
+}
+.match-present {
+  background: rgba(46, 160, 67, 0.18);
+  color: #2e7d32;
+}
+.match-other_version {
+  background: rgba(33, 150, 243, 0.18);
+  color: #1565c0;
+}
+.match-uncertain {
+  background: rgba(255, 152, 0, 0.2);
+  color: #b26a00;
+}
+.match-missing {
+  background: rgba(127, 127, 127, 0.15);
+}
+
+/* Lot B2 : langage courant */
+.u-nl {
+  border: 1px dashed var(--color-accent);
+  margin-bottom: var(--space-2);
+}
+.u-enter {
+  margin-left: auto;
+  white-space: nowrap;
+}

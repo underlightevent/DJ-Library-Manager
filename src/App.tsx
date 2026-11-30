@@ -984,6 +984,12 @@ export default function App() {
         tasks={tasks.list}
         runningTasks={tasks.running.length}
         modKey={modKey}
+        onPlayTrack={(id) => void playTrack(id)}
+        onToast={toast.show}
+        onApplyFilters={(patch) => {
+          setQuery((q) => ({ ...q, ...patch }));
+          if (view !== "library") setView("library");
+        }}
       />
       <div className="workspace">
         <main className="main" id="main">

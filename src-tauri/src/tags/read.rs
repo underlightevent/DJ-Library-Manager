@@ -288,6 +288,10 @@ pub fn read_file(path: &Path, exceptions: &[String]) -> Result<FileInfo, ReadErr
     if let (Some(t), Some(a)) = (tags.title.as_deref(), tags.artists.first()) {
         tags.title = Some(strip_artist_prefix(t, a));
     }
+    let isrc = preferred_tag_types(&ft)
+        .iter()
+        .filter_map(|t| tagged.tag(*t))
+        .find_map(|t| t.get_string(ItemKey::Isrc).map(|s| s.trim().to_uppercase()).filter(|s| s.len() >= 10 && s.len() <= 15));
     let raw_title = main_tag
         .and_then(|t| t.get_string(ItemKey::TrackTitle))
         .map(|s| s.trim().to_string())
@@ -316,6 +320,7 @@ pub fn read_file(path: &Path, exceptions: &[String]) -> Result<FileInfo, ReadErr
         cover,
         wav_desync,
         raw_title,
+        isrc,
     })
 }
 
