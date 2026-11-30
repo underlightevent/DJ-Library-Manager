@@ -5,6 +5,7 @@ import { continuousAdd, continuousFade, continuousMove, continuousRemove, contin
 import { libraryQuery, libraryRows, emptyQuery, type TrackRow } from "../core/library";
 import { formatDuration } from "../core/format";
 import { useAction } from "../core/keys";
+import { HelpTip } from "./HelpUi";
 
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 
@@ -112,6 +113,7 @@ export function ContinuousView(p: Props) {
           <button className="btn btn-big danger" onClick={stop} disabled={s.stopping}>
             <Square size={20} aria-hidden /> {s.stopping ? t("continuous.stopping") : t("continuous.stop")}
           </button>
+          <HelpTip id="protection" />
           <button className="icon-btn" aria-pressed={p.locked} onClick={() => p.onLockedChange(!p.locked)} title={p.locked ? t("continuous.lockedHint") : t("continuous.unlockedHint")}>
             {p.locked ? <Lock size={18} aria-hidden /> : <LockOpen size={18} aria-hidden />}
           </button>

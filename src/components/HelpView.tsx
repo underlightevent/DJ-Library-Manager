@@ -1,6 +1,10 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Search, X } from "lucide-react";
+import { BookOpen, Play, Search, X } from "lucide-react";
+import { fuzzyScore, words } from "../core/help";
+import { ACTIONS, TOOLS, labelKeyOf } from "../core/actions";
+import { bindingsOf, formatCombo, runAction, useShortcutsVersion } from "../core/keys";
+import { useKeyNames } from "./Shortcuts";
 import guide from "../../docs/GUIDE_UTILISATEUR.md?raw";
 import logo from "../assets/logo.png";
 
@@ -133,19 +137,84 @@ function Body({ lines, terms }: { lines: string[]; terms: string[] }) {
   return <>{blocks}</>;
 }
 
-/** Notice d'utilisation de toute l'application (le guide utilisateur), avec recherche. */
-export function HelpView() {
+/** Bouton « Essayer » de certaines rubriques : écran à ouvrir ou action du registre. */
+const TRY: Record<string, { view?: string; action?: string }> = {
+  "Raccourcis clavier": { action: "help.cheatsheet" },
+  "Palette de commandes": { action: "general.palette" },
+  "Vue partagée": { action: "split.toggle" },
+  "Recherche universelle": { action: "search.focus" },
+  "Recherche en langage courant": { action: "search.focus" },
+  "Rechercher dans la bibliothèque": { action: "search.focus" },
+  "Filtres rapides": { view: "library" },
+  "Lecture continue": { view: "continuous" },
+  "Générateur de set list": { view: "setlist" },
+  "Importer une playlist": { action: "menu.import-playlist" },
+  "Réglages": { view: "settings" },
+};
+TRY["Studio : banc d'essai de transitions"] = { view: "studio" };
+
+/** Tous les raccourcis, à jour (registre d'actions). */
+function AllShortcuts() {
   const { t } = useTranslation();
-  const all = useMemo(() => sections(guide), []);
+  useShortcutsVersion();
+  const names = useKeyNames();
+  return (
+    <section id="keys" className="help-section help-keys">
+      <h2>{t("help.allShortcuts")}</h2>
+      {TOOLS.map((tool) => {
+        const list = ACTIONS.filter((a) => a.tool === tool && (a.fixed || bindingsOf(a.id).length));
+        if (!list.length) return null;
+        return (
+          <div key={tool}>
+            <h3>{t(`shortcuts.tools.${tool}`)}</h3>
+            <table>
+              <tbody>
+                {list.map((a) => (
+                  <tr key={a.id}>
+                    <td>{t(labelKeyOf(a))}</td>
+                    <td className="tabular">{a.fixed ?? bindingsOf(a.id).map((c) => formatCombo(c, names)).join(" · ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Notice d'utilisation de toute l'application (le guide utilisateur), avec recherche
+ * tolérante aux fautes (hors connexion) et boutons « Essayer ». */
+export function HelpView({ anchor }: { anchor?: string | null } = {}) {
+  const { t } = useTranslation();
+  const all = useMemo(() => sections(guide).map((s) => ({ ...s, vocab: words(`${s.title}\n${s.lines.join("\n")}`), tw: words(s.title) })), []);
   const [q, setQ] = useState("");
   const main = useRef<HTMLDivElement>(null);
   const terms = useMemo(() => fold(q).split(/\s+/).filter((w) => w.length >= 2), [q]);
-  // Rubriques qui contiennent tous les mots cherchés (titre ou texte).
-  const shown = useMemo(
-    () => (terms.length === 0 ? all : all.filter((s) => terms.every((w) => fold(`${s.title}\n${s.lines.join("\n")}`).includes(w)))),
-    [all, terms],
-  );
+  // Rubriques qui répondent à tous les mots (fautes tolérées), les titres d'abord.
+  const shown = useMemo(() => {
+    if (!words(q).length) return all;
+    return all
+      .map((s) => ({ s, score: fuzzyScore(s.vocab, q) + (fuzzyScore(s.tw, q) ? 10 : 0) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.s);
+  }, [all, q]);
   const go = (id: string) => main.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // « En savoir plus » d'une bulle : la bonne rubrique.
+  useEffect(() => {
+    if (!anchor) return;
+    const s = all.find((x) => x.title === anchor) ?? all.find((x) => fold(x.title).includes(fold(anchor)));
+    if (s) setTimeout(() => go(s.id), 50);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor]);
+  const tryIt = (title: string) => {
+    const x = TRY[title];
+    if (!x) return;
+    if (x.view) window.dispatchEvent(new CustomEvent("app:view", { detail: x.view }));
+    if (x.action) setTimeout(() => runAction(x.action!), 50);
+  };
 
   return (
     <div className="help">
@@ -179,9 +248,17 @@ export function HelpView() {
       </aside>
       <div className="help-main" ref={main}>
         {shown.length === 0 && <p className="muted">{t("help.none")}</p>}
+        {!q && <AllShortcuts />}
         {shown.map((s) => (
           <section key={s.id} id={s.id} className="help-section">
-            <h2>{inline(s.title, terms)}</h2>
+            <h2>
+              {inline(s.title, terms)}
+              {TRY[s.title] && (
+                <button className="btn btn-small help-try" onClick={() => tryIt(s.title)}>
+                  <Play size={12} aria-hidden /> {t("help.try")}
+                </button>
+              )}
+            </h2>
             <Body lines={s.lines} terms={terms} />
           </section>
         ))}

@@ -4,6 +4,7 @@ import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors
 import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
 import { LanguagesLine } from "./LanguagesEdit";
+import { HelpTip } from "./HelpUi";
 import { studioTransitions, type TransitionInfo } from "../core/studio";
 import { onEvent, trackSetLatin, type TrackRow } from "../core/library";
 import type { Changes, EditableField } from "../core/edit";
@@ -255,6 +256,7 @@ function LatinLine({ row }: { row: TrackRow }) {
   return (
     <div className="latin-line" title={t("latin.hint")}>
       <span className="muted small">{t("latin.label")} : {row.latin ?? "—"}</span>
+      <HelpTip id="latin" />
       {row.latinSource && <span className="badge-soft small">{t(`latin.source.${row.latinSource}`)}</span>}
       <button
         className="icon-btn"

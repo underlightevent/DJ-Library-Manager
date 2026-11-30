@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.9.26 — Aide intégrée et visite guidée (lot F, à valider)
+
+- Visite guidée à la première ouverture de chaque écran (Suivant, Précédent, Passer, clavier), relançable depuis le menu « … ».
+- Bulles « ? » sur les réglages avancés, avec « En savoir plus ».
+- Astuce au démarrage (plus de 50 astuces, avec vos vrais raccourcis).
+- Notice : recherche qui pardonne les fautes, boutons « Essayer », liste complète des raccourcis.
+- Panneau Nouveautés après chaque mise à jour.
+- Studio : gain, égaliseur, filtre et volume général en boutons rotatifs comme dans Remaster (valeurs en dB, double-clic = neutre, molette, Maj = réglage fin) ; curseurs au même style.
+- Générateur de set list plus rapide (10 h sur 50 000 morceaux en moins de 3 s).
+
 ## 0.9.25 — Studio, banc d'essai de transitions (lot E, à valider)
 
 - Nouvel écran « Studio » : deux platines (formes d'onde générale et zoomée alignées, grille et mesures, BPM, tonalité et compatibilité), SYNC, tempo ±8 / 16 / 50 % avec verrouillage de tonalité, cue, sauts, boucles, grille à caler (premier temps, ±10 ms, tap tempo).

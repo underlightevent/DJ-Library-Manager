@@ -474,7 +474,7 @@ impl Ctx<'_> {
 
 const BEAM: usize = 20;
 const PER_STATE: usize = 12;
-const SAMPLE: usize = 2500;
+const SAMPLE: usize = 1200;
 
 /// Génère une set list.
 pub fn generate(cands: &[Cand], c: &Criteria) -> Generated {

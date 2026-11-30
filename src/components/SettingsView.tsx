@@ -211,6 +211,17 @@ export function SettingsView(p: SettingsProps) {
 
       <ContinuousSettings values={p.values} onSettingChange={p.onSettingChange} />
 
+      <section>
+        <h2>{t("help.settingsTitle")}</h2>
+        <label className="check-row">
+          <input type="checkbox" checked={p.values.tours_off === "true"} onChange={(e) => p.onSettingChange("tours_off", e.target.checked ? "true" : "false")} /> {t("help.toursOff")}
+        </label>
+        <label className="check-row">
+          <input type="checkbox" checked={p.values.tips_off === "true"} onChange={(e) => p.onSettingChange("tips_off", e.target.checked ? "true" : "false")} /> {t("help.tipsOff")}
+        </label>
+        <button className="btn btn-small" onClick={() => { try { localStorage.removeItem("help.tours.seen"); } catch { /* confort */ } }}>{t("help.toursReset")}</button>
+      </section>
+
       <ShortcutsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 
       <section>

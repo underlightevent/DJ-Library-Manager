@@ -88,6 +88,7 @@ export const ACTIONS: ActionDef[] = [
   menu("languages", "actions.languages"),
   menu("continuous", "actions.continuous"),
   menu("import-playlist", "actions.importPlaylist", "general"),
+  menu("tour", "help.tour.again", "help"),
   menu("export-to", "actions.exportTo"),
   menu("playlist-add", "actions.addToPlaylist"),
   menu("clean", "actions.clean"),
@@ -137,6 +138,7 @@ export const ACTIONS: ActionDef[] = [
   // ---------- Aide ----------
   { id: "help.cheatsheet", tool: "help", scope: "global", defaults: ["Mod+/"], inFields: true, everywhere: true },
   { id: "help.open", tool: "help", scope: "global", defaults: ["F1"], inFields: true },
+  { id: "help.tour", tool: "help", scope: "global", defaults: [] },
 ];
 
 export const ACTION_BY_ID: Record<string, ActionDef> = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Keyboard, RotateCcw, Upload, X } from "lucide-react";
 import { Modal } from "./Modal";
+import { HelpTip } from "./HelpUi";
 import { ACTIONS, TOOLS, descKeyOf, labelKeyOf, type ActionDef, type Tool } from "../core/actions";
 import {
   IS_MAC,
@@ -122,7 +123,7 @@ export function ShortcutsSettings({ values, onSettingChange, onToast }: { values
   const groups = TOOLS.map((tool) => [tool, ACTIONS.filter((a) => a.tool === tool && match(a))] as const).filter(([, l]) => l.length);
   return (
     <section>
-      <h2><Keyboard size={16} aria-hidden /> {t("shortcuts.title")}</h2>
+      <h2><Keyboard size={16} aria-hidden /> {t("shortcuts.title")} <HelpTip id="shortcutScope" /></h2>
       <p className="hint">{t("shortcuts.hint")}</p>
       <div className="folder-actions">
         <input className="text-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("shortcuts.search")} aria-label={t("shortcuts.search")} />

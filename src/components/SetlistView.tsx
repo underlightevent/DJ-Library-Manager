@@ -7,6 +7,7 @@ import { playlistsList, type Playlist } from "../core/rekordbox";
 import { genreTree, type GenreNode } from "../core/genres";
 import { formatDuration, formatKey } from "../core/format";
 import { COMMON_LANGS, langLabel } from "./QuickFilters";
+import { HelpTip } from "./HelpUi";
 
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 
@@ -332,7 +333,7 @@ export function SetlistView(p: Props) {
         <section>
           <h3>{t("setlist.options")}</h3>
           <label className="small">
-            {t("setlist.rhythm")}
+            <span>{t("setlist.rhythm")} <HelpTip id="rhythm" /></span>
             <select className="text-input" value={c.rhythm} onChange={(e) => upd({ rhythm: e.target.value as Criteria["rhythm"] })}>
               {(["progressive", "dynamic", "stable", "custom"] as const).map((r) => (
                 <option key={r} value={r}>{t(`setlist.rhythms.${r}`)}</option>
@@ -348,7 +349,7 @@ export function SetlistView(p: Props) {
           {c.rhythm === "custom" && <CurveEditor value={c.customCurve} onChange={(v) => upd({ customCurve: v })} />}
           <div className="qf-range">
             <label>
-              {t("setlist.remixes")}
+              <span>{t("setlist.remixes")} <HelpTip id="remixes" /></span>
               <select className="text-input" value={c.remixes} onChange={(e) => upd({ remixes: e.target.value as Criteria["remixes"] })}>
                 {(["avoid", "neutral", "favor"] as const).map((r) => (
                   <option key={r} value={r}>{t(`setlist.remixesOpt.${r}`)}</option>
@@ -370,7 +371,7 @@ export function SetlistView(p: Props) {
             <label>{t("setlist.gap")}<input className="text-input" type="number" min={1} max={20} value={c.maxGapPct} onChange={(e) => upd({ maxGapPct: Number(e.target.value) || 6 })} /></label>
           </div>
           <label className="small">
-            {t("setlist.harmony")}
+            <span>{t("setlist.harmony")} <HelpTip id="harmony" /></span>
             <select className="text-input" value={c.harmony} onChange={(e) => upd({ harmony: e.target.value as Criteria["harmony"] })}>
               {(["strict", "soft", "ignore"] as const).map((r) => (
                 <option key={r} value={r}>{t(`setlist.harmonyOpt.${r}`)}</option>
@@ -378,7 +379,7 @@ export function SetlistView(p: Props) {
             </select>
           </label>
           <div className="qf-range">
-            <label>{t("setlist.artistEvery")}<input className="text-input" type="number" min={1} value={c.artistEvery} onChange={(e) => upd({ artistEvery: Number(e.target.value) || 1 })} /></label>
+            <label><span>{t("setlist.artistEvery")} <HelpTip id="diversity" /></span><input className="text-input" type="number" min={1} value={c.artistEvery} onChange={(e) => upd({ artistEvery: Number(e.target.value) || 1 })} /></label>
             <label>{t("setlist.genreRun")}<input className="text-input" type="number" min={1} value={c.genreRun} onChange={(e) => upd({ genreRun: Number(e.target.value) || 1 })} /></label>
             <label>{t("setlist.overlap")}<input className="text-input" type="number" min={0} max={120} value={c.mixOverlapS} onChange={(e) => upd({ mixOverlapS: Number(e.target.value) || 0 })} /></label>
           </div>

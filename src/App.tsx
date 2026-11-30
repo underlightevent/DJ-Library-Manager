@@ -47,6 +47,8 @@ import { LibraryView } from "./components/LibraryView";
 import { ContinuousView } from "./components/ContinuousView";
 import { SetlistView } from "./components/SetlistView";
 import { StudioView } from "./components/StudioView";
+import { NewsPanel, TipOfTheDay, Tour, markTourSeen, tourSeen } from "./components/HelpUi";
+import { TOURS } from "./core/help";
 import { studioOpen } from "./core/studio";
 import { ImportPlaylistDialog } from "./components/ImportPlaylistDialog";
 import { appQuitConfirmed, continuousAdd, continuousStart, useContinuous } from "./core/continuous";
@@ -141,6 +143,10 @@ export default function App() {
       .catch((e) => logMessage("warn", `get_settings : ${isCoreError(e) ? e.detail : String(e)}`));
   }, []);
   const [settingsValues, setSettingsValues] = useState<Record<string, string>>({});
+  // Aide intégrée (lot F) : visite en cours, rubrique de la notice à ouvrir, astuce du jour.
+  const [tour, setTour] = useState<string | null>(null);
+  const [helpAnchor, setHelpAnchor] = useState<string | null>(null);
+  const [tipReady, setTipReady] = useState(false);
   const [onboarding, setOnboarding] = useState(false);
 
   useEffect(() => {
@@ -652,6 +658,7 @@ export default function App() {
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
     { id: "languages", label: t("actions.languages"), disabled: selection.size === 0, run: () => setLanguagesIds([...selection]) },
     { id: "import-playlist", label: t("actions.importPlaylist"), run: () => setImportUrl("") },
+    { id: "tour", label: t("help.tour.again"), run: () => setTour(splitOn && view === "library" ? "split" : view) },
     { id: "continuous", label: t("actions.continuous"), disabled: lib.ids.length === 0 && selection.size === 0, run: () => void startContinuous() },
     {
       id: "latin",
@@ -827,6 +834,35 @@ export default function App() {
     }
     if (!same) toast.show(t("split.dropWhere"));
   };
+
+  /** Écran d'une visite de fonction (pour « Lancer la visite » des Nouveautés). */
+  const TOUR_VIEW: Record<string, string> = { split: "library", universal: "library", import: "library", genres: "settings", shortcuts: "settings" };
+  useEffect(() => {
+    if (settingsValues.tours_off === "true" || settingsValues.onboarding_done !== "true") return;
+    const id = splitOn && view === "library" && !tourSeen("split") ? "split" : view;
+    if (!TOURS[id] || tourSeen(id)) return;
+    const h = setTimeout(() => setTour((cur) => cur ?? id), 700);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, splitOn, settingsValues.tours_off, settingsValues.onboarding_done]);
+  useEffect(() => {
+    if (Object.keys(settingsValues).length && !tipReady) setTipReady(settingsValues.onboarding_done === "true");
+  }, [settingsValues, tipReady]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      setHelpAnchor((e as CustomEvent<string>).detail || null);
+      setView("help");
+    };
+    window.addEventListener("help:goto", on);
+    return () => window.removeEventListener("help:goto", on);
+  }, []);
+  useAction("help.tour", () => setTour(splitOn && view === "library" ? "split" : view));
+  // « Essayer » du centre d'aide : ouvrir un écran.
+  useEffect(() => {
+    const on = (e: Event) => setView((e as CustomEvent<string>).detail as ViewId);
+    window.addEventListener("app:view", on);
+    return () => window.removeEventListener("app:view", on);
+  }, []);
 
   const playTrack = useCallback(
     async (id: number) => {
@@ -1286,7 +1322,7 @@ export default function App() {
               }}
             />
           ) : view === "help" ? (
-            <HelpView />
+            <HelpView anchor={helpAnchor} />
           ) : view === "stats" ? (
             <StatsView />
           ) : view === "watch" ? (
@@ -1530,6 +1566,23 @@ export default function App() {
           ]}
         />
       )}
+      {tour && (
+        <Tour
+          key={tour}
+          id={tour}
+          onClose={() => {
+            markTourSeen(tour);
+            setTour(null);
+          }}
+          onNeverAgain={() => {
+            markTourSeen(tour);
+            setTour(null);
+            changeSetting("tours_off", "true");
+          }}
+        />
+      )}
+      {tipReady && settingsValues.tips_off !== "true" && <TipOfTheDay onNeverAgain={() => changeSetting("tips_off", "true")} />}
+      <NewsPanel onTour={(id) => { const v = TOUR_VIEW[id]; if (v) setView(v as ViewId); setTimeout(() => setTour(id), 400); }} />
       {importUrl != null && <ImportPlaylistDialog initialUrl={importUrl || undefined} onClose={() => setImportUrl(null)} onToast={toast.show} />}
       {contPrompt != null && (
         <Modal title={t("continuous.activeTitle")} onClose={() => setContPrompt(null)}>

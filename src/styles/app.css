@@ -5903,3 +5903,138 @@ section > .folder-actions > .text-input {
   flex-direction: column;
   width: 100%;
 }
+
+/* Lot F : aide intégrée */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+}
+.tour-spot {
+  position: fixed;
+  border-radius: 8px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  outline: 2px solid var(--color-accent);
+  transition: all 0.2s ease;
+}
+.tour-card {
+  position: fixed;
+  width: 340px;
+  pointer-events: auto;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+.tour-card p {
+  margin: var(--space-2) 0;
+}
+.tour-buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot {
+    transition: none;
+  }
+}
+.help-tip {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+.help-tip-btn {
+  padding: 0 2px;
+  color: var(--color-text-secondary);
+}
+.help-tip-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -8px;
+  z-index: 70;
+  width: 280px;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+}
+.tip-card {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 90;
+  width: 320px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.tip-card p {
+  margin: var(--space-1) 0 var(--space-2);
+}
+.news section h3 {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 15px;
+}
+.help-try {
+  margin-left: var(--space-2);
+}
+.help-keys table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.help-keys td {
+  padding: 2px var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Studio : boutons rotatifs comme dans Remaster, curseurs au même style */
+.knob.compact {
+  width: 74px;
+}
+.knob-display {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.st-strip,
+.st-master {
+  width: 84px;
+}
+.st-knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.st-kill {
+  position: static;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 16px;
+}
+.st-kill.on {
+  border-color: #e74c3c;
+  background: rgba(231, 76, 60, 0.15);
+}
+.st-range {
+  accent-color: var(--color-accent);
+  height: 22px;
+}
+.st-master .st-range {
+  width: 100%;
+}

@@ -471,7 +471,7 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Grilles et repères** : ceux du XML Rekordbox importé (grilles de temps, repères mémoire, fondus). Sans grille Rekordbox, elle vient du BPM du tag et se cale à la main : **Premier temps ici**, décalage ±10 ms, **Tap tempo**. Cette grille reste dans l'application (jamais envoyée à Rekordbox). Sans BPM, la synchronisation est désactivée.
 
-**Table de mixage** : par platine, gain, égaliseur 3 bandes avec coupure totale (×), filtre passe-bas / passe-haut sur un seul bouton, fader ; crossfader (courbe douce ou sèche), volume général avec limiteur, vumètres. Pré-écoute au casque (icône casque) si une sortie casque est choisie (Réglages › Lecture continue). Si la lecture continue est active, le Studio ne joue que sur la sortie casque, ou refuse de jouer et l'explique.
+**Table de mixage** (boutons rotatifs comme dans Remaster : glisser vers le haut ou le bas, molette, Maj pour un réglage fin, double-clic pour revenir au neutre ; valeurs en dB) : par platine, gain, égaliseur 3 bandes avec coupure totale (KILL), filtre passe-bas / passe-haut sur un seul bouton, fader ; crossfader (courbe douce ou sèche), volume général avec limiteur, vumètres. Pré-écoute au casque (icône casque) si une sortie casque est choisie (Réglages › Lecture continue). Si la lecture continue est active, le Studio ne joue que sur la sortie casque, ou refuse de jouer et l'explique.
 
 **Préparer, rejouer, enregistrer** :
 1. **Préparer la transition** : synchronise B sur A, place A à son point de sortie moins la pré-écoute (8 mesures, réglable) et arme B pour partir sur la mesure, à son point d'entrée. Points suggérés : sortie de A au repère de fondu de sortie, sinon au dernier repère mémoire, sinon 32 mesures avant la fin audible ; entrée de B au repère de fondu d'entrée, sinon au premier repère mémoire, sinon au premier temps.
@@ -621,6 +621,15 @@ Les morceaux écrits en cyrillique, grec, arabe, hébreu, coréen, japonais ou c
 - Le nom latin est recalculé quand le titre, l'artiste ou l'album change, sauf s'il a été saisi à la main.
 - Colonne **Nom latin** (cachée par défaut) : clic droit sur l'en-tête du tableau.
 - Avec la bibliothèque partagée, les noms saisis à la main ou trouvés sur MusicBrainz suivent sur vos autres ordinateurs.
+
+## Aide intégrée
+
+- **Visites guidées** : à la première ouverture de chaque écran (et de la vue partagée), 3 à 6 étapes mettent un élément en surbrillance avec un texte court. **Suivant**, **Précédent**, **Passer** ; au clavier, flèches pour avancer, **Échap** pour fermer. Relancer : **… › Revoir la visite de cet écran**. Les animations suivent le réglage « réduire les animations » du système.
+- **Bulles « ? »** à côté des réglages avancés (rythme, harmonie, remixes et diversité du générateur, protections de la lecture continue, synchronisation et verrouillage de tonalité du Studio, nom latin, propositions de genres, portée des raccourcis, statuts d'appariement, filtres rapides, phrases) : une ou deux phrases et **En savoir plus** qui ouvre la bonne rubrique de cette notice.
+- **Astuce au démarrage** : une astuce par lancement (plus de 50), discrète, avec **Astuce suivante** et **Ne plus afficher**. Le raccourci cité est toujours celui que vous avez réglé.
+- **Notice** (centre d'aide) : hors connexion, en français et en anglais ; la recherche tolère les fautes (« lecture continu » trouve « Lecture continue ») ; certaines rubriques ont un bouton **Essayer** qui ouvre la fonction ; la liste complète et à jour des raccourcis est en bas.
+- **Nouveautés** : après une mise à jour, un panneau résume une seule fois ce qui a changé, avec un bouton pour lancer la visite de chaque nouvelle fonction.
+- **Réglages › Aide** : ne plus afficher les visites, ne plus afficher l'astuce, revoir toutes les visites.
 
 ## Palette de commandes
 **Ctrl+K** (Cmd+K sur Mac) : tapez une action (« renommer », « nettoyer », « aller à »…) ou le nom d'un morceau, puis Entrée. Le nom du morceau peut contenir des fautes : la recherche est la même que celle de la bibliothèque.

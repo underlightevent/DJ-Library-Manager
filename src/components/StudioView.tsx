@@ -25,6 +25,8 @@ import { useDropTarget } from "../core/dnd";
 import { useAction } from "../core/keys";
 import { pickSave } from "../core/rekordbox";
 import { isCoreError } from "../core/api";
+import { HelpTip } from "./HelpUi";
+import { Knob } from "./Knob";
 
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 
@@ -104,17 +106,25 @@ function Wave({ peaks, d, zoom, color }: { peaks: number[]; d: DeckState; zoom?:
   return <canvas ref={ref} className={zoom ? "st-wave zoom" : "st-wave"} />;
 }
 
-function Knob({ label, value, min, max, onChange, kill }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; kill?: boolean }) {
+/** Niveau en dB ↔ gain linéaire ; −26 dB ou moins = coupure totale. */
+const KILL_DB = -26;
+const dbToLin = (d: number) => (d <= KILL_DB ? 0 : Math.round(10 ** (d / 20) * 1000) / 1000);
+const linToDb = (l: number) => (l <= 0 ? KILL_DB : Math.max(KILL_DB, Math.min(6, Math.round(20 * Math.log10(l) * 2) / 2)));
+const dbText = (d: number, kill: string) => (d <= KILL_DB ? kill : `${d > 0 ? "+" : ""}${d.toLocaleString(undefined, { maximumFractionDigits: 1 })} dB`);
+
+/** Bouton rotatif d'une voie (comme dans Remaster), avec coupure totale pour l'égaliseur. */
+function MixKnob({ label, lin, min, onChange, kill }: { label: string; lin: number; min: number; onChange: (lin: number) => void; kill?: boolean }) {
+  const { t } = useTranslation();
+  const db = linToDb(lin);
   return (
-    <label className="st-knob">
-      <span className="small">{label}</span>
-      <input type="range" min={min} max={max} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} onDoubleClick={() => onChange(min < 0 ? 0 : 1)} />
+    <div className="st-knob">
+      <Knob compact label={label} value={Math.max(min, db)} min={min} max={6} step={0.5} def={0} display={dbText(db, t("studio.killed"))} onChange={(d) => onChange(dbToLin(d))} />
       {kill && (
-        <button className={`st-kill${value === 0 ? " on" : ""}`} onClick={() => onChange(value === 0 ? 1 : 0)} title="kill">
-          ×
+        <button className={`st-kill${lin === 0 ? " on" : ""}`} onClick={() => onChange(lin === 0 ? 1 : 0)} title={t("studio.kill")} aria-pressed={lin === 0}>
+          {t("studio.killShort")}
         </button>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -170,7 +180,9 @@ function DeckPanel({ which, d, row, other, peaks, keyNotation, canCue, onLoad, o
         <button className="btn btn-small" onClick={() => cmd("cue")}>CUE</button>
         <button className="btn btn-small" onClick={() => cmd("set_cue")}>{t("studio.setCue")}</button>
         <button className="btn btn-small" onClick={() => cmd("sync")} disabled={!d.bpmOrig} title={d.bpmOrig ? t("studio.syncHint") : t("studio.noBpm")}><Link2 size={14} aria-hidden /> SYNC</button>
+        <HelpTip id="sync" />
         <button className="icon-btn" aria-pressed={d.keylock} onClick={() => cmd("keylock", d.keylock ? 0 : 1)} title={t("studio.keylock")}>{d.keylock ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}</button>
+        <HelpTip id="keylock" />
         <button className="icon-btn" aria-pressed={d.pfl} disabled={!canCue} onClick={() => cmd("pfl", d.pfl ? 0 : 1)} title={canCue ? t("studio.pfl") : t("studio.pflOff")}><Headphones size={14} aria-hidden /></button>
       </div>
       <div className="st-tempo">
@@ -179,7 +191,7 @@ function DeckPanel({ which, d, row, other, peaks, keyNotation, canCue, onLoad, o
             <option key={r} value={r}>±{r} %</option>
           ))}
         </select>
-        <input type="range" min={-range} max={range} step={0.02} value={Math.max(-range, Math.min(range, pct))} onChange={(e) => cmd("tempo", 1 + Number(e.target.value) / 100)} onDoubleClick={() => cmd("tempo", 1)} aria-label={t("studio.tempo")} />
+        <input className="st-range" type="range" min={-range} max={range} step={0.02} value={Math.max(-range, Math.min(range, pct))} onChange={(e) => cmd("tempo", 1 + Number(e.target.value) / 100)} onDoubleClick={() => cmd("tempo", 1)} aria-label={t("studio.tempo")} />
         <span className="tabular small">{pct >= 0 ? "+" : ""}{pct.toFixed(2)} %</span>
         <button className="btn btn-small" onClick={() => cmd("nudge", -0.01)} title={t("studio.nudge")}>−10 ms</button>
         <button className="btn btn-small" onClick={() => cmd("nudge", 0.01)} title={t("studio.nudge")}>+10 ms</button>
@@ -295,13 +307,25 @@ export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [n
     return (
       <div className="st-strip">
         <strong>{d.toUpperCase()}</strong>
-        <Knob label={t("studio.gain")} value={c.gain} min={0} max={2} onChange={(v) => set(`${d}.gain`, v)} />
-        <Knob label={t("studio.high")} value={c.high} min={0} max={2} kill onChange={(v) => set(`${d}.high`, v)} />
-        <Knob label={t("studio.mid")} value={c.mid} min={0} max={2} kill onChange={(v) => set(`${d}.mid`, v)} />
-        <Knob label={t("studio.low")} value={c.low} min={0} max={2} kill onChange={(v) => set(`${d}.low`, v)} />
-        <Knob label={t("studio.filter")} value={c.filter} min={-1} max={1} onChange={(v) => set(`${d}.filter`, v)} />
+        <MixKnob label={t("studio.gain")} lin={c.gain} min={-12} onChange={(v) => set(`${d}.gain`, v)} />
+        <MixKnob label={t("studio.high")} lin={c.high} min={KILL_DB} kill onChange={(v) => set(`${d}.high`, v)} />
+        <MixKnob label={t("studio.mid")} lin={c.mid} min={KILL_DB} kill onChange={(v) => set(`${d}.mid`, v)} />
+        <MixKnob label={t("studio.low")} lin={c.low} min={KILL_DB} kill onChange={(v) => set(`${d}.low`, v)} />
+        <div className="st-knob">
+          <Knob
+            compact
+            label={t("studio.filter")}
+            value={Math.round(c.filter * 100)}
+            min={-100}
+            max={100}
+            step={1}
+            def={0}
+            display={Math.abs(c.filter) < 0.02 ? t("studio.filterOff") : c.filter < 0 ? `${t("studio.lowPass")} ${Math.round(-c.filter * 100)} %` : `${t("studio.highPass")} ${Math.round(c.filter * 100)} %`}
+            onChange={(v) => set(`${d}.filter`, v / 100)}
+          />
+        </div>
         <label className="st-fader">
-          <input type="range" min={0} max={1} step={0.01} value={c.fader} onChange={(e) => set(`${d}.fader`, Number(e.target.value))} aria-label={t("studio.fader")} />
+          <input className="st-range" type="range" min={0} max={1} step={0.01} value={c.fader} onChange={(e) => set(`${d}.fader`, Number(e.target.value))} onDoubleClick={() => set(`${d}.fader`, 1)} aria-label={t("studio.fader")} />
           {vu(s.vu[d === "a" ? 0 : 1])}
         </label>
       </div>
@@ -317,15 +341,12 @@ export function StudioView({ pair, selection, keyNotation, onToast }: { pair: [n
           <div className="st-master">
             <label className="small">
               {t("studio.crossfader")}
-              <input type="range" min={-1} max={1} step={0.01} value={s.xfader} onChange={(e) => set("xfader", Number(e.target.value))} onDoubleClick={() => set("xfader", 0)} />
+              <input className="st-range" type="range" min={-1} max={1} step={0.01} value={s.xfader} onChange={(e) => set("xfader", Number(e.target.value))} onDoubleClick={() => set("xfader", 0)} />
             </label>
             <label className="check-row small">
               <input type="checkbox" checked={s.sharp} onChange={(e) => set("curve", e.target.checked ? 1 : 0)} /> {t("studio.sharp")}
             </label>
-            <label className="small">
-              {t("studio.master")}
-              <input type="range" min={0} max={1.2} step={0.01} value={s.master} onChange={(e) => set("master", Number(e.target.value))} />
-            </label>
+            <MixKnob label={t("studio.master")} lin={s.master} min={-24} onChange={(v) => set("master", Math.min(1.5, v))} />
             {vu(s.vu[2])}
           </div>
         </div>

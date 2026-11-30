@@ -4,6 +4,7 @@ import { Ban, ChevronDown, Save, X } from "lucide-react";
 import { clearedQuickFilters, libraryFacets, onEvent, quickFiltersActive, type Facet, type Facets, type LibraryQuery, type Range } from "../core/library";
 import { genreTree, type GenreNode } from "../core/genres";
 import { playlistCreate } from "../core/rekordbox";
+import { HelpTip } from "./HelpUi";
 
 /** Langues proposées même quand aucun morceau ne les porte encore. */
 export const COMMON_LANGS = ["fr", "en", "es", "it", "de", "pt", "nl", "ar", "ja", "ko", "zh", "ru", "el", "he", "tr", "pl", "sv", "wo", "ln", "sw"];
@@ -379,6 +380,7 @@ export function QuickFilters({ query, onChange, onToast }: Props) {
         <p className="hint small">{t("quickFilters.miscHint")}</p>
       </Pop>
 
+      <HelpTip id="quickFilters" />
       {(quickFiltersActive(query) || query.minRating > 0 || query.formats.length > 0 || query.played != null || query.noCover) && (
         <>
           <button className="chip chip-clear" onClick={() => onChange(clearedQuickFilters)}>

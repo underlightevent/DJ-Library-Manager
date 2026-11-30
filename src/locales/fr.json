@@ -2114,7 +2114,434 @@
     "hint": "Toutes les fonctions de l'application, expliquées pas à pas. Cliquez sur une rubrique ou tapez un mot.",
     "results_one": "{{count}} rubrique trouvée",
     "results_other": "{{count}} rubriques trouvées",
-    "none": "Aucune rubrique ne contient ces mots. Essayez un mot plus court ou un synonyme."
+    "none": "Aucune rubrique ne contient ces mots. Essayez un mot plus court ou un synonyme.",
+    "more": "Aide",
+    "learnMore": "En savoir plus",
+    "try": "Essayer",
+    "allShortcuts": "Tous les raccourcis",
+    "noShortcut": "(sans raccourci : voir Réglages › Raccourcis clavier)",
+    "tipTitle": "Astuce",
+    "tipNext": "Astuce suivante",
+    "tipNever": "Ne plus afficher",
+    "newsTitle": "Nouveautés de la version {{version}}",
+    "newsTour": "Voir la visite",
+    "settingsTitle": "Aide",
+    "toursOff": "Ne plus afficher les visites guidées",
+    "tipsOff": "Ne plus afficher l'astuce au démarrage",
+    "toursReset": "Revoir toutes les visites",
+    "tour": {
+      "title": "Visite guidée",
+      "next": "Suivant",
+      "prev": "Précédent",
+      "done": "Terminer",
+      "skip": "Passer",
+      "never": "Ne plus afficher les visites",
+      "again": "Revoir la visite de cet écran"
+    },
+    "bubbles": {
+      "rhythm": "Progressive : le BPM et l'énergie montent régulièrement. Dynamique : des vagues de montées et de respirations (période réglable). Stable : même niveau. Personnalisée : dessinez la courbe à la souris.",
+      "harmony": "Stricte : seulement des enchaînements de clés compatibles (même clé, ±1 sur la roue Camelot, passage A/B). Souple : accepte ±2 et pénalise le reste. Ignorée : la tonalité ne compte pas.",
+      "remixes": "Éviter ou Favoriser pèse sur le choix des morceaux dont la version ou le titre contient « remix », « rework », « bootleg » ou « VIP ». Neutre : aucune préférence.",
+      "diversity": "Évite de rejouer le même artiste trop tôt et d'enchaîner trop de morceaux du même genre. Un morceau favori « doit être joué » passe toujours.",
+      "protection": "Tant que la lecture continue est active, rien ne la coupe par erreur : double-clic ailleurs = « Lire ensuite / Ajouter à la fin », Espace désactivé, arrêt en fondu avec confirmation si le cadenas est fermé.",
+      "phones": "Avec une sortie casque (carte son à 4 sorties ou second périphérique), le lecteur, les extraits et le Studio restent utilisables pendant la lecture continue, sans toucher la salle.",
+      "sync": "SYNC met cette platine au tempo de l'autre et aligne ses temps sur la grille. Il faut une grille : celle de Rekordbox, ou celle du BPM du tag calée à la main.",
+      "keylock": "Verrouillage de tonalité : le tempo change sans changer la tonalité (calcul de quelques secondes). Sans verrouillage, la tonalité suit le tempo, comme un vinyle.",
+      "latin": "Écriture en lettres latines d'un nom en cyrillique, grec, japonais… Elle sert à la recherche (« kino » trouve Кино) et n'est jamais écrite dans le fichier. Une saisie à la main n'est plus jamais remplacée.",
+      "genreProposals": "L'application propose de ranger un genre sous un autre d'après son nom ou une taxonomie de départ. Rien n'est appliqué sans votre clic ; un refus est retenu.",
+      "shortcutScope": "« Partout » : le raccourci marche dans tout l'écran. « Dans cet outil » : seulement quand l'outil est affiché (Studio, À valider…) ; deux outils peuvent alors utiliser la même touche.",
+      "matching": "Déjà dans ta bibliothèque : même ISRC, ou même artiste, titre et version (durée à 3 s près). Autre version possédée : même morceau, autre version. À confirmer : ressemblance approchée. Manquant : rien de proche.",
+      "naturalSearch": "La phrase est comprise sur l'ordinateur, sans internet : genres, langues, années, BPM, tonalité, note, énergie, exclusions. Entrée pose ces filtres ; les mots non compris restent une recherche texte.",
+      "quickFilters": "Entre filtres : tous doivent être vrais. Dans un même filtre : l'un ou l'autre. ⊘ exclut une valeur. Les nombres montrent combien de morceaux correspondent avec les autres filtres."
+    },
+    "tips": {
+      "0": "Ouvrez la palette de commandes avec {{key}} : tapez une action ou le nom d'un morceau.",
+      "1": "{{key}} vous place dans la recherche : elle pardonne les fautes et les accents oubliés.",
+      "2": "Une erreur ? {{key}} annule la dernière modification, même après un redémarrage.",
+      "3": "{{key}} affiche ou masque le panneau de détail à droite.",
+      "4": "Renommez les fichiers choisis avec {{key}} : un aperçu montre chaque nouveau nom avant d'écrire.",
+      "5": "{{key}} modifie directement le titre du morceau sélectionné.",
+      "6": "Perdu ? {{key}} affiche l'aide-mémoire des raccourcis de l'écran.",
+      "7": "{{key}} lance ou arrête la lecture (désactivé pendant la lecture continue).",
+      "8": "Dans la recherche universelle, {{key}} ajoute le résultat en ligne choisi à la liste de téléchargement.",
+      "9": "{{key}} ouvre la vue partagée : la bibliothèque à gauche, une playlist à droite, et glissez.",
+      "10": "En vue partagée, {{key}} passe d'un panneau à l'autre.",
+      "11": "Pendant la lecture continue, {{key}} passe au morceau suivant avec un fondu.",
+      "12": "{{key}} met la lecture continue en plein écran, lisible de loin.",
+      "13": "Dans le Studio, {{key}} prépare la transition : synchro, pré-écoute, B armé.",
+      "14": "Dans le Studio, {{key}} rejoue la transition à l'identique, gestes compris.",
+      "15": "Dans le Studio, {{key}} rejoue en enregistrant vos mouvements de crossfader, faders et égaliseur.",
+      "16": "Dans le Studio, {{key}} synchronise la platine B sur la platine A.",
+      "17": "{{key}} lance la recherche en ligne des tags pour les morceaux choisis.",
+      "18": "{{key}} montre le fichier sélectionné dans l'Explorateur ou le Finder.",
+      "19": "Annulé trop vite ? {{key}} rétablit la modification.",
+      "20": "Tapez « house francophone 2010-2015 » dans la recherche : Entrée pose les filtres Genre, Langue et Années.",
+      "21": "Collez le lien d'une playlist Deezer, YouTube ou Spotify dans la recherche pour l'importer.",
+      "22": "Le bouton ⊘ d'un filtre exclut une valeur : « Genre sauf Hip-Hop ».",
+      "23": "« Enregistrer » dans les filtres crée un filtre intelligent qui se met à jour tout seul.",
+      "24": "Rangez vos genres en arbre (Réglages › Genres) : filtrer sur House montre aussi Deep House et Tech House.",
+      "25": "Les propositions de rattachement de genres attendent votre clic : rien n'est rangé sans vous.",
+      "26": "Un nom en cyrillique ou en japonais ? Son nom latin est calculé : tapez-le en lettres latines.",
+      "27": "La ligne « Vouliez-vous dire… » propose la bonne écriture quand rien ne correspond.",
+      "28": "Le générateur de set list fait de 15 minutes à 10 heures, en suivant le tempo, la tonalité et l'énergie.",
+      "29": "Verrouillez les morceaux qui vous plaisent dans une set list, puis « Régénérer autour des verrouillés ».",
+      "30": "« Autre proposition » dans la set list : mêmes critères, nouvelle graine, nouvelle liste.",
+      "31": "Un titre « doit être joué » est placé là où son tempo et son énergie conviennent le mieux.",
+      "32": "La lecture continue ignore les silences de début et de fin, et harmonise les volumes.",
+      "33": "Choisissez une sortie casque : vous pourrez écouter des extraits sans toucher la salle pendant la lecture continue.",
+      "34": "Un fichier illisible pendant la lecture continue est sauté avec un fondu et signalé.",
+      "35": "Importez votre XML Rekordbox : le Studio utilise ses grilles et repères, la lecture continue ses fondus.",
+      "36": "Dans le Studio, sans grille Rekordbox, « Premier temps ici » et « Tap tempo » calent la grille à la main.",
+      "37": "Exportez une transition du Studio en WAV pour la réécouter sur votre téléphone.",
+      "38": "Les transitions sauvegardées se retrouvent dans le panneau de détail de chacun des deux morceaux.",
+      "39": "Dans la recherche universelle, ▶ écoute un extrait de 30 secondes d'un morceau que vous n'avez pas.",
+      "40": "Le badge « Autre version possédée » signale que vous avez déjà une autre version du morceau.",
+      "41": "L'import de playlist garde le dernier import : réimportez le lien pour voir les ajouts et retraits.",
+      "42": "Les langues d'un morceau se saisissent dans le détail ou en lot (… › Langues…), jamais devinées.",
+      "43": "Tous vos raccourcis sont modifiables dans Réglages › Raccourcis clavier, et partagés entre vos ordinateurs.",
+      "44": "Avec la bibliothèque partagée, l'arbre des genres, les set lists et les transitions suivent sur vos autres ordinateurs.",
+      "45": "Glissez des morceaux d'un panneau à l'autre de la vue partagée : ils arrivent à l'endroit visé.",
+      "46": "Déplacer des fichiers vers un dossier passe par un aperçu, et Ctrl+Z annule.",
+      "47": "Le centre d'aide (Notice) trouve une rubrique même avec une faute de frappe.",
+      "48": "Chaque écran a sa visite guidée : « … › Revoir la visite de cet écran ».",
+      "49": "Les petites icônes « ? » expliquent les réglages avancés en une ou deux phrases.",
+      "50": "La tonalité Camelot « compatibles avec 8A » donne 8A, 7A, 9A et 8B en un clic.",
+      "51": "Imprimez une set list ou enregistrez-la en PDF avec « Imprimer / PDF »."
+    },
+    "tours": {
+      "library": {
+        "search": {
+          "title": "Rechercher partout",
+          "text": "Tapez un artiste, un titre, ou une phrase (« deep house calme »). Le panneau cherche aussi dans la liste de téléchargement et en ligne."
+        },
+        "filters": {
+          "title": "Filtres rapides",
+          "text": "Année, genre, langue, BPM, tonalité… Chaque valeur montre son nombre de morceaux ; ⊘ exclut une valeur."
+        },
+        "table": {
+          "title": "Le tableau",
+          "text": "Clic pour choisir, double-clic pour écouter, clic droit pour les actions. Glissez des morceaux vers une playlist ou un dossier."
+        },
+        "split": {
+          "title": "Vue partagée",
+          "text": "Deux panneaux côte à côte pour préparer une playlist ou un set par glisser-déposer."
+        },
+        "detail": {
+          "title": "Le détail",
+          "text": "Les informations du morceau choisi, modifiables ; nom latin, langues, transitions enregistrées."
+        }
+      },
+      "inbox": {
+        "what": {
+          "title": "Inbox",
+          "text": "Les nouveaux morceaux arrivent ici avant d'entrer dans la bibliothèque."
+        },
+        "main": {
+          "title": "Trier les arrivées",
+          "text": "Vérifiez les tags, renommez, puis rangez les morceaux dans leur dossier."
+        },
+        "detail": {
+          "title": "Le détail",
+          "text": "Choisissez un morceau pour voir et corriger ses informations."
+        }
+      },
+      "review": {
+        "what": {
+          "title": "À valider",
+          "text": "Les propositions de la recherche en ligne qui attendent votre accord."
+        },
+        "main": {
+          "title": "Comparer",
+          "text": "Chaque proposition montre les valeurs actuelles et proposées : gardez celles qui sont justes."
+        },
+        "keys": {
+          "title": "Au clavier",
+          "text": "Entrée accepte, Échap refuse, flèches pour passer d'un morceau à l'autre."
+        }
+      },
+      "duplicates": {
+        "what": {
+          "title": "Doublons",
+          "text": "Les morceaux présents plusieurs fois, même sous un autre nom."
+        },
+        "main": {
+          "title": "Choisir le fichier à garder",
+          "text": "Le meilleur fichier est proposé (qualité, tags) ; vous décidez."
+        },
+        "safe": {
+          "title": "Sans risque",
+          "text": "Les fichiers écartés vont en quarantaine : rien n'est effacé."
+        }
+      },
+      "health": {
+        "what": {
+          "title": "Santé de la bibliothèque",
+          "text": "Un bilan : pochettes manquantes, tags incomplets, fichiers suspects…"
+        },
+        "main": {
+          "title": "Les compteurs",
+          "text": "Chaque compteur indique combien de morceaux sont concernés."
+        },
+        "click": {
+          "title": "Corriger",
+          "text": "Cliquez sur un compteur pour voir les morceaux dans la bibliothèque."
+        }
+      },
+      "quarantine": {
+        "what": {
+          "title": "Quarantaine",
+          "text": "Les fichiers mis de côté (doublons, fichiers douteux), jamais effacés."
+        },
+        "main": {
+          "title": "Vérifier",
+          "text": "Écoutez et comparez avant de décider."
+        },
+        "restore": {
+          "title": "Remettre en place",
+          "text": "Un fichier peut retrouver sa place d'origine à tout moment."
+        }
+      },
+      "playlists": {
+        "what": {
+          "title": "Playlists et filtres",
+          "text": "Vos playlists, et les filtres intelligents qui se remplissent tout seuls."
+        },
+        "smart": {
+          "title": "Filtres intelligents",
+          "text": "Des règles (genre, note, BPM…) ou des filtres rapides enregistrés depuis la bibliothèque."
+        },
+        "import": {
+          "title": "Importer",
+          "text": "« … › Importer une playlist… » lit une playlist Deezer, YouTube, Spotify ou une liste collée."
+        }
+      },
+      "sets": {
+        "what": {
+          "title": "Sets",
+          "text": "Des listes ordonnées pour préparer une soirée."
+        },
+        "main": {
+          "title": "Suggestions",
+          "text": "L'écran propose des morceaux qui s'enchaînent bien avec le précédent."
+        },
+        "mix": {
+          "title": "Enchaînements",
+          "text": "Réglez et écoutez chaque enchaînement ; le Studio va plus loin."
+        }
+      },
+      "setlist": {
+        "criteria": {
+          "title": "Les critères",
+          "text": "Durée, genres, années, favoris, bannis, rythme de la soirée, harmonie : tout se règle ici."
+        },
+        "generate": {
+          "title": "Générer",
+          "text": "« Générer » construit la set list ; « Autre proposition » en donne une autre avec les mêmes critères."
+        },
+        "result": {
+          "title": "Le résultat expliqué",
+          "text": "Heure de passage, transitions, raisons des choix, graphique BPM et énergie, alertes."
+        },
+        "adjust": {
+          "title": "Ajuster",
+          "text": "Verrouillez, demandez 5 alternatives, réordonnez, puis enregistrez : chaque enregistrement crée une version."
+        }
+      },
+      "continuous": {
+        "what": {
+          "title": "Lecture continue",
+          "text": "Une file lue sans interruption avec fondus, pour couvrir une panne sans casser la soirée."
+        },
+        "start": {
+          "title": "Lancer",
+          "text": "Sélectionnez des morceaux, puis « … › Lancer en lecture continue » (ou le bouton de cet écran)."
+        },
+        "protect": {
+          "title": "Protégée",
+          "text": "Rien ne la coupe par erreur : double-clic ailleurs = menu d'ajout, arrêt en fondu avec confirmation."
+        },
+        "phones": {
+          "title": "Casque",
+          "text": "Choisissez une sortie casque dans les Réglages pour écouter autre chose sans toucher la salle."
+        }
+      },
+      "studio": {
+        "decks": {
+          "title": "Deux platines",
+          "text": "Glissez un morceau sur chaque platine. BPM, tonalité, compatibilité et repères s'affichent."
+        },
+        "mixer": {
+          "title": "La table de mixage",
+          "text": "Gain, égaliseur avec coupure, filtre, faders, crossfader et vumètres."
+        },
+        "waves": {
+          "title": "Formes d'onde alignées",
+          "text": "Les deux formes d'onde zoomées, l'une sous l'autre, avec les temps et les mesures."
+        },
+        "prepare": {
+          "title": "Préparer et rejouer",
+          "text": "« Préparer la transition » synchronise et place les morceaux ; « Rejouer » recommence à l'identique."
+        },
+        "save": {
+          "title": "Enregistrer et sauvegarder",
+          "text": "« Enregistrer » mémorise vos gestes ; sauvegardez la transition avec une note, exportez-la en WAV."
+        }
+      },
+      "remaster": {
+        "what": {
+          "title": "Remaster",
+          "text": "Améliorer le son d'un morceau : égaliseur, largeur, compresseur, volume."
+        },
+        "main": {
+          "title": "Comparer",
+          "text": "Écoutez avant / après en direct avant d'exporter."
+        },
+        "safe": {
+          "title": "Sans risque",
+          "text": "Le résultat est un nouveau fichier : l'original n'est jamais modifié."
+        }
+      },
+      "watch": {
+        "what": {
+          "title": "Sorties",
+          "text": "Classements et nouvelles sorties, avec extraits de 30 secondes."
+        },
+        "main": {
+          "title": "Repérer",
+          "text": "Les titres déjà dans votre bibliothèque sont marqués."
+        },
+        "wishlist": {
+          "title": "Liste de téléchargement",
+          "text": "Notez les titres à acheter ; ils sont cochés quand le fichier arrive."
+        }
+      },
+      "stats": {
+        "what": {
+          "title": "Statistiques",
+          "text": "Votre bibliothèque en chiffres : genres, années, formats, BPM."
+        },
+        "main": {
+          "title": "Les graphiques",
+          "text": "Survolez un graphique pour voir les valeurs."
+        },
+        "history": {
+          "title": "Historique",
+          "text": "Les morceaux joués (Rekordbox, lecture continue) comptent dans les statistiques."
+        }
+      },
+      "folders": {
+        "what": {
+          "title": "Dossiers",
+          "text": "Les dossiers de musique suivis par l'application."
+        },
+        "main": {
+          "title": "Ajouter, réindexer",
+          "text": "Ajoutez un dossier ou relisez-le si des fichiers ont changé ailleurs."
+        },
+        "cloud": {
+          "title": "Dossier cloud",
+          "text": "Un dossier cloud partage la bibliothèque avec vos autres ordinateurs."
+        }
+      },
+      "help": {
+        "search": {
+          "title": "Chercher dans la notice",
+          "text": "Tapez un mot, même avec une faute : « lecture continu » trouve Lecture continue."
+        },
+        "toc": {
+          "title": "Le sommaire",
+          "text": "Cliquez sur une rubrique pour y aller."
+        },
+        "try": {
+          "title": "Essayer",
+          "text": "Le bouton « Essayer » ouvre directement la fonction décrite. Tous les raccourcis sont en bas."
+        }
+      },
+      "settings": {
+        "what": {
+          "title": "Réglages",
+          "text": "Tout se règle ici : apparence, recherche en ligne, Rekordbox, genres, lecture continue, raccourcis."
+        },
+        "genres": {
+          "title": "Genres",
+          "text": "L'arbre des genres et les propositions de rattachement à valider."
+        },
+        "shortcuts": {
+          "title": "Raccourcis",
+          "text": "Chaque action a un raccourci modifiable, avec l'outil concerné."
+        }
+      },
+      "split": {
+        "a": {
+          "title": "Premier panneau",
+          "text": "La bibliothèque, avec sa recherche et ses filtres."
+        },
+        "b": {
+          "title": "Second panneau",
+          "text": "Choisissez sa source : playlist, set, dossier, Inbox… Il a ses propres filtres et son tri."
+        },
+        "sep": {
+          "title": "Séparateur",
+          "text": "Glissez pour régler la largeur ; double-clic pour revenir à moitié-moitié."
+        }
+      },
+      "universal": {
+        "type": {
+          "title": "Une seule recherche",
+          "text": "Tapez : la bibliothèque, la liste de téléchargement et le catalogue en ligne répondent ensemble."
+        },
+        "sections": {
+          "title": "Trois sections",
+          "text": "Badges « Déjà dans ta bibliothèque », extrait ▶, ajout à la liste de téléchargement."
+        },
+        "phrase": {
+          "title": "Des phrases",
+          "text": "« techno sans hard 130-135 bpm » propose des filtres : Entrée les pose."
+        }
+      },
+      "import": {
+        "link": {
+          "title": "Un lien ou une liste",
+          "text": "Collez le lien d'une playlist, une liste « Artiste - Titre », ou choisissez un fichier."
+        },
+        "result": {
+          "title": "Le résultat",
+          "text": "Chaque morceau a un statut ; la loupe permet de choisir un autre fichier."
+        },
+        "actions": {
+          "title": "Les actions",
+          "text": "Ajoutez les manquants à la liste de téléchargement, créez une playlist, envoyez un rapport."
+        }
+      },
+      "genres": {
+        "proposals": {
+          "title": "Propositions",
+          "text": "Accepter, Refuser ou Tout accepter : rien n'est rangé sans votre clic."
+        },
+        "drag": {
+          "title": "Ranger",
+          "text": "Glissez un genre sur un autre pour le mettre dessous."
+        },
+        "merge": {
+          "title": "Fusionner",
+          "text": "Renommez un genre avec le nom d'un autre pour les fusionner (Ctrl+Z annule)."
+        }
+      },
+      "shortcuts": {
+        "list": {
+          "title": "Toutes les actions",
+          "text": "Rangées par outil, avec leur portée."
+        },
+        "edit": {
+          "title": "Modifier",
+          "text": "Cliquez sur un raccourci, puis appuyez sur la combinaison voulue."
+        },
+        "scope": {
+          "title": "Conflits",
+          "text": "Une combinaison déjà prise est signalée avec le nom de l'autre action."
+        }
+      }
+    }
   },
   "analyzeAll": {
     "title": "Analyser ({{count}} morceau(x))",
@@ -2338,7 +2765,8 @@
       },
       "help": {
         "cheatsheet": "Aide-mémoire des raccourcis",
-        "open": "Ouvrir la notice"
+        "open": "Ouvrir la notice",
+        "tour": "Revoir la visite de cet écran"
       },
       "split": {
         "toggle": "Ouvrir ou fermer la vue partagée",
@@ -2426,7 +2854,8 @@
       },
       "help": {
         "cheatsheet": "Affiche les raccourcis de l'outil affiché.",
-        "open": "Affiche la notice complète de l'application."
+        "open": "Affiche la notice complète de l'application.",
+        "tour": "Relance la visite guidée de l'écran affiché."
       },
       "menu": {
         "analyze": "Ouvre la fenêtre Analyser (BPM, tonalité, structure, qualité, volume, paroles, voix).",
@@ -2452,7 +2881,8 @@
         "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier.",
         "languages": "Ajoute, retire ou remplace les langues des morceaux choisis.",
         "continuous": "Lit la sélection (ou toute la liste affichée) sans interruption, avec un fondu entre chaque morceau.",
-        "import-playlist": "Lit une playlist Deezer, YouTube, Spotify ou Apple Music (ou une liste collée, un fichier CSV / M3U) et indique ce qui est déjà dans la bibliothèque."
+        "import-playlist": "Lit une playlist Deezer, YouTube, Spotify ou Apple Music (ou une liste collée, un fichier CSV / M3U) et indique ce qui est déjà dans la bibliothèque.",
+        "tour": "Relance la visite guidée de l'écran affiché."
       },
       "split": {
         "toggle": "Affiche un second panneau à côté de la bibliothèque, avec sa propre source (playlist, set, dossier, Inbox…), ses filtres et son tri.",
@@ -2956,6 +3386,12 @@
     "loadError": "Ce morceau n'a pas pu être chargé (disque débranché ou fichier illisible).",
     "twoTracks": "Chargez un morceau sur chaque platine.",
     "notPrepared": "Préparez d'abord la transition.",
-    "hint": "Grilles et repères : ceux du XML Rekordbox importé ; sinon la grille vient du BPM du tag, à caler à la main (elle reste dans l'application). Repères : vert = entrée de B, rouge = sortie de A, jaune = cue. Double-clic sur un réglage : valeur neutre."
+    "hint": "Grilles et repères : ceux du XML Rekordbox importé ; sinon la grille vient du BPM du tag, à caler à la main (elle reste dans l'application). Repères : vert = entrée de B, rouge = sortie de A, jaune = cue. Double-clic sur un réglage : valeur neutre.",
+    "killed": "coupé",
+    "kill": "Coupure totale (cliquer à nouveau pour rétablir)",
+    "killShort": "KILL",
+    "filterOff": "neutre",
+    "lowPass": "passe-bas",
+    "highPass": "passe-haut"
   }
 }

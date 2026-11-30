@@ -19,6 +19,7 @@ import { onEvent } from "../core/library";
 import { pickSave } from "../core/rekordbox";
 import { pickTextFile, readTextFile, writeTextFile } from "../core/files";
 import { isCoreError } from "../core/api";
+import { HelpTip } from "./HelpUi";
 
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 
@@ -216,7 +217,7 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
       {props.length > 0 && (
         <div className="genre-proposals" role="region" aria-label={t("genreTree.proposals")}>
           <div className="row-between">
-            <h3>{t("genreTree.proposals")} <span className="nav-badge tabular">{props.length}</span></h3>
+            <h3>{t("genreTree.proposals")} <span className="nav-badge tabular">{props.length}</span> <HelpTip id="genreProposals" /></h3>
             <button className="btn btn-small btn-primary" onClick={() => void accept(props)}>{t("genreTree.acceptAll")}</button>
           </div>
           <p className="hint small">{t("genreTree.proposalsHint")}</p>

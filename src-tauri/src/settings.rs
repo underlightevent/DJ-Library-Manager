@@ -18,6 +18,9 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     ("player_autonext", &["true", "false"], "true"),
     // Lot A1 : raccourcis système (quand l'application n'est pas au premier plan).
     ("shortcuts_system", &["true", "false"], "false"),
+    // Aide intégrée (lot F).
+    ("tours_off", &["true", "false"], "false"),
+    ("tips_off", &["true", "false"], "false"),
     // Lecture continue (lot C2).
     ("continuous_fade", &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], "6"),
     ("continuous_space_lock", &["true", "false"], "true"),

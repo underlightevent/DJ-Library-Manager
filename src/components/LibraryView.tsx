@@ -197,7 +197,7 @@ export function LibraryView(p: Props) {
           </button>
         )}
         {p.onToggleSplit && (
-          <button className="chip" aria-pressed={!!p.splitOpen} onClick={p.onToggleSplit} title={t("split.toggleHint")}>
+          <button className="chip split-toggle" aria-pressed={!!p.splitOpen} onClick={p.onToggleSplit} title={t("split.toggleHint")}>
             <Columns2 size={12} aria-hidden /> {t("split.toggle")}
           </button>
         )}

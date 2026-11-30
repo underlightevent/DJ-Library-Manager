@@ -13,6 +13,7 @@ import { langLabel } from "./QuickFilters";
 import type { LibraryQuery } from "../core/library";
 import { SlidersHorizontal } from "lucide-react";
 import { isPlaylistLink } from "./ImportPlaylistDialog";
+import { HelpTip } from "./HelpUi";
 
 /** Appariement d'un morceau extérieur à la bibliothèque (lot B1). */
 export interface MatchInfo {
@@ -239,6 +240,7 @@ export function UniversalSearch(p: Props) {
             {parsed.rest && <span className="muted"> — {t("natural.rest", { words: parsed.rest })}</span>}
           </span>
           <span className="muted small u-enter">{t("natural.enter")}</span>
+          <HelpTip id="naturalSearch" />
         </div>
       )}
       <section>
@@ -279,7 +281,7 @@ export function UniversalSearch(p: Props) {
       )}
       <section>
         <h3>
-          {t("universal.online")} {loadingOnline && <span className="muted small">{t("universal.searching")}</span>}
+          {t("universal.online")} <HelpTip id="matching" /> {loadingOnline && <span className="muted small">{t("universal.searching")}</span>}
         </h3>
         {offline && (
           <p className="muted small"><WifiOff size={12} aria-hidden /> {t("universal.offline")}</p>

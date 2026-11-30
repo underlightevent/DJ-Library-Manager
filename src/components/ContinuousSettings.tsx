@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { audioOutputs, audioSetHeadphone } from "../core/continuous";
+import { HelpTip } from "./HelpUi";
 
 /** Réglages › Lecture continue (lot C2) : fondu, protections, sorties audio. */
 export function ContinuousSettings({ values, onSettingChange }: { values: Record<string, string>; onSettingChange: (k: string, v: string) => void }) {
@@ -63,7 +64,7 @@ export function ContinuousSettings({ values, onSettingChange }: { values: Record
           ))}
         </select>
       </label>
-      <p className="hint small">{t("continuous.settings.phonesHint")}</p>
+      <p className="hint small">{t("continuous.settings.phonesHint")} <HelpTip id="phones" /></p>
     </section>
   );
 }

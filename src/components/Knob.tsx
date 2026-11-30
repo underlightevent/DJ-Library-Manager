@@ -14,6 +14,10 @@ export function Knob(p: {
   /** Échelle logarithmique (fréquences). */
   log?: boolean;
   disabled?: boolean;
+  /** Variante compacte (Studio) : la valeur est affichée en texte, sans case de saisie. */
+  compact?: boolean;
+  /** Texte de la valeur (variante compacte). */
+  display?: string;
   onChange: (v: number) => void;
 }) {
   const drag = useRef<{ y: number; pos: number } | null>(null);
@@ -49,7 +53,7 @@ export function Knob(p: {
     p.onChange(p.log ? fromPos(pos + dir * 0.01) : Number(Math.max(p.min, Math.min(p.max, p.value + dir * p.step)).toFixed(4)));
   };
   return (
-    <div className={`knob${p.disabled ? " disabled" : ""}`} title={p.label}>
+    <div className={`knob${p.compact ? " compact" : ""}${p.disabled ? " disabled" : ""}`} title={p.label}>
       <svg
         width={48}
         height={48}
@@ -79,10 +83,14 @@ export function Knob(p: {
         <line x1={24} y1={24} x2={24 + 10 * Math.sin(ang)} y2={24 - 10 * Math.cos(ang)} className="knob-needle" />
       </svg>
       <span className="knob-label">{p.label}</span>
-      <span className="knob-input">
-        <NumInput label={p.label} value={p.value} min={p.min} max={p.max} step={p.step} disabled={p.disabled} onChange={p.onChange} />
-        {p.unit && <span className="muted">{p.unit}</span>}
-      </span>
+      {p.compact ? (
+        <span className="knob-display tabular">{p.display ?? `${p.value}${p.unit ? ` ${p.unit}` : ""}`}</span>
+      ) : (
+        <span className="knob-input">
+          <NumInput label={p.label} value={p.value} min={p.min} max={p.max} step={p.step} disabled={p.disabled} onChange={p.onChange} />
+          {p.unit && <span className="muted">{p.unit}</span>}
+        </span>
+      )}
     </div>
   );
 }

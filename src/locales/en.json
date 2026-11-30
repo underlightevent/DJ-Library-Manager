@@ -2114,7 +2114,434 @@
     "hint": "Every feature of the application, explained step by step (in French). Click a section or type a word.",
     "results_one": "{{count}} section found",
     "results_other": "{{count}} sections found",
-    "none": "No section contains these words. Try a shorter word or a synonym."
+    "none": "No section contains these words. Try a shorter word or a synonym.",
+    "more": "Help",
+    "learnMore": "Learn more",
+    "try": "Try it",
+    "allShortcuts": "All shortcuts",
+    "noShortcut": "(no shortcut: see Settings › Keyboard shortcuts)",
+    "tipTitle": "Tip",
+    "tipNext": "Next tip",
+    "tipNever": "Don't show again",
+    "newsTitle": "What's new in version {{version}}",
+    "newsTour": "Take the tour",
+    "settingsTitle": "Help",
+    "toursOff": "Don't show guided tours",
+    "tipsOff": "Don't show the startup tip",
+    "toursReset": "Replay all tours",
+    "tour": {
+      "title": "Guided tour",
+      "next": "Next",
+      "prev": "Previous",
+      "done": "Finish",
+      "skip": "Skip",
+      "never": "Don't show tours again",
+      "again": "Replay this screen's tour"
+    },
+    "bubbles": {
+      "rhythm": "Progressive: BPM and energy rise steadily. Dynamic: waves of build-ups and breathers (adjustable period). Stable: same level. Custom: draw the curve with the mouse.",
+      "harmony": "Strict: only compatible key changes (same key, ±1 on the Camelot wheel, A/B switch). Soft: accepts ±2 and penalises the rest. Ignored: key does not count.",
+      "remixes": "Avoid or Favour weighs on tracks whose version or title contains “remix”, “rework”, “bootleg” or “VIP”. Neutral: no preference.",
+      "diversity": "Avoids replaying the same artist too soon and chaining too many tracks of the same genre. A “must be played” favourite always gets in.",
+      "protection": "While continuous play runs, nothing stops it by mistake: double-click elsewhere = “Play next / Add to the end”, Space disabled, fade-out stop with confirmation when the lock is closed.",
+      "phones": "With a headphone output (4-output sound card or second device), the player, previews and the Studio stay usable during continuous play without touching the room.",
+      "sync": "SYNC sets this deck to the other's tempo and aligns its beats on the grid. A grid is needed: Rekordbox's, or the tag BPM's adjusted by hand.",
+      "keylock": "Key lock: tempo changes without changing the key (a few seconds of computing). Without it, the key follows the tempo, like vinyl.",
+      "latin": "Latin-letter spelling of a Cyrillic, Greek, Japanese… name. Used by search (“kino” finds Кино), never written to the file. A name typed by hand is never replaced.",
+      "genreProposals": "The app suggests placing a genre under another from its name or a starter taxonomy. Nothing is applied without your click; a refusal is remembered.",
+      "shortcutScope": "“Everywhere”: the shortcut works in the whole screen. “In this tool”: only when the tool is shown (Studio, Review…); two tools may then share a key.",
+      "matching": "Already in your library: same ISRC, or same artist, title and version (duration within 3 s). Other version owned: same track, another version. To confirm: close match. Missing: nothing close.",
+      "naturalSearch": "The sentence is understood on your computer, offline: genres, languages, years, BPM, key, rating, energy, exclusions. Enter applies the filters; unknown words stay a text search.",
+      "quickFilters": "Between filters: all must be true. Within one filter: either value. ⊘ excludes a value. Numbers show how many tracks match with the other filters."
+    },
+    "tips": {
+      "0": "Open the command palette with {{key}}: type an action or a track name.",
+      "1": "{{key}} puts you in the search box: it forgives typos and missing accents.",
+      "2": "A mistake? {{key}} undoes the last change, even after a restart.",
+      "3": "{{key}} shows or hides the details panel on the right.",
+      "4": "Rename the selected files with {{key}}: a preview shows every new name before writing.",
+      "5": "{{key}} edits the selected track's title directly.",
+      "6": "Lost? {{key}} shows the shortcut cheat sheet for this screen.",
+      "7": "{{key}} plays or pauses (disabled during continuous play).",
+      "8": "In universal search, {{key}} adds the chosen online result to the download list.",
+      "9": "{{key}} opens split view: library on the left, a playlist on the right, then drag.",
+      "10": "In split view, {{key}} switches between panels.",
+      "11": "During continuous play, {{key}} moves to the next track with a fade.",
+      "12": "{{key}} shows continuous play full screen, readable from afar.",
+      "13": "In the Studio, {{key}} prepares the transition: sync, pre-listen, B armed.",
+      "14": "In the Studio, {{key}} replays the transition identically, gestures included.",
+      "15": "In the Studio, {{key}} replays while recording your crossfader, fader and EQ moves.",
+      "16": "In the Studio, {{key}} syncs deck B to deck A.",
+      "17": "{{key}} starts the online tag search for the selected tracks.",
+      "18": "{{key}} shows the selected file in Explorer or Finder.",
+      "19": "Undid too fast? {{key}} redoes the change.",
+      "20": "Type “french house 2010-2015” in the search box: Enter sets the Genre, Language and Years filters.",
+      "21": "Paste a Deezer, YouTube or Spotify playlist link into the search box to import it.",
+      "22": "A filter value's ⊘ button excludes it: “Genre except Hip-Hop”.",
+      "23": "“Save” in the filters creates a smart filter that updates itself.",
+      "24": "Arrange your genres as a tree (Settings › Genres): filtering on House also shows Deep House and Tech House.",
+      "25": "Genre placement suggestions wait for your click: nothing is placed without you.",
+      "26": "A Cyrillic or Japanese name? Its Latin name is computed: type it in Latin letters.",
+      "27": "The “Did you mean…” line suggests the right spelling when nothing matches.",
+      "28": "The set list generator makes 15 minutes to 10 hours, following tempo, key and energy.",
+      "29": "Lock the tracks you like in a set list, then “Regenerate around locked tracks”.",
+      "30": "“Another proposal” in the set list: same criteria, new seed, new list.",
+      "31": "A “must be played” track is placed where its tempo and energy fit best.",
+      "32": "Continuous play skips start and end silences and matches loudness.",
+      "33": "Choose a headphone output: you can listen to previews without touching the room during continuous play.",
+      "34": "An unreadable file during continuous play is skipped with a fade and reported.",
+      "35": "Import your Rekordbox XML: the Studio uses its grids and cues, continuous play its fades.",
+      "36": "In the Studio, without a Rekordbox grid, “First beat here” and “Tap tempo” set the grid by hand.",
+      "37": "Export a Studio transition as WAV to listen to it on your phone.",
+      "38": "Saved transitions appear in the details panel of both tracks.",
+      "39": "In universal search, ▶ plays a 30-second preview of a track you don't own.",
+      "40": "The “Other version owned” badge means you already have another version of the track.",
+      "41": "Playlist import keeps the last import: re-import the link to see additions and removals.",
+      "42": "A track's languages are entered in the details or in bulk (… › Languages…), never guessed.",
+      "43": "All shortcuts can be changed in Settings › Keyboard shortcuts, and are shared between your computers.",
+      "44": "With the shared library, the genre tree, set lists and transitions follow you to your other computers.",
+      "45": "Drag tracks from one split-view panel to the other: they land where you drop them.",
+      "46": "Moving files to a folder goes through a preview, and Ctrl+Z undoes it.",
+      "47": "The help centre (Guide) finds a section even with a typo.",
+      "48": "Every screen has a guided tour: “… › Replay this screen's tour”.",
+      "49": "The small “?” icons explain advanced settings in one or two sentences.",
+      "50": "The Camelot key filter “compatible with 8A” gives 8A, 7A, 9A and 8B in one click.",
+      "51": "Print a set list or save it as PDF with “Print / PDF”."
+    },
+    "tours": {
+      "library": {
+        "search": {
+          "title": "Search everywhere",
+          "text": "Type an artist, a title, or a sentence (“calm deep house”). The panel also searches the download list and online."
+        },
+        "filters": {
+          "title": "Quick filters",
+          "text": "Year, genre, language, BPM, key… Each value shows its track count; ⊘ excludes a value."
+        },
+        "table": {
+          "title": "The table",
+          "text": "Click to select, double-click to play, right-click for actions. Drag tracks to a playlist or a folder."
+        },
+        "split": {
+          "title": "Split view",
+          "text": "Two panels side by side to prepare a playlist or set by drag and drop."
+        },
+        "detail": {
+          "title": "Details",
+          "text": "The selected track's information, editable; Latin name, languages, saved transitions."
+        }
+      },
+      "inbox": {
+        "what": {
+          "title": "Inbox",
+          "text": "New tracks land here before entering the library."
+        },
+        "main": {
+          "title": "Sort arrivals",
+          "text": "Check tags, rename, then file the tracks into their folder."
+        },
+        "detail": {
+          "title": "Details",
+          "text": "Select a track to see and fix its information."
+        }
+      },
+      "review": {
+        "what": {
+          "title": "Review",
+          "text": "Online search proposals waiting for your approval."
+        },
+        "main": {
+          "title": "Compare",
+          "text": "Each proposal shows current and suggested values: keep the right ones."
+        },
+        "keys": {
+          "title": "With the keyboard",
+          "text": "Enter accepts, Esc rejects, arrows move between tracks."
+        }
+      },
+      "duplicates": {
+        "what": {
+          "title": "Duplicates",
+          "text": "Tracks present more than once, even under another name."
+        },
+        "main": {
+          "title": "Choose the file to keep",
+          "text": "The best file is suggested (quality, tags); you decide."
+        },
+        "safe": {
+          "title": "Risk-free",
+          "text": "Discarded files go to quarantine: nothing is deleted."
+        }
+      },
+      "health": {
+        "what": {
+          "title": "Library health",
+          "text": "A check-up: missing artwork, incomplete tags, suspect files…"
+        },
+        "main": {
+          "title": "Counters",
+          "text": "Each counter shows how many tracks are concerned."
+        },
+        "click": {
+          "title": "Fix",
+          "text": "Click a counter to see the tracks in the library."
+        }
+      },
+      "quarantine": {
+        "what": {
+          "title": "Quarantine",
+          "text": "Files set aside (duplicates, doubtful files), never deleted."
+        },
+        "main": {
+          "title": "Check",
+          "text": "Listen and compare before deciding."
+        },
+        "restore": {
+          "title": "Restore",
+          "text": "A file can go back to its original place at any time."
+        }
+      },
+      "playlists": {
+        "what": {
+          "title": "Playlists and filters",
+          "text": "Your playlists, and smart filters that fill themselves."
+        },
+        "smart": {
+          "title": "Smart filters",
+          "text": "Rules (genre, rating, BPM…) or quick filters saved from the library."
+        },
+        "import": {
+          "title": "Import",
+          "text": "“… › Import a playlist…” reads a Deezer, YouTube, Spotify playlist or a pasted list."
+        }
+      },
+      "sets": {
+        "what": {
+          "title": "Sets",
+          "text": "Ordered lists to prepare a night."
+        },
+        "main": {
+          "title": "Suggestions",
+          "text": "The screen suggests tracks that follow the previous one well."
+        },
+        "mix": {
+          "title": "Transitions",
+          "text": "Adjust and listen to each transition; the Studio goes further."
+        }
+      },
+      "setlist": {
+        "criteria": {
+          "title": "Criteria",
+          "text": "Length, genres, years, favourites, bans, party rhythm, harmony: everything is set here."
+        },
+        "generate": {
+          "title": "Generate",
+          "text": "“Generate” builds the set list; “Another proposal” gives another one with the same criteria."
+        },
+        "result": {
+          "title": "An explained result",
+          "text": "Play time, transitions, reasons for each choice, BPM and energy chart, alerts."
+        },
+        "adjust": {
+          "title": "Adjust",
+          "text": "Lock, ask for 5 alternatives, reorder, then save: each save creates a version."
+        }
+      },
+      "continuous": {
+        "what": {
+          "title": "Continuous play",
+          "text": "A queue played without interruption with fades, to cover a breakdown without breaking the party."
+        },
+        "start": {
+          "title": "Start",
+          "text": "Select tracks, then “… › Start continuous play” (or this screen's button)."
+        },
+        "protect": {
+          "title": "Protected",
+          "text": "Nothing stops it by mistake: double-click elsewhere = add menu, fade-out stop with confirmation."
+        },
+        "phones": {
+          "title": "Headphones",
+          "text": "Choose a headphone output in Settings to listen to something else without touching the room."
+        }
+      },
+      "studio": {
+        "decks": {
+          "title": "Two decks",
+          "text": "Drag a track onto each deck. BPM, key, compatibility and cues are shown."
+        },
+        "mixer": {
+          "title": "The mixer",
+          "text": "Gain, EQ with kill, filter, faders, crossfader and meters."
+        },
+        "waves": {
+          "title": "Aligned waveforms",
+          "text": "Both zoomed waveforms, one above the other, with beats and bars."
+        },
+        "prepare": {
+          "title": "Prepare and replay",
+          "text": "“Prepare the transition” syncs and places the tracks; “Replay” starts again identically."
+        },
+        "save": {
+          "title": "Record and save",
+          "text": "“Record” remembers your moves; save the transition with a rating, export it as WAV."
+        }
+      },
+      "remaster": {
+        "what": {
+          "title": "Remaster",
+          "text": "Improve a track's sound: EQ, width, compressor, loudness."
+        },
+        "main": {
+          "title": "Compare",
+          "text": "Listen before / after live before exporting."
+        },
+        "safe": {
+          "title": "Risk-free",
+          "text": "The result is a new file: the original is never modified."
+        }
+      },
+      "watch": {
+        "what": {
+          "title": "Releases",
+          "text": "Charts and new releases, with 30-second previews."
+        },
+        "main": {
+          "title": "Spot",
+          "text": "Titles already in your library are marked."
+        },
+        "wishlist": {
+          "title": "Download list",
+          "text": "Note the titles to buy; they are ticked when the file arrives."
+        }
+      },
+      "stats": {
+        "what": {
+          "title": "Statistics",
+          "text": "Your library in numbers: genres, years, formats, BPM."
+        },
+        "main": {
+          "title": "Charts",
+          "text": "Hover a chart to see the values."
+        },
+        "history": {
+          "title": "History",
+          "text": "Played tracks (Rekordbox, continuous play) count in the statistics."
+        }
+      },
+      "folders": {
+        "what": {
+          "title": "Folders",
+          "text": "The music folders the app follows."
+        },
+        "main": {
+          "title": "Add, re-index",
+          "text": "Add a folder or re-read it if files changed elsewhere."
+        },
+        "cloud": {
+          "title": "Cloud folder",
+          "text": "A cloud folder shares the library with your other computers."
+        }
+      },
+      "help": {
+        "search": {
+          "title": "Search the guide",
+          "text": "Type a word, even with a typo: “continous play” finds Continuous play."
+        },
+        "toc": {
+          "title": "Contents",
+          "text": "Click a section to go to it."
+        },
+        "try": {
+          "title": "Try it",
+          "text": "The “Try it” button opens the described feature directly. All shortcuts are at the bottom."
+        }
+      },
+      "settings": {
+        "what": {
+          "title": "Settings",
+          "text": "Everything is set here: appearance, online search, Rekordbox, genres, continuous play, shortcuts."
+        },
+        "genres": {
+          "title": "Genres",
+          "text": "The genre tree and the placement suggestions to approve."
+        },
+        "shortcuts": {
+          "title": "Shortcuts",
+          "text": "Every action has a changeable shortcut, with its tool."
+        }
+      },
+      "split": {
+        "a": {
+          "title": "First panel",
+          "text": "The library, with its search and filters."
+        },
+        "b": {
+          "title": "Second panel",
+          "text": "Choose its source: playlist, set, folder, Inbox… It has its own filters and sorting."
+        },
+        "sep": {
+          "title": "Divider",
+          "text": "Drag to resize; double-click for half and half."
+        }
+      },
+      "universal": {
+        "type": {
+          "title": "One search",
+          "text": "Type: the library, the download list and the online catalogue answer together."
+        },
+        "sections": {
+          "title": "Three sections",
+          "text": "“Already in your library” badges, ▶ preview, add to the download list."
+        },
+        "phrase": {
+          "title": "Sentences",
+          "text": "“techno without hard 130-135 bpm” suggests filters: Enter applies them."
+        }
+      },
+      "import": {
+        "link": {
+          "title": "A link or a list",
+          "text": "Paste a playlist link, an “Artist - Title” list, or choose a file."
+        },
+        "result": {
+          "title": "The result",
+          "text": "Each track has a status; the magnifier lets you pick another file."
+        },
+        "actions": {
+          "title": "Actions",
+          "text": "Add missing tracks to the download list, create a playlist, send a report."
+        }
+      },
+      "genres": {
+        "proposals": {
+          "title": "Suggestions",
+          "text": "Accept, Refuse or Accept all: nothing is placed without your click."
+        },
+        "drag": {
+          "title": "Arrange",
+          "text": "Drag a genre onto another to place it under it."
+        },
+        "merge": {
+          "title": "Merge",
+          "text": "Rename a genre to another's name to merge them (Ctrl+Z undoes)."
+        }
+      },
+      "shortcuts": {
+        "list": {
+          "title": "All actions",
+          "text": "Grouped by tool, with their scope."
+        },
+        "edit": {
+          "title": "Change",
+          "text": "Click a shortcut, then press the combination you want."
+        },
+        "scope": {
+          "title": "Conflicts",
+          "text": "A combination already in use is reported with the other action's name."
+        }
+      }
+    }
   },
   "analyzeAll": {
     "title": "Analyze ({{count}} track(s))",
@@ -2338,7 +2765,8 @@
       },
       "help": {
         "cheatsheet": "Shortcut cheat sheet",
-        "open": "Open the guide"
+        "open": "Open the guide",
+        "tour": "Replay this screen's tour"
       },
       "split": {
         "toggle": "Open or close split view",
@@ -2426,7 +2854,8 @@
       },
       "help": {
         "cheatsheet": "Shows the shortcuts of the current tool.",
-        "open": "Shows the application's full guide."
+        "open": "Shows the application's full guide.",
+        "tour": "Restarts the guided tour of the current screen."
       },
       "menu": {
         "analyze": "Opens the Analyze window (BPM, key, structure, quality, loudness, lyrics, vocals).",
@@ -2452,7 +2881,8 @@
         "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing.",
         "languages": "Adds, removes or replaces the languages of the selected tracks.",
         "continuous": "Plays the selection (or the whole displayed list) without interruption, with a fade between tracks.",
-        "import-playlist": "Reads a Deezer, YouTube, Spotify or Apple Music playlist (or a pasted list, a CSV / M3U file) and shows what is already in the library."
+        "import-playlist": "Reads a Deezer, YouTube, Spotify or Apple Music playlist (or a pasted list, a CSV / M3U file) and shows what is already in the library.",
+        "tour": "Restarts the guided tour of the current screen."
       },
       "split": {
         "toggle": "Shows a second panel next to the library, with its own source (playlist, set, folder, Inbox…), filters and sorting.",
@@ -2956,6 +3386,12 @@
     "loadError": "This track could not be loaded (disk unplugged or unreadable file).",
     "twoTracks": "Load a track on each deck.",
     "notPrepared": "Prepare the transition first.",
-    "hint": "Grids and cues: those of the imported Rekordbox XML; otherwise the grid comes from the tag BPM, to be adjusted by hand (it stays in the app). Markers: green = B entry, red = A exit, yellow = cue. Double-click a control: neutral value."
+    "hint": "Grids and cues: those of the imported Rekordbox XML; otherwise the grid comes from the tag BPM, to be adjusted by hand (it stays in the app). Markers: green = B entry, red = A exit, yellow = cue. Double-click a control: neutral value.",
+    "killed": "killed",
+    "kill": "Full kill (click again to restore)",
+    "killShort": "KILL",
+    "filterOff": "neutral",
+    "lowPass": "low-pass",
+    "highPass": "high-pass"
   }
 }
