@@ -1,5 +1,6 @@
 # Instructions permanentes
 - Le cahier des charges de référence est docs/CAHIER_DES_CHARGES.md : relis-le avant chaque tâche.
+- La phase en cours est décrite dans docs/PHASE_MISE_A_JOUR.md.
 - L'utilisateur ne sait pas coder : rapports, messages et documentation en français simple.
 - Priorité absolue : ne jamais abîmer ni perdre un fichier audio (section « Principes non négociables »).
 - Ne réalise que la phase demandée ; note les idées hors phase dans docs/IDEES.md.
