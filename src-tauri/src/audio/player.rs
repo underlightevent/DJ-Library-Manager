@@ -340,6 +340,8 @@ impl PlayerHandle {
 fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>) {
     let mut output: Option<rodio::MixerDeviceSink> = None;
     let mut player: Option<rodio::Player> = None;
+    // Sortie ouverte : None = principale (par défaut), Some(nom) = casque (lecture continue).
+    let mut out_dev: Option<String> = None;
     let emit = |s: &PlayerState| {
         if let Some(app) = &app {
             let _ = app.emit("player:state", s);
@@ -356,8 +358,27 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
         match rx.recv_timeout(timeout) {
             Ok(cmd) => match cmd {
                 Cmd::Load { track_id, src, duration_ms, autoplay, external, live } => {
+                    // Lecture continue active : la salle lui est réservée ; casque ou rien.
+                    let want = match super::route::secondary_output() {
+                        Ok(w) => w,
+                        Err(()) => {
+                            emit(&set(&|s| {
+                                s.playing = false;
+                                s.error = Some("continuous_active".into());
+                            }));
+                            continue;
+                        }
+                    };
+                    if output.is_some() && out_dev != want {
+                        if let Some(p) = &player {
+                            p.clear();
+                        }
+                        player = None;
+                        output = None;
+                    }
                     if output.is_none() {
-                        match rodio::DeviceSinkBuilder::open_default_sink() {
+                        out_dev = want.clone();
+                        match super::route::open(want.as_deref()).map(|(o, _)| o) {
                             Ok(mut o) => {
                                 o.log_on_drop(false);
                                 let p = rodio::Player::connect_new(o.mixer());

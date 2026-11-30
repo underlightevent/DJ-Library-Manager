@@ -35,6 +35,9 @@ pub struct OnlineResults {
     pub offline: bool,
 }
 
+/// Résultat d'une source : candidat, lien de la page, pochette.
+pub type Found = (Candidate, Option<String>, Option<String>);
+
 fn to_item(c: &Candidate, source_url: Option<String>, cover: Option<String>) -> Item {
     Item {
         title: c.title.clone().unwrap_or_default(),
@@ -60,12 +63,12 @@ pub fn merge_key(artists: &[String], title: &str, version: Option<&str>) -> Stri
 }
 
 /// Résultats Deezer (sans cache : ses conditions interdisent la copie locale).
-pub fn deezer(http: &Http, text: &str) -> Result<Vec<(Candidate, Option<String>, Option<String>)>, NetError> {
+pub fn deezer(http: &Http, text: &str) -> Result<Vec<Found>, NetError> {
     let v = http.get_json("deezer", &format!("https://api.deezer.com/search?q={}&limit=15", encode(text)), &[], false)?;
     Ok(parse_deezer(&v))
 }
 
-pub fn parse_deezer(v: &Value) -> Vec<(Candidate, Option<String>, Option<String>)> {
+pub fn parse_deezer(v: &Value) -> Vec<Found> {
     v.get("data")
         .and_then(|d| d.as_array())
         .map(|a| {
@@ -82,13 +85,13 @@ pub fn parse_deezer(v: &Value) -> Vec<(Candidate, Option<String>, Option<String>
 }
 
 /// Résultats iTunes Search (gardés 24 heures ; environ 20 appels par minute au plus).
-pub fn itunes(http: &Http, text: &str) -> Result<Vec<(Candidate, Option<String>, Option<String>)>, NetError> {
+pub fn itunes(http: &Http, text: &str) -> Result<Vec<Found>, NetError> {
     let url = format!("https://itunes.apple.com/search?media=music&entity=song&limit=15&term={}", encode(text));
     let v = http.get_json_ttl("itunes", &url, &[], 86_400)?;
     Ok(parse_itunes(&v))
 }
 
-pub fn parse_itunes(v: &Value) -> Vec<(Candidate, Option<String>, Option<String>)> {
+pub fn parse_itunes(v: &Value) -> Vec<Found> {
     v.get("results")
         .and_then(|d| d.as_array())
         .map(|a| {
@@ -105,7 +108,7 @@ pub fn parse_itunes(v: &Value) -> Vec<(Candidate, Option<String>, Option<String>
 }
 
 /// Résultats d'une source, appariés à la bibliothèque et marqués « dans la liste ».
-pub fn hits(conn: &Connection, found: Vec<(Candidate, Option<String>, Option<String>)>) -> Result<Vec<OnlineHit>, AppError> {
+pub fn hits(conn: &Connection, found: Vec<Found>) -> Result<Vec<OnlineHit>, AppError> {
     let mut items: Vec<Item> = found.iter().map(|(c, l, cov)| to_item(c, l.clone(), cov.clone())).collect();
     watch::mark(conn, &mut items)?;
     let mut out: Vec<OnlineHit> = Vec::new();

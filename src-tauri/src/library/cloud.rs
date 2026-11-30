@@ -216,7 +216,17 @@ pub struct Snapshot {
 
 /// Réglages partagés entre les ordinateurs (les autres restent propres à chaque ordinateur :
 /// dossiers, thème, taille de fenêtre…).
-pub const SHARED_SETTINGS: [&str; 4] = ["shortcuts", "dj_software", "genre_tree", "genre_refused"];
+pub const SHARED_SETTINGS: [&str; 9] = [
+    "shortcuts",
+    "dj_software",
+    "genre_tree",
+    "genre_refused",
+    "continuous_fade",
+    "continuous_space_lock",
+    "continuous_locked",
+    "continuous_fallback",
+    "continuous_target",
+];
 
 /// Dossier cloud de la bibliothèque, tel qu'il est sur cet ordinateur.
 #[derive(Debug, Clone)]

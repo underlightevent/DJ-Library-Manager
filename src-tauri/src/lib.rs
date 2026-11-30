@@ -61,6 +61,8 @@ pub struct AppState {
     tasks: Arc<Tasks>,
     player: audio::player::PlayerHandle,
     online: Option<Arc<online::Online>>,
+    /// Lecture continue (lot C2).
+    continuous: Option<Arc<audio::queue::Continuous>>,
 }
 
 impl AppState {
@@ -248,6 +250,80 @@ async fn universal_online(state: State<'_, AppState>, text: String, source: Stri
         }
     })
     .await
+}
+
+// ---------- Lecture continue (lot C2) ----------
+
+static QUIT_CONFIRMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+impl AppState {
+    fn continuous(&self) -> Result<&Arc<audio::queue::Continuous>, AppError> {
+        self.continuous.as_ref().ok_or(AppError::DatabaseUnavailable)
+    }
+}
+
+#[tauri::command]
+fn continuous_start(state: State<'_, AppState>, ids: Vec<i64>) -> Result<(), AppError> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    // La salle est réservée à la lecture continue : le lecteur s'arrête.
+    state.player.stop();
+    state.continuous()?.start(ids)
+}
+
+#[tauri::command]
+fn continuous_add(state: State<'_, AppState>, ids: Vec<i64>, at: Option<usize>) -> Result<(), AppError> {
+    state.continuous()?.add(ids, at)
+}
+
+#[tauri::command]
+fn continuous_remove(state: State<'_, AppState>, index: usize) -> Result<(), AppError> {
+    state.continuous()?.remove(index)
+}
+
+#[tauri::command]
+fn continuous_move(state: State<'_, AppState>, from: usize, to: usize) -> Result<(), AppError> {
+    state.continuous()?.move_item(from, to)
+}
+
+#[tauri::command]
+fn continuous_skip(state: State<'_, AppState>) -> Result<(), AppError> {
+    state.continuous()?.skip()
+}
+
+#[tauri::command]
+fn continuous_stop(state: State<'_, AppState>) -> Result<(), AppError> {
+    state.continuous()?.stop()
+}
+
+#[tauri::command]
+fn continuous_fade(state: State<'_, AppState>, ms: u32) -> Result<(), AppError> {
+    state.continuous()?.set_fade(ms.min(12_000))
+}
+
+#[tauri::command]
+fn continuous_status(state: State<'_, AppState>) -> Result<audio::queue::QueueStatus, AppError> {
+    Ok(state.continuous()?.status())
+}
+
+/// Sorties audio de l'ordinateur (réglages de la lecture continue).
+#[tauri::command]
+async fn audio_outputs() -> Result<Vec<String>, AppError> {
+    blocking(|| Ok(audio::route::output_names())).await
+}
+
+/// Sortie casque choisie (le lecteur, les extraits et le Studio y passent pendant la lecture continue).
+#[tauri::command]
+fn audio_set_headphone(name: Option<String>) {
+    audio::route::set_headphone(name);
+}
+
+/// Quitter malgré la lecture continue (après confirmation).
+#[tauri::command]
+fn app_quit_confirmed(app: tauri::AppHandle) {
+    QUIT_CONFIRMED.store(true, std::sync::atomic::Ordering::Relaxed);
+    app.exit(0);
 }
 
 /// Recherche en langage courant (lot B2) : filtres reconnus dans une phrase.
@@ -2027,7 +2103,8 @@ pub fn run() {
             if let Some(o) = &online {
                 o.start_worker();
             }
-            app.manage(AppState { db: Mutex::new(db), db_path, db_error, log_dir, library, tasks, player, online });
+            let continuous = library.as_ref().map(|lib| audio::queue::Continuous::spawn(lib.clone(), Some(app.handle().clone())));
+            app.manage(AppState { db: Mutex::new(db), db_path, db_error, log_dir, library, tasks, player, online, continuous });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -2048,6 +2125,17 @@ pub fn run() {
             universal_online,
             match_external,
             natural_parse,
+            continuous_start,
+            continuous_add,
+            continuous_remove,
+            continuous_move,
+            continuous_skip,
+            continuous_stop,
+            continuous_fade,
+            continuous_status,
+            audio_outputs,
+            audio_set_headphone,
+            app_quit_confirmed,
             tracks_set_languages,
             track_set_latin,
             latin_generate,
@@ -2225,6 +2313,16 @@ pub fn run() {
             tasks_list,
             task_cancel
         ])
+        // Quitter pendant la lecture continue demande une confirmation (lot C2).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let busy = window.app_handle().try_state::<AppState>().and_then(|s| s.continuous.as_ref().map(|c| c.active())).unwrap_or(false);
+                if busy && !QUIT_CONFIRMED.load(std::sync::atomic::Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = tauri::Emitter::emit(window, "continuous:quit-confirm", ());
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("impossible de démarrer l'application");
 }

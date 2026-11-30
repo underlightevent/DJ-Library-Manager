@@ -44,6 +44,8 @@ import { CleanDialog, ParseDialog } from "./components/TagsPreviewDialog";
 import { DEFAULT_TEMPLATE, renamePreview, type CleanRules, type SavedTemplate } from "./core/rename";
 import { OtherView } from "./components/MainView";
 import { LibraryView } from "./components/LibraryView";
+import { ContinuousView } from "./components/ContinuousView";
+import { appQuitConfirmed, continuousAdd, continuousStart, useContinuous } from "./core/continuous";
 import { SplitPanel, loadSplit, saveSplit, sourceOf, sourceQuery, type SplitState } from "./components/SplitPanel";
 import { LanguagesDialog } from "./components/LanguagesEdit";
 import { FoldersView } from "./components/FoldersView";
@@ -493,6 +495,25 @@ export default function App() {
   // Propositions de rattachement de genres à valider (lot A3) : badge sur Réglages.
   const [genreProps, setGenreProps] = useState(0);
   const [languagesIds, setLanguagesIds] = useState<number[] | null>(null);
+  // Lecture continue (lot C2).
+  const cont = useContinuous();
+  const contActiveRef = useRef(false);
+  contActiveRef.current = cont.active;
+  const [contPrompt, setContPrompt] = useState<number | null>(null);
+  useEffect(() => {
+    const offs = [
+      onEvent<{ kind: string; id?: number; reason?: string }>("continuous:notice", (n) => {
+        if (n.kind === "skipped") toast.show(t("continuous.skipped", { reason: n.reason ?? "" }), undefined, "error");
+        else if (n.kind === "fallback") toast.show(t("continuous.fallback"), undefined, "error");
+        else if (n.kind === "no_output") toast.show(t("continuous.noOutput"), undefined, "error");
+      }),
+      onEvent("continuous:quit-confirm", () => {
+        if (window.confirm(t("continuous.quitConfirm"))) void appQuitConfirmed();
+      }),
+    ];
+    return () => offs.forEach((o) => o());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const refresh = () => void genreProposals().then((p) => setGenreProps(p.length)).catch(() => {});
     refresh();
@@ -611,6 +632,7 @@ export default function App() {
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
     { id: "languages", label: t("actions.languages"), disabled: selection.size === 0, run: () => setLanguagesIds([...selection]) },
+    { id: "continuous", label: t("actions.continuous"), disabled: lib.ids.length === 0 && selection.size === 0, run: () => void startContinuous() },
     {
       id: "latin",
       label: t("actions.latin"),
@@ -788,6 +810,11 @@ export default function App() {
 
   const playTrack = useCallback(
     async (id: number) => {
+      // Lecture continue active : rien ne la coupe ; un petit menu propose de l'ajouter à la file.
+      if (contActiveRef.current) {
+        setContPrompt(id);
+        return;
+      }
       try {
         await playerLoad(id, true);
       } catch (e) {
@@ -797,6 +824,24 @@ export default function App() {
     },
     [toast, t],
   );
+
+  /** Sélection dans l'ordre du tableau. */
+  const orderedSelection = () => {
+    const sel = selection;
+    const inOrder = lib.ids.filter((id) => sel.has(id));
+    return inOrder.length === sel.size ? inOrder : [...sel];
+  };
+  /** « Lancer en lecture continue » : la sélection, sinon toute la liste affichée. */
+  const startContinuous = async () => {
+    const ids = selection.size ? orderedSelection() : lib.ids;
+    if (!ids.length) return;
+    try {
+      await continuousStart(ids);
+      setView("continuous");
+    } catch {
+      toast.show(t("continuous.noOutput"), undefined, "error");
+    }
+  };
 
   /** Morceau voisin dans l'ordre du tableau (le morceau en cours, sinon la sélection). */
   const neighbour = useCallback(
@@ -930,7 +975,8 @@ export default function App() {
   // Raccourcis du lecteur (registre d'actions ; inactifs quand une fenêtre est ouverte).
   const hasTrack = player.trackId != null || !!player.external;
   const seekBy = (d: number) => playerCommand("seek", Math.min(Math.max(0, player.positionMs + d), player.durationMs));
-  useAction("player.playPause", togglePlay, !dialog);
+  // Barre Espace désactivée pendant la lecture continue (réglable).
+  useAction("player.playPause", togglePlay, !dialog && !(cont.active && settingsValues.continuous_space_lock !== "false"));
   useAction("player.next", () => step(1), !dialog);
   useAction("player.prev", () => step(-1), !dialog);
   useAction("player.seekBack", () => seekBy(-10_000), !dialog && hasTrack);
@@ -1048,6 +1094,7 @@ export default function App() {
         modKey={modKey}
         onPlayTrack={(id) => void playTrack(id)}
         onToast={toast.show}
+        previewBlocked={() => cont.active && !settingsValues.audio_headphone_output}
         onApplyFilters={(patch) => {
           setQuery((q) => ({ ...q, ...patch }));
           if (view !== "library") setView("library");
@@ -1181,6 +1228,14 @@ export default function App() {
                 setQuery({ ...emptyQuery, playlist: p.id });
                 setView("library");
               }}
+            />
+          ) : view === "continuous" ? (
+            <ContinuousView
+              selection={orderedSelection()}
+              locked={settingsValues.continuous_locked !== "false"}
+              onLockedChange={(v) => changeSetting("continuous_locked", v ? "true" : "false")}
+              onStart={() => void startContinuous()}
+              onToast={toast.show}
             />
           ) : view === "sets" ? (
             <SetsView pool={lib.ids} selection={selectedIdList} keyNotation={keyNotation} values={settingsValues} onPlay={(id) => void playTrack(id)} onToast={toast.show} />
@@ -1438,6 +1493,16 @@ export default function App() {
             { ...moreActions.find((a) => a.id === "quarantine")!, danger: true },
           ]}
         />
+      )}
+      {contPrompt != null && (
+        <Modal title={t("continuous.activeTitle")} onClose={() => setContPrompt(null)}>
+          <p>{t("continuous.activeText")}</p>
+          <div className="dialog-actions">
+            <button className="btn" onClick={() => setContPrompt(null)}>{t("common.cancel")}</button>
+            <button className="btn" onClick={() => void continuousAdd([contPrompt], null).then(() => { toast.show(t("continuous.addedEnd")); setContPrompt(null); })}>{t("continuous.addEnd")}</button>
+            <button className="btn btn-primary" autoFocus onClick={() => void continuousAdd([contPrompt], 0).then(() => { toast.show(t("continuous.addedNext")); setContPrompt(null); })}>{t("continuous.playNext")}</button>
+          </div>
+        </Modal>
       )}
       {languagesIds && (
         <LanguagesDialog ids={languagesIds} onClose={() => setLanguagesIds(null)} onDone={(n) => toast.show(t("languages.done", { count: n }))} />

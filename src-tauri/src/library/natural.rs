@@ -127,7 +127,7 @@ pub fn parse_with(text: &str, genres: &[String], artists: &[String], tags: &[(St
     let mut q = Query::default();
     let mut s = format!(" {} ", fold(text));
     let mut hit = false;
-    let mut take = |re: &str, s: &mut String, f: &mut dyn FnMut(&regex::Captures)| {
+    let take = |re: &str, s: &mut String, f: &mut dyn FnMut(&regex::Captures)| {
         let r = Regex::new(re).expect("motif");
         let mut found = false;
         let copy = s.clone();

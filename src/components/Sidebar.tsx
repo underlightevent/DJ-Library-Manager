@@ -18,6 +18,7 @@ import {
   PanelLeftOpen,
   Settings,
   ShieldAlert,
+  Radio,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,6 +36,8 @@ export type ViewId =
   | "watch"
   | "folders"
   | "help"
+  | "continuous"
+  | "studio"
   | "settings";
 
 interface NavEntry {
@@ -54,6 +57,7 @@ const TOOLS: NavEntry[] = [
   { id: "quarantine", icon: ShieldAlert },
   { id: "playlists", icon: ListMusic },
   { id: "sets", icon: ListOrdered },
+  { id: "continuous", icon: Radio },
   { id: "remaster", icon: WandSparkles },
   { id: "watch", icon: Radar },
   { id: "stats", icon: BarChart3 },

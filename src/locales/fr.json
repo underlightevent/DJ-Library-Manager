@@ -30,7 +30,9 @@
     "stats": "Statistiques",
     "dropHint": "Déposez ici des morceaux glissés depuis le tableau",
     "remaster": "Remaster",
-    "help": "Notice"
+    "help": "Notice",
+    "continuous": "Lecture continue",
+    "studio": "Studio"
   },
   "topbar": {
     "searchPlaceholder": "Rechercher dans la bibliothèque",
@@ -85,7 +87,15 @@
       "text": "L'arborescence de vos dossiers de musique apparaîtra ici."
     },
     "comingInPhase": "Disponible à partir de la phase {{phase}}.",
-    "comingInLot": "Bientôt disponible dans cette phase."
+    "comingInLot": "Bientôt disponible dans cette phase.",
+    "continuous": {
+      "title": "Lecture continue",
+      "text": "Lecture d'une file de morceaux sans interruption."
+    },
+    "studio": {
+      "title": "Studio",
+      "text": "Banc d'essai de transitions à deux platines."
+    }
   },
   "library": {
     "diskOffline": "Disque {{disk}} déconnecté",
@@ -304,7 +314,8 @@
     "errors": {
       "unreadable": "Ce fichier ne peut pas être lu.",
       "offline": "Lecture impossible : disque déconnecté ou fichier introuvable.",
-      "audio_output": "Aucune sortie son disponible. Vérifiez vos haut-parleurs ou votre casque."
+      "audio_output": "Aucune sortie son disponible. Vérifiez vos haut-parleurs ou votre casque.",
+      "continuous_active": "Lecture continue en cours : choisissez une sortie casque pour écouter à part."
     },
     "preview": "Extrait {{service}}",
     "shuffle": "Lecture aléatoire",
@@ -496,7 +507,8 @@
     "analyzeAll": "Analyser…",
     "exportTo": "Exporter vers…",
     "latin": "Générer les noms latins",
-    "languages": "Langues…"
+    "languages": "Langues…",
+    "continuous": "Lancer en lecture continue"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -2326,6 +2338,11 @@
         "toggle": "Ouvrir ou fermer la vue partagée",
         "switch": "Passer à l'autre panneau",
         "stack": "Côte à côte ou l'un sous l'autre"
+      },
+      "continuous": {
+        "skip": "Passer au suivant (avec fondu)",
+        "stop": "Arrêter la lecture continue",
+        "fullscreen": "Plein écran de la lecture continue"
       }
     },
     "desc": {
@@ -2419,12 +2436,18 @@
         "usbcheck": "Contrôle une clé USB avant une soirée.",
         "bpmtap": "Ouvre l'outil BPM pour taper le tempo.",
         "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier.",
-        "languages": "Ajoute, retire ou remplace les langues des morceaux choisis."
+        "languages": "Ajoute, retire ou remplace les langues des morceaux choisis.",
+        "continuous": "Lit la sélection (ou toute la liste affichée) sans interruption, avec un fondu entre chaque morceau."
       },
       "split": {
         "toggle": "Affiche un second panneau à côté de la bibliothèque, avec sa propre source (playlist, set, dossier, Inbox…), ses filtres et son tri.",
         "switch": "Rend actif l'autre panneau : le détail et les actions suivent sa sélection.",
         "stack": "Place les deux panneaux côte à côte ou l'un sous l'autre."
+      },
+      "continuous": {
+        "skip": "Lance le fondu vers le morceau suivant (jamais une coupure).",
+        "stop": "Arrête la lecture continue avec un fondu de 3 secondes, après confirmation si les commandes sont verrouillées.",
+        "fullscreen": "Affiche en grand le morceau en cours, le suivant et le temps restant, avec de gros boutons."
       }
     },
     "title": "Raccourcis clavier",
@@ -2612,7 +2635,57 @@
     "keys": "↑ ↓ pour choisir, Entrée pour écouter, {{add}} pour ajouter à la liste de téléchargement, Échap pour fermer."
   },
   "continuous": {
-    "previewBlocked": "Lecture continue en cours : rien d'autre ne peut passer dans la salle. Choisissez une sortie casque (Réglages › Lecture continue) pour écouter à part."
+    "previewBlocked": "Lecture continue en cours : rien d'autre ne peut passer dans la salle. Choisissez une sortie casque (Réglages › Lecture continue) pour écouter à part.",
+    "title": "Lecture continue",
+    "intro": "Lit une file de morceaux sans interruption, avec un fondu entre chaque : pour couvrir une panne ou un changement de matériel sans casser la soirée.",
+    "startSelection": "Lancer avec la sélection ({{count}})",
+    "startHint": "Ou, depuis une playlist, un set ou la bibliothèque : « … › Lancer en lecture continue » (la sélection, sinon toute la liste affichée).",
+    "now": "En cours",
+    "next": "Ensuite :",
+    "nothingNext": "rien (la file est vide)",
+    "preparing": "préparation…",
+    "ready": "prêt",
+    "endAt": "Fin prévue à {{time}} ({{count}} morceau(x) à venir)",
+    "skip": "Passer",
+    "stop": "Arrêter",
+    "stopping": "Arrêt en fondu…",
+    "stopConfirm": "Arrêter la lecture continue ? Le son s'arrêtera avec un fondu de 3 secondes.",
+    "lockedHint": "Commandes verrouillées : tout arrêt demande une confirmation (cliquer pour déverrouiller)",
+    "unlockedHint": "Commandes déverrouillées (cliquer pour verrouiller)",
+    "full": "Plein écran",
+    "exitFull": "Quitter le plein écran",
+    "searchAdd": "Chercher un morceau à ajouter",
+    "playNext": "Lire ensuite",
+    "addEnd": "Ajouter à la fin",
+    "addedNext": "Ajouté : passera ensuite.",
+    "addedEnd": "Ajouté à la fin de la file.",
+    "selectionNext": "Sélection ensuite ({{count}})",
+    "selectionEnd": "Sélection à la fin ({{count}})",
+    "fade": "Fondu",
+    "upcoming": "À venir ({{count}})",
+    "up": "Monter",
+    "down": "Descendre",
+    "remove": "Retirer de la file",
+    "skippedList": "{{count}} morceau(x) sauté(s)",
+    "nextNotReady": "Le morceau suivant n'est pas encore prêt.",
+    "skipped": "Morceau sauté avec un fondu : {{reason}}",
+    "fallback": "Sortie son perdue : la lecture continue passe sur la sortie par défaut.",
+    "noOutput": "Aucune sortie son disponible : la lecture continue n'a pas démarré.",
+    "quitConfirm": "La lecture continue est en cours. Quitter l'application arrêtera le son. Quitter quand même ?",
+    "activeTitle": "Lecture continue active",
+    "activeText": "La lecture continue est en cours : ce morceau ne coupe pas la soirée. Le mettre dans la file ?",
+    "settings": {
+      "hint": "Réglages de la lecture continue, partagés entre vos ordinateurs (sauf les sorties audio).",
+      "target": "Volume visé (harmonisation, +6 dB au plus)",
+      "continuous_locked": "Commandes verrouillées : tout arrêt demande une confirmation",
+      "continuous_space_lock": "Désactiver la barre Espace pendant la lecture continue",
+      "continuous_fallback": "Si la sortie son disparaît, passer sur la sortie par défaut et prévenir",
+      "main": "Sortie principale (la salle)",
+      "phones": "Sortie casque",
+      "default": "Sortie par défaut du système",
+      "none": "Aucune",
+      "phonesHint": "Pendant la lecture continue, le lecteur, les extraits et le Studio ne passent jamais dans la salle : ils jouent sur la sortie casque si elle est choisie (carte son à 4 sorties ou second périphérique), sinon ils sont bloqués."
+    }
   },
   "natural": {
     "apply": "Rechercher avec filtres :",

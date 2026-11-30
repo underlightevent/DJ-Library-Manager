@@ -5329,3 +5329,111 @@ section > .folder-actions > .text-input {
   padding: 4px 0;
   border-bottom: 1px solid var(--color-border);
 }
+
+/* Lot C2 : lecture continue */
+.continuous {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  height: 100%;
+  min-height: 0;
+}
+.continuous.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #0d0f14;
+  color: #f2f2f2;
+  padding: 40px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.continuous.fullscreen .cont-title {
+  font-size: 44px;
+}
+.continuous.fullscreen .muted {
+  color: #a9adb8;
+}
+.cont-now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.cont-title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.cont-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.cont-bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+}
+.cont-times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+}
+.cont-next {
+  font-size: 18px;
+}
+.cont-buttons {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+.btn-big {
+  font-size: 18px;
+  padding: 12px 22px;
+}
+.btn.danger {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+.cont-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow: auto;
+}
+.cont-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.cont-queue,
+.cont-found {
+  margin: 0;
+  padding-left: 20px;
+}
+.cont-queue li,
+.cont-found li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.cont-queue .u-title,
+.cont-found .u-title {
+  flex: 1;
+  min-width: 0;
+}
+.cont-found {
+  list-style: none;
+  padding: 0;
+}
+.cont-side > .search {
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 34px;
+}

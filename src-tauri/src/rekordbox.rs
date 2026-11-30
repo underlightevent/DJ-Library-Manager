@@ -108,33 +108,102 @@ pub struct ImportReport {
     pub unmatched_examples: Vec<String>,
 }
 
-/// Lit les pistes (identifiant, adresse) de la collection d'un XML Rekordbox.
-pub fn parse_collection(xml: &str) -> Result<Vec<(String, String)>, AppError> {
+/// Grille de temps d'un morceau (élément `TEMPO`) : début en secondes, BPM, mesure,
+/// temps dans la mesure. Plusieurs par morceau si le tempo varie.
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize, PartialEq)]
+pub struct Tempo {
+    pub start: f64,
+    pub bpm: f64,
+    pub metro: String,
+    pub beat: u32,
+}
+
+/// Repère (élément `POSITION_MARK`) : type 0 repère, 1 fondu d'entrée, 2 fondu de sortie,
+/// 3 chargement, 4 boucle ; numéro -1 repère mémoire, 0, 1, 2… hot cues A, B, C…
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize, PartialEq)]
+pub struct Mark {
+    pub name: String,
+    pub kind: i32,
+    pub start: f64,
+    pub end: Option<f64>,
+    pub num: i32,
+}
+
+/// Une piste de la collection : identifiant, adresse, grilles et repères.
+#[derive(Debug, Clone, Default)]
+pub struct XmlTrack {
+    pub id: String,
+    pub loc: String,
+    pub tempo: Vec<Tempo>,
+    pub marks: Vec<Mark>,
+}
+
+fn attrs(e: &quick_xml::events::BytesStart) -> HashMap<String, String> {
+    e.attributes()
+        .flatten()
+        .map(|a| {
+            let v = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map(|c| c.into_owned()).unwrap_or_else(|_| a.value.to_string());
+            (a.key.as_ref().to_string(), v)
+        })
+        .collect()
+}
+
+/// Lit les pistes de la collection d'un XML Rekordbox, avec grilles et repères (lot C2).
+pub fn parse_tracks(xml: &str) -> Result<Vec<XmlTrack>, AppError> {
     let mut reader = quick_xml::Reader::from_str(xml);
     let mut out = Vec::new();
     let mut in_collection = false;
+    let mut cur: Option<XmlTrack> = None;
     loop {
         match reader.read_event() {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+            Ok(ev @ (Event::Start(_) | Event::Empty(_))) => {
+                let empty = matches!(ev, Event::Empty(_));
+                let (Event::Start(e) | Event::Empty(e)) = ev else { continue };
                 let name = e.name();
-                if name.as_ref() == "COLLECTION" {
-                    in_collection = true;
-                } else if in_collection && name.as_ref() == "TRACK" {
-                    let mut id = String::new();
-                    let mut loc = String::new();
-                    for a in e.attributes().flatten() {
-                        let v = a
-                            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                            .map(|c| c.into_owned())
-                            .unwrap_or_else(|_| a.value.to_string());
-                        match a.key.as_ref() {
-                            "TrackID" => id = v,
-                            "Location" => loc = v,
-                            _ => {}
+                match name.as_ref() {
+                    "COLLECTION" => in_collection = true,
+                    "TRACK" if in_collection => {
+                        let a = attrs(&e);
+                        let t = XmlTrack { id: a.get("TrackID").cloned().unwrap_or_default(), loc: a.get("Location").cloned().unwrap_or_default(), ..Default::default() };
+                        if empty {
+                            if !t.loc.is_empty() {
+                                out.push(t);
+                            }
+                        } else {
+                            cur = Some(t);
                         }
                     }
-                    if !loc.is_empty() {
-                        out.push((id, loc));
+                    "TEMPO" => {
+                        if let Some(t) = &mut cur {
+                            let a = attrs(&e);
+                            let num = |k: &str| a.get(k).and_then(|v| v.replace(',', ".").parse::<f64>().ok());
+                            if let (Some(start), Some(bpm)) = (num("Inizio"), num("Bpm")) {
+                                t.tempo.push(Tempo { start, bpm, metro: a.get("Metro").cloned().unwrap_or_else(|| "4/4".into()), beat: num("Battito").unwrap_or(1.0) as u32 });
+                            }
+                        }
+                    }
+                    "POSITION_MARK" => {
+                        if let Some(t) = &mut cur {
+                            let a = attrs(&e);
+                            let num = |k: &str| a.get(k).and_then(|v| v.replace(',', ".").parse::<f64>().ok());
+                            if let Some(start) = num("Start") {
+                                t.marks.push(Mark {
+                                    name: a.get("Name").cloned().unwrap_or_default(),
+                                    kind: num("Type").unwrap_or(0.0) as i32,
+                                    start,
+                                    end: num("End"),
+                                    num: num("Num").unwrap_or(-1.0) as i32,
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::End(e)) if e.name().as_ref() == "TRACK" => {
+                if let Some(t) = cur.take() {
+                    if !t.loc.is_empty() {
+                        out.push(t);
                     }
                 }
             }
@@ -147,10 +216,28 @@ pub fn parse_collection(xml: &str) -> Result<Vec<(String, String)>, AppError> {
     Ok(out)
 }
 
+/// Lit les pistes (identifiant, adresse) de la collection d'un XML Rekordbox.
+pub fn parse_collection(xml: &str) -> Result<Vec<(String, String)>, AppError> {
+    Ok(parse_tracks(xml)?.into_iter().map(|t| (t.id, t.loc)).collect())
+}
+
+/// Grilles et repères importés de Rekordbox pour un morceau.
+pub fn cues(conn: &Connection, id: i64) -> Option<(Vec<Tempo>, Vec<Mark>)> {
+    let (t, m): (String, String) = conn.query_row("SELECT tempo, marks FROM rekordbox_cues WHERE track_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).ok()?;
+    Some((serde_json::from_str(&t).unwrap_or_default(), serde_json::from_str(&m).unwrap_or_default()))
+}
+
+/// Repères de fondu d'entrée et de sortie (secondes), s'ils existent.
+pub fn fade_marks(conn: &Connection, id: i64) -> (Option<f64>, Option<f64>) {
+    let Some((_, marks)) = cues(conn, id) else { return (None, None) };
+    (marks.iter().find(|m| m.kind == 1).map(|m| m.start), marks.iter().find(|m| m.kind == 2).map(|m| m.start))
+}
+
 /// Importe la collection Rekordbox : remplace les badges précédents.
 pub fn import(lib: &Library, file: &Path) -> Result<ImportReport, AppError> {
     let xml = std::fs::read_to_string(file)?;
-    let entries = parse_collection(&xml)?;
+    let tracks = parse_tracks(&xml)?;
+    let entries: Vec<(String, String)> = tracks.iter().map(|t| (t.id.clone(), t.loc.clone())).collect();
     if entries.is_empty() && !xml.contains("DJ_PLAYLISTS") {
         return Err(AppError::InvalidSetting("ce fichier n'est pas un export XML de Rekordbox".into()));
     }
@@ -176,8 +263,9 @@ pub fn import(lib: &Library, file: &Path) -> Result<ImportReport, AppError> {
         }
     }
     let mut matched: Vec<(i64, String, String)> = Vec::new();
+    let mut cue_rows: Vec<(i64, String, String)> = Vec::new();
     let mut unmatched = Vec::new();
-    for (rb_id, loc) in &entries {
+    for (k, (rb_id, loc)) in entries.iter().enumerate() {
         let Some(path) = decode_location(loc) else { continue };
         let found = by_abs.get(&key(&path)).copied().or_else(|| {
             let (label, rel) = rel_of(&path);
@@ -194,7 +282,13 @@ pub fn import(lib: &Library, file: &Path) -> Result<ImportReport, AppError> {
             }
         });
         match found {
-            Some(id) => matched.push((id, rb_id.clone(), loc.clone())),
+            Some(id) => {
+                matched.push((id, rb_id.clone(), loc.clone()));
+                let t = &tracks[k];
+                if !t.tempo.is_empty() || !t.marks.is_empty() {
+                    cue_rows.push((id, serde_json::to_string(&t.tempo).unwrap_or_default(), serde_json::to_string(&t.marks).unwrap_or_default()));
+                }
+            }
             None => {
                 if unmatched.len() < 10 {
                     unmatched.push(path);
@@ -206,6 +300,11 @@ pub fn import(lib: &Library, file: &Path) -> Result<ImportReport, AppError> {
     tx.execute("DELETE FROM rekordbox_tracks", [])?;
     for (id, rb, loc) in &matched {
         tx.execute("INSERT OR REPLACE INTO rekordbox_tracks (track_id, rb_id, location) VALUES (?1, ?2, ?3)", params![id, rb, loc])?;
+    }
+    // Grilles et repères (lot C2) : remplacés par ceux du nouvel import.
+    tx.execute("DELETE FROM rekordbox_cues", [])?;
+    for (id, tempo, marks) in &cue_rows {
+        tx.execute("INSERT OR REPLACE INTO rekordbox_cues (track_id, tempo, marks) VALUES (?1, ?2, ?3)", params![id, tempo, marks])?;
     }
     // Les morceaux à recharger qui ne sont plus dans Rekordbox sortent de la liste.
     tx.execute("DELETE FROM rekordbox_reload WHERE track_id NOT IN (SELECT track_id FROM rekordbox_tracks)", [])?;
@@ -623,6 +722,30 @@ mod tests {
         }
         s.push_str("</COLLECTION><PLAYLISTS><NODE Type=\"0\" Name=\"ROOT\" Count=\"0\"></NODE></PLAYLISTS></DJ_PLAYLISTS>");
         s
+    }
+
+    #[test]
+    fn grilles_et_reperes() {
+        let xml = r#"<?xml version="1.0"?><DJ_PLAYLISTS><COLLECTION Entries="2">
+          <TRACK TrackID="1" Name="A" Location="file://localhost/E:/a.wav">
+            <TEMPO Inizio="0.025" Bpm="124.00" Metro="4/4" Battito="1"/>
+            <TEMPO Inizio="120.5" Bpm="126,00" Metro="4/4" Battito="1"/>
+            <POSITION_MARK Name="" Type="0" Start="0.025" Num="-1"/>
+            <POSITION_MARK Name="Drop" Type="0" Start="64.5" Num="0"/>
+            <POSITION_MARK Name="" Type="1" Start="1.2" Num="-1"/>
+            <POSITION_MARK Name="" Type="2" Start="300.0" Num="-1"/>
+            <POSITION_MARK Name="Loop" Type="4" Start="10" End="18" Num="1"/>
+          </TRACK>
+          <TRACK TrackID="2" Name="B" Location="file://localhost/E:/b.wav"/>
+        </COLLECTION></DJ_PLAYLISTS>"#;
+        let t = parse_tracks(xml).unwrap();
+        assert_eq!(t.len(), 2);
+        assert_eq!(t[0].tempo.len(), 2);
+        assert_eq!(t[0].tempo[1].bpm, 126.0);
+        assert_eq!(t[0].marks.len(), 5);
+        assert_eq!(t[0].marks[1].num, 0);
+        assert_eq!(t[0].marks[4].end, Some(18.0));
+        assert!(t[1].tempo.is_empty());
     }
 
     #[test]

@@ -18,6 +18,12 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     ("player_autonext", &["true", "false"], "true"),
     // Lot A1 : raccourcis système (quand l'application n'est pas au premier plan).
     ("shortcuts_system", &["true", "false"], "false"),
+    // Lecture continue (lot C2).
+    ("continuous_fade", &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], "6"),
+    ("continuous_space_lock", &["true", "false"], "true"),
+    ("continuous_locked", &["true", "false"], "true"),
+    ("continuous_fallback", &["true", "false"], "true"),
+    ("continuous_target", &["-6", "-7", "-8", "-9", "-10", "-11", "-12", "-14"], "-9"),
     // Phase 8 : export XML vers Rekordbox (repères et étiquettes), dossier surveillé.
     ("rb_export_cues", &["off", "memory", "memory_hot"], "off"),
     ("rb_export_tags_comment", &["true", "false"], "false"),
@@ -92,6 +98,8 @@ const FREE_TEXT: &[(&str, &str)] = &[
     ("dj_software", "rekordbox"),
     // Lot A1 : raccourcis modifiés (JSON { action: [combinaisons] }).
     ("shortcuts", "{}"),
+    ("audio_main_output", ""),
+    ("audio_headphone_output", ""),
 ];
 const MAX_FREE_TEXT: usize = 100_000;
 

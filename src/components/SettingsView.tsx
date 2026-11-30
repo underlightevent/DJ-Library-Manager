@@ -12,6 +12,7 @@ import { TitleFormatSettings } from "./TitleFormatSettings";
 import { GenresSettings } from "./GenresSettings";
 import { DjSoftwareSettings } from "./ExportDialog";
 import { ShortcutsSettings } from "./Shortcuts";
+import { ContinuousSettings } from "./ContinuousSettings";
 
 export interface SettingsProps {
   theme: ThemeSetting;
@@ -207,6 +208,8 @@ export function SettingsView(p: SettingsProps) {
       <ToolsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 
       <GenresSettings onToast={p.onToast} />
+
+      <ContinuousSettings values={p.values} onSettingChange={p.onSettingChange} />
 
       <ShortcutsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 

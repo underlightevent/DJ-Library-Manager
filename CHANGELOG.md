@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.9.22 — Lecture continue (lot C2, à valider)
+
+- Nouvel écran « Lecture continue » : une file lue sans interruption avec fondu (0 à 12 s), silences ignorés, volumes harmonisés, limiteur ; morceau en cours en grand, suivant, file réordonnable, heure de fin prévue, plein écran.
+- Protections : double-clic ailleurs → « Lire ensuite / Ajouter à la fin » ; le lecteur et les extraits passent au casque ou sont bloqués ; Passer en fondu, Arrêter en fondu de 3 s avec confirmation ; Espace désactivé ; confirmation pour quitter ; pas de mise en veille ; bascule si la carte son disparaît.
+- Fichier illisible ou manquant : sauté et signalé. Morceaux joués inscrits dans l'historique.
+- Import du XML Rekordbox : grilles de temps et repères gardés (utilisés par la lecture continue et le Studio).
+- Réglages › Lecture continue, avec sortie principale et sortie casque.
+
 ## 0.9.21 — Vue partagée (lot C1, à valider)
 
 - Bouton « Vue partagée » (Ctrl+Alt+S) : un second panneau avec sa source (bibliothèque, Inbox, liste de téléchargement, playlist, set, filtre, dossier), sa recherche, ses filtres, son tri et ses colonnes.

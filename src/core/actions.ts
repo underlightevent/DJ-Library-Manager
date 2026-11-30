@@ -56,6 +56,10 @@ export const ACTIONS: ActionDef[] = [
   { id: "split.toggle", tool: "split", scope: "global", defaults: ["Mod+Alt+S"] },
   { id: "split.switch", tool: "split", scope: "tool", defaults: ["Mod+Alt+ArrowRight", "Mod+Alt+ArrowLeft"] },
   { id: "split.stack", tool: "split", scope: "tool", defaults: [] },
+  // ---------- Lecture continue (lot C2) ----------
+  { id: "continuous.skip", tool: "continuous", scope: "tool", defaults: ["Mod+Alt+N"] },
+  { id: "continuous.stop", tool: "continuous", scope: "tool", defaults: [] },
+  { id: "continuous.fullscreen", tool: "continuous", scope: "tool", defaults: ["Mod+Shift+F"] },
   { id: "search.online", tool: "search", scope: "global", defaults: ["Mod+L"] },
   { id: "search.addWishlist", tool: "search", scope: "tool", defaults: ["Mod+D"], inFields: true },
   // ---------- Bibliothèque ----------
@@ -75,6 +79,7 @@ export const ACTIONS: ActionDef[] = [
   menu("analyze", "actions.analyzeAll"),
   menu("latin", "actions.latin"),
   menu("languages", "actions.languages"),
+  menu("continuous", "actions.continuous"),
   menu("export-to", "actions.exportTo"),
   menu("playlist-add", "actions.addToPlaylist"),
   menu("clean", "actions.clean"),

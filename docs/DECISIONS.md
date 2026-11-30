@@ -645,3 +645,20 @@ Le premier panneau est l'écran Bibliothèque existant ; le second (`SplitPanel`
 
 ### D-869 · Dépôts
 Le glisser-déposer interne (`core/dnd.ts`) transmet maintenant la position de la souris : la ligne visée se calcule depuis la hauteur des lignes. Dans une playlist ou un set, l'endroit visé est « avant le morceau affiché à cette ligne », dans l'ordre de la playlist (nouvelle fonction `playlists::insert_at`, qui sert aussi à réordonner). Une playlist ne peut pas contenir deux fois le même morceau : le choix proposé est donc « déplacer » ou « laisser ». Vers un dossier : la boîte de déplacement existante (aperçu, mode protégé Rekordbox, historique). **Copie avec Alt / Option : non réalisée** (l'application n'a pas de fonction de copie de fichier vers un dossier de la bibliothèque) ; un message le dit et le déplacement est proposé. Source « playlists d'une fiche événement » retirée (fiche abandonnée, décision après le lot 0). Source « Set list » : les set lists générées (lot D2) sont des sets, donc proposées avec les playlists.
+
+## Lot C2 — Lecture continue (version 0.9.22)
+
+### D-870 · Grilles et repères Rekordbox
+L'import du XML lit maintenant, pour chaque piste de la collection, les éléments `TEMPO` (début, BPM, mesure, temps) et `POSITION_MARK` (nom, type 0 repère / 1 fondu d'entrée / 2 fondu de sortie / 3 chargement / 4 boucle, début, fin, numéro -1 mémoire ou 0, 1, 2… hot cues). Ils sont rangés en JSON dans la table `rekordbox_cues` (migration 21), remplacés à chaque import, jamais renvoyés à Rekordbox.
+
+### D-871 · Moteur de la lecture continue
+Un mélangeur indépendant (`audio/continuous.rs`) calcule le son par blocs à 44,1 kHz stéréo ; la sortie (rodio, sur son propre fil) le tire. Un contrôleur sur un autre fil (`audio/queue.rs`) tient la file, prépare le suivant et reçoit les demandes de l'interface : une interface figée ne coupe pas le son. Chaque morceau est **décodé entièrement en mémoire** dès que le précédent commence (bien plus de 30 s avant son départ ; environ 50 à 100 Mo par morceau, deux ou trois à la fois au plus) : un disque débranché n'arrête pas le morceau en cours ni le suivant, et une écriture de tags sur un morceau de la file ne touche pas au son déjà en mémoire (les écritures n'ont donc pas besoin d'être différées). Conversion de fréquence par interpolation cubique (les fichiers à 48 kHz ; la plupart des fichiers DJ sont à 44,1 kHz et ne sont pas convertis). Fondu à puissance constante (cosinus / sinus), exact à l'échantillon près. Silences : seuil d'environ −50 dBFS au début et à la fin, remplacé par les repères Rekordbox de fondu quand ils existent. Volume : gain vers la cible (−9 LUFS par défaut, réglable) borné à +6 dB (−12 dB au plus en baisse), limiteur de crête à −0,26 dBFS. Un fichier illisible est sauté : le suivant de la file est préparé aussitôt, pendant que le morceau en cours joue.
+
+### D-872 · Priorités et sortie casque
+Un aiguillage commun (`audio/route.rs`) : pendant la lecture continue, le lecteur (et donc les extraits, les essais d'enchaînement, le DJ edit, puis le Studio) s'ouvre sur la sortie casque choisie, sinon il refuse de jouer (message). Sorties choisies par leur nom ; une sortie introuvable donne la sortie par défaut. Sortie perdue en cours de lecture : signalée par la carte son, la lecture se rebranche sur la sortie par défaut.
+
+### D-873 · Veille, fermeture, historique
+Mise en veille empêchée : `SetThreadExecutionState` sous Windows, `caffeinate` sous macOS, le temps de la lecture. Fermer la fenêtre pendant la lecture continue demande une confirmation. Chaque morceau qui commence est inscrit dans `plays` (source « continuous »).
+
+### D-874 · Test de 8 heures
+Le test long simule 8 heures de lecture hors temps réel (morceaux de 40 à 100 s, un fichier sur dix illisible) : jamais plus d'une seconde de silence, trois morceaux en mémoire au plus. Il tourne en version optimisée (`cargo test --release`) ; une version de 20 minutes tourne avec les autres tests.

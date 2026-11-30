@@ -461,6 +461,35 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Aide-mémoire** : **Ctrl+/** (Cmd+/ sur Mac) affiche les raccourcis de l'écran ou de la fenêtre ouverte. Les raccourcis s'affichent aussi dans la palette de commandes et le menu « … ». Sur Mac, ils s'affichent avec les symboles ⌘ ⌥ ⇧.
 
+## Lecture continue
+
+Pour couvrir une panne ou un changement de matériel sans casser la soirée : l'application lit une file de morceaux **sans interruption**, avec un **fondu** entre chaque. Ce n'est pas un mix calé sur les temps.
+
+**Lancer.** Sélectionnez des morceaux (dans la bibliothèque, une playlist, un set ou une set list) puis **… › Lancer en lecture continue** (sans sélection : toute la liste affichée). L'écran **Lecture continue** (barre latérale) s'ouvre :
+- le morceau en cours en grand, sa barre de temps et le temps restant ; le **suivant** ; l'**heure de fin prévue** (« Fin prévue à 23 h 42 ») ;
+- la file **À venir** : ↑ ↓ pour réordonner, × pour retirer (le morceau en cours ne se retire pas ; le suivant, déjà prêt, est marqué « prêt ») ;
+- **Sélection ensuite** / **Sélection à la fin** : ajoute les morceaux sélectionnés ; la case de recherche permet d'ajouter un morceau (**Lire ensuite** ou **Ajouter à la fin**) ;
+- **Fondu** : de 0 à 12 secondes (6 par défaut), à puissance constante.
+- **Plein écran** (bouton ⤢ ou **Ctrl+Maj+F**) : grands caractères sur fond sombre, gros boutons **Passer** et **Arrêter**, recherche pour ajouter.
+
+**Ce que fait l'application pour vous.**
+- Les **silences** de début et de fin sont ignorés : le fondu part de la fin audible et le suivant démarre sur son premier son. Si le XML Rekordbox contient des repères de **fondu d'entrée / de sortie** pour un morceau, ils sont utilisés.
+- Les **volumes sont harmonisés** d'après l'analyse de volume (gain de +6 dB au plus, volume visé réglable), avec un limiteur en sortie : jamais de saturation. Les fichiers ne sont jamais modifiés.
+- Le morceau suivant est **préparé en mémoire** dès que le précédent commence. Un fichier illisible ou manquant est **sauté** (le suivant est préparé à sa place), signalé et noté dans le journal.
+- L'ordinateur ne se met **pas en veille** pendant la lecture. Si la sortie son disparaît, la lecture passe sur la sortie par défaut et vous prévient (réglable).
+- Les morceaux joués s'inscrivent dans l'**historique** (filtre « Joué »).
+
+**Protections.** Tant que la lecture continue est active :
+- un double-clic ou Entrée sur un morceau ailleurs ne le lance pas : un petit menu propose **Lire ensuite**, **Ajouter à la fin** ou **Annuler** ;
+- le lecteur du bas, les extraits en ligne et le Studio **ne passent jamais dans la salle** : ils jouent sur la **sortie casque** si vous en avez choisi une (Réglages › Lecture continue), sinon ils sont bloqués avec un message ;
+- **Passer** déclenche toujours un fondu, jamais une coupure ; **Arrêter** fait un fondu de 3 secondes ;
+- le cadenas **Commandes verrouillées** (activé par défaut) demande une confirmation avant tout arrêt ; la **barre Espace** est désactivée (réglable) ;
+- **quitter** l'application demande une confirmation.
+
+**Réglages › Lecture continue** : fondu, volume visé, commandes verrouillées, barre Espace, bascule sur la sortie par défaut, **sortie principale** (la salle) et **sortie casque** (carte son à 4 sorties ou second périphérique). Ces réglages (sauf les sorties, propres à chaque ordinateur) suivent sur vos autres ordinateurs.
+
+**Grilles et repères Rekordbox.** À l'import du XML Rekordbox (Réglages › Rekordbox › Réimporter le XML…), l'application garde maintenant les **grilles de temps** (éléments TEMPO) et les **repères** (POSITION_MARK : repères mémoire, hot cues, fondus, boucles). Ils servent à la lecture continue (repères de fondu) et au Studio. Ils ne sont jamais renvoyés à Rekordbox.
+
 ## Vue partagée
 
 Le bouton **Vue partagée** (au-dessus du tableau) ou **Ctrl+Alt+S** (Cmd+Alt+S, modifiable) ouvre un second panneau à côté de la bibliothèque, par exemple la bibliothèque à gauche et la playlist de la soirée à droite.

@@ -30,7 +30,9 @@
     "stats": "Statistics",
     "dropHint": "Drop tracks dragged from the table here",
     "remaster": "Remaster",
-    "help": "Manual"
+    "help": "Manual",
+    "continuous": "Continuous play",
+    "studio": "Studio"
   },
   "topbar": {
     "searchPlaceholder": "Search the library",
@@ -85,7 +87,15 @@
       "text": "The tree of your music folders will appear here."
     },
     "comingInPhase": "Available from phase {{phase}}.",
-    "comingInLot": "Coming soon in this phase."
+    "comingInLot": "Coming soon in this phase.",
+    "continuous": {
+      "title": "Continuous play",
+      "text": "Plays a queue of tracks without interruption."
+    },
+    "studio": {
+      "title": "Studio",
+      "text": "Two-deck transition test bench."
+    }
   },
   "library": {
     "diskOffline": "Drive {{disk}} disconnected",
@@ -304,7 +314,8 @@
     "errors": {
       "unreadable": "This file cannot be played.",
       "offline": "Cannot play: drive disconnected or file not found.",
-      "audio_output": "No audio output available. Check your speakers or headphones."
+      "audio_output": "No audio output available. Check your speakers or headphones.",
+      "continuous_active": "Continuous play is running: choose a headphone output to listen separately."
     },
     "preview": "{{service}} preview",
     "shuffle": "Shuffle",
@@ -496,7 +507,8 @@
     "analyzeAll": "Analyze…",
     "exportTo": "Export to…",
     "latin": "Generate Latin names",
-    "languages": "Languages…"
+    "languages": "Languages…",
+    "continuous": "Start continuous play"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -2326,6 +2338,11 @@
         "toggle": "Open or close split view",
         "switch": "Switch to the other panel",
         "stack": "Side by side or stacked"
+      },
+      "continuous": {
+        "skip": "Skip to next (with fade)",
+        "stop": "Stop continuous play",
+        "fullscreen": "Continuous play full screen"
       }
     },
     "desc": {
@@ -2419,12 +2436,18 @@
         "usbcheck": "Checks a USB stick before a gig.",
         "bpmtap": "Opens the BPM tool to tap the tempo.",
         "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing.",
-        "languages": "Adds, removes or replaces the languages of the selected tracks."
+        "languages": "Adds, removes or replaces the languages of the selected tracks.",
+        "continuous": "Plays the selection (or the whole displayed list) without interruption, with a fade between tracks."
       },
       "split": {
         "toggle": "Shows a second panel next to the library, with its own source (playlist, set, folder, Inbox…), filters and sorting.",
         "switch": "Makes the other panel active: details and actions follow its selection.",
         "stack": "Places both panels side by side or one above the other."
+      },
+      "continuous": {
+        "skip": "Starts the fade to the next track (never a cut).",
+        "stop": "Stops continuous play with a 3-second fade, after confirmation if controls are locked.",
+        "fullscreen": "Shows the current track, the next one and the time left in large type, with big buttons."
       }
     },
     "title": "Keyboard shortcuts",
@@ -2612,7 +2635,57 @@
     "keys": "↑ ↓ to choose, Enter to play, {{add}} to add to the download list, Esc to close."
   },
   "continuous": {
-    "previewBlocked": "Continuous play is running: nothing else can play in the room. Choose a headphone output (Settings › Continuous play) to listen separately."
+    "previewBlocked": "Continuous play is running: nothing else can play in the room. Choose a headphone output (Settings › Continuous play) to listen separately.",
+    "title": "Continuous play",
+    "intro": "Plays a queue of tracks without interruption, with a fade between each one: to cover a breakdown or a gear change without breaking the party.",
+    "startSelection": "Start with the selection ({{count}})",
+    "startHint": "Or, from a playlist, a set or the library: “… › Start continuous play” (the selection, otherwise the whole displayed list).",
+    "now": "Now playing",
+    "next": "Next:",
+    "nothingNext": "nothing (the queue is empty)",
+    "preparing": "preparing…",
+    "ready": "ready",
+    "endAt": "Expected end at {{time}} ({{count}} track(s) to come)",
+    "skip": "Skip",
+    "stop": "Stop",
+    "stopping": "Fading out…",
+    "stopConfirm": "Stop continuous play? Sound will stop with a 3-second fade.",
+    "lockedHint": "Controls locked: any stop asks for confirmation (click to unlock)",
+    "unlockedHint": "Controls unlocked (click to lock)",
+    "full": "Full screen",
+    "exitFull": "Exit full screen",
+    "searchAdd": "Find a track to add",
+    "playNext": "Play next",
+    "addEnd": "Add to the end",
+    "addedNext": "Added: will play next.",
+    "addedEnd": "Added to the end of the queue.",
+    "selectionNext": "Selection next ({{count}})",
+    "selectionEnd": "Selection at the end ({{count}})",
+    "fade": "Fade",
+    "upcoming": "Coming up ({{count}})",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove from the queue",
+    "skippedList": "{{count}} track(s) skipped",
+    "nextNotReady": "The next track is not ready yet.",
+    "skipped": "Track skipped with a fade: {{reason}}",
+    "fallback": "Sound output lost: continuous play switched to the default output.",
+    "noOutput": "No sound output available: continuous play did not start.",
+    "quitConfirm": "Continuous play is running. Quitting the app will stop the sound. Quit anyway?",
+    "activeTitle": "Continuous play is running",
+    "activeText": "Continuous play is running: this track will not interrupt the party. Add it to the queue?",
+    "settings": {
+      "hint": "Continuous play settings, shared between your computers (except audio outputs).",
+      "target": "Target loudness (matching, +6 dB at most)",
+      "continuous_locked": "Controls locked: any stop asks for confirmation",
+      "continuous_space_lock": "Disable the Space bar during continuous play",
+      "continuous_fallback": "If the sound output disappears, switch to the default output and warn",
+      "main": "Main output (the room)",
+      "phones": "Headphone output",
+      "default": "System default output",
+      "none": "None",
+      "phonesHint": "During continuous play, the player, previews and the Studio never play in the room: they use the headphone output if one is chosen (4-output sound card or second device), otherwise they are blocked."
+    }
   },
   "natural": {
     "apply": "Search with filters:",

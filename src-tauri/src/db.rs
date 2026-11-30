@@ -461,6 +461,13 @@ const MIGRATIONS: &[&str] = &[
     // 20 — Recherche universelle (lot B1) : ISRC lu dans les fichiers (appariement sûr).
     "ALTER TABLE tracks ADD COLUMN isrc TEXT;
     CREATE INDEX tracks_isrc ON tracks(isrc) WHERE isrc IS NOT NULL;",
+    // 21 — Lecture continue et Studio (lots C2 et E) : grilles (TEMPO) et repères
+    // (POSITION_MARK) importés du XML Rekordbox, en JSON.
+    "CREATE TABLE rekordbox_cues (
+        track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        tempo    TEXT NOT NULL DEFAULT '[]',
+        marks    TEXT NOT NULL DEFAULT '[]'
+    );",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

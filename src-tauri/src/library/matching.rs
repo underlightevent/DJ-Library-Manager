@@ -72,6 +72,7 @@ struct Row {
     version: Option<String>,
     artists: Vec<String>,
     duration_ms: Option<i64>,
+    #[allow(dead_code)]
     isrc: Option<String>,
     format: String,
     bitrate: Option<i64>,
