@@ -2473,5 +2473,34 @@
     "working": "Recherche des noms latins…",
     "done": "Noms latins : {{mb}} trouvé(s) sur MusicBrainz, {{auto}} calculé(s) sur l'ordinateur.",
     "none": "Aucun des morceaux choisis n'a besoin d'un nom latin (ou il a été saisi à la main)."
+  },
+  "genreTree": {
+    "hint": "Rangez les genres en arbre (famille, genre, sous-genre) : filtrer sur « House » montre aussi Deep House, Tech House… Les fichiers gardent leur genre précis.",
+    "proposals": "Propositions de rattachement",
+    "proposalsHint": "Proposées d'après le nom du genre ou la taxonomie fournie avec l'application. Rien n'est rattaché sans votre clic ; un refus ne revient pas.",
+    "acceptAll": "Tout accepter",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "accepted": "{{count}} rattachement(s) appliqué(s).",
+    "reason": {
+      "taxonomy": "taxonomie",
+      "name": "d'après le nom"
+    },
+    "dragHint": "Glissez un genre sur un autre pour le ranger dessous ; glissez-le dans le vide pour le remettre au premier niveau. Renommer avec le nom d'un genre existant fusionne les deux.",
+    "detach": "Remettre au premier niveau",
+    "expand": "Déplier",
+    "collapse": "Replier",
+    "total": "{{n}} morceau(x) avec les sous-genres ({{own}} ici)",
+    "totalHint": "Nombre de morceaux, sous-genres compris",
+    "renameHint": "Renommer, ou fusionner avec un autre genre",
+    "mergeHint": "Le nom d'un genre existant fusionne les deux.",
+    "mergeConfirm": "Fusionner « {{from}} » dans « {{to}} » ? Le genre de {{count}} morceau(x) sera corrigé dans les fichiers (Ctrl+Z annule).",
+    "loop": "Impossible : un genre ne peut pas être rangé sous l'un de ses sous-genres.",
+    "depth": "Impossible : trois niveaux au plus (famille, genre, sous-genre).",
+    "export": "Exporter l'arbre…",
+    "import": "Importer un arbre…",
+    "exported": "Arbre des genres exporté.",
+    "imported": "{{count}} rattachement(s) importé(s).",
+    "badFile": "Ce fichier n'est pas un arbre de genres exporté par l'application."
   }
 }

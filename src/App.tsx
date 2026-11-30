@@ -68,7 +68,7 @@ import { ACTIONS } from "./core/actions";
 /** Actions des menus « … » inscrites au registre. */
 const MENU_ACTIONS = ACTIONS.filter((a) => a.menu);
 import { ExportDialog } from "./components/ExportDialog";
-import { catalogGenre, genreAdd, genresList } from "./core/genres";
+import { catalogGenre, genreAdd, genreProposals, genresList } from "./core/genres";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
 import { HelpView } from "./components/HelpView";
@@ -475,6 +475,18 @@ export default function App() {
         .catch(() => {});
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Propositions de rattachement de genres à valider (lot A3) : badge sur Réglages.
+  const [genreProps, setGenreProps] = useState(0);
+  useEffect(() => {
+    const refresh = () => void genreProposals().then((p) => setGenreProps(p.length)).catch(() => {});
+    refresh();
+    const offs = [onEvent("library:changed", refresh), onEvent("settings:changed", refresh)];
+    window.addEventListener("genres:changed", refresh);
+    return () => {
+      offs.forEach((o) => o());
+      window.removeEventListener("genres:changed", refresh);
+    };
   }, []);
   const [dupCount, setDupCount] = useState(0);
   useEffect(() => {
@@ -948,7 +960,7 @@ export default function App() {
 
   return (
     <div className={`app ${platformClass} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
-      <Sidebar current={view} onSelect={setView} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount }}
+      <Sidebar current={view} onSelect={setView} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount, settings: genreProps }}
         onDropTracks={(ids) => setPlaylistDialog(ids)} />
       <TopBar
         onSearchOnline={() => void searchOnline()}

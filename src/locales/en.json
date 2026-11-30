@@ -2473,5 +2473,34 @@
     "working": "Looking for Latin names…",
     "done": "Latin names: {{mb}} found on MusicBrainz, {{auto}} computed on this computer.",
     "none": "None of the selected tracks needs a Latin name (or it was typed by hand)."
+  },
+  "genreTree": {
+    "hint": "Arrange genres as a tree (family, genre, sub-genre): filtering on “House” also shows Deep House, Tech House… Files keep their precise genre.",
+    "proposals": "Suggested placements",
+    "proposalsHint": "Suggested from the genre name or the taxonomy shipped with the app. Nothing is placed without your click; a refusal does not come back.",
+    "acceptAll": "Accept all",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "accepted": "{{count}} placement(s) applied.",
+    "reason": {
+      "taxonomy": "taxonomy",
+      "name": "from the name"
+    },
+    "dragHint": "Drag a genre onto another to put it under it; drop it in the empty space to move it back to the top level. Renaming to an existing genre's name merges them.",
+    "detach": "Move to top level",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "total": "{{n}} track(s) with sub-genres ({{own}} here)",
+    "totalHint": "Number of tracks, sub-genres included",
+    "renameHint": "Rename, or merge with another genre",
+    "mergeHint": "An existing genre's name merges both.",
+    "mergeConfirm": "Merge “{{from}}” into “{{to}}”? The genre of {{count}} track(s) will be corrected in the files (Ctrl+Z undoes).",
+    "loop": "Not possible: a genre cannot go under one of its own sub-genres.",
+    "depth": "Not possible: three levels at most (family, genre, sub-genre).",
+    "export": "Export tree…",
+    "import": "Import a tree…",
+    "exported": "Genre tree exported.",
+    "imported": "{{count}} placement(s) imported.",
+    "badFile": "This file is not a genre tree exported by the app."
   }
 }

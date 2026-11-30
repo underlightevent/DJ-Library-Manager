@@ -601,3 +601,14 @@ Colonnes `latin`, `latin_source` (auto, musicbrainz, manual), `latin_at`, `latin
 
 ### D-857 · Portée de la recherche tolérante
 Appliquée à la case de recherche du tableau et à la palette (même commande). Les filtres par artiste et l'appariement (matching) du cahier des charges n'existent pas encore sous forme de saisie libre : la fonction de normalisation est prête pour eux (lots suivants).
+
+## Lot A3 — Arborescence de genres (version 0.9.18)
+
+### D-858 · L'arbre greffé sur le catalogue, rangé comme réglage partagé
+L'arbre se greffe sur le catalogue des genres de la version 0.9.10 (table `genres`, inchangée) : il est rangé dans le réglage `genre_tree` (JSON genre → parent), et les refus dans `genre_refused`. Raisons : l'arbre est petit (quelques centaines de genres) ; ces deux réglages s'ajoutent aux réglages partagés de la bibliothèque partagée (le plus récent l'emporte), sans nouvelle table ni nouveau format d'échange. Trois niveaux au plus ; une boucle est refusée. Comparaison des noms sans majuscules ni accents ni ponctuation (normalisation du lot A2). Un renommage ou une fusion met l'arbre à jour.
+
+### D-859 · Propositions
+Pour chaque genre de la bibliothèque sans parent : d'abord la taxonomie de départ (`resources/genre_taxonomy.json`, copiée au premier usage dans le dossier de l'application sous `genre_taxonomy.json`, modifiable), sinon le nom (le plus long genre connu qui termine ou commence le nom : « Deep Tech House » → « Tech House »). Les propositions sont recalculées à chaque affichage : un genre nouveau en donne une aussitôt. Un refus est mémorisé (paire genre › parent). Rien n'est appliqué sans clic.
+
+### D-860 · Fusion
+La fusion réutilise le renommage du catalogue : écriture sûre des tags et historique (Ctrl+Z). L'aperçu est le message de confirmation qui annonce le nombre de morceaux corrigés.

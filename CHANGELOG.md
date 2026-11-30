@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.18 — Arbre des genres (lot A3, à valider)
+
+- Réglages › Genres devient un arbre (famille, genre, sous-genre) : glisser-déposer, nombre de morceaux sous-genres compris, fusion annulable, export / import.
+- Propositions de rattachement à valider (d'après le nom ou une taxonomie de départ modifiable), refus mémorisés, badge sur « Réglages ».
+- L'arbre et les refus sont partagés entre vos ordinateurs.
+
 ## 0.9.17 — Recherche tolérante aux fautes et noms latins (lot A2, à valider)
 
 - La recherche pardonne les accents, la ponctuation, les fautes de frappe et les sons proches (« beyonse » → Beyoncé, « jay z » → JAY-Z, « rufus du sol » → RÜFÜS DU SOL) ; « & / and / et » et « feat. / ft. / featuring » sont équivalents.

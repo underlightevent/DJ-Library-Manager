@@ -486,6 +486,13 @@ Les morceaux écrits en cyrillique, grec, arabe, hébreu, coréen, japonais ou c
 
 **Genres.** **Réglages › Genres** contient la liste des genres proposés à la saisie (remplie au départ avec ceux de votre bibliothèque, l'écriture la plus fréquente d'abord). Ajoutez, renommez (en cochant « corriger aussi les morceaux », les tags des morceaux concernés sont corrigés ; Ctrl+Z annule) ou retirez un genre. Quand vous tapez un genre dans le détail, l'écriture de la liste est utilisée (« house » devient « House ») ; un genre qui n'est pas dans la liste n'est pas écrit : un message propose « L'ajouter et l'appliquer ». Plus de doublons.
 
+**Arbre des genres.** Les genres se rangent en arbre, sur trois niveaux au plus (famille, genre, sous-genre) : par exemple House › Deep House, Tech House, Afro House. Filtrer sur « House » montre alors aussi ses sous-genres (case « Inclure les sous-genres » dans le filtre Genre). Les fichiers gardent leur genre précis : l'arbre n'existe que dans l'application.
+- **Propositions de rattachement** (en haut de Réglages › Genres, avec un badge sur « Réglages ») : l'application propose « Afro House → House » d'après le nom du genre ou une taxonomie de départ. **Accepter**, **Refuser** (le refus est retenu, la proposition ne revient pas) ou **Tout accepter**. Rien n'est rattaché sans votre clic. Un nouveau genre (arrivé par l'Inbox ou une modification) donne une nouvelle proposition.
+- **Ranger à la main** : glissez un genre sur un autre pour le mettre dessous ; glissez-le dans le vide (ou bouton ↰) pour le remettre au premier niveau. Chaque genre affiche son nombre de morceaux, sous-genres compris.
+- **Fusionner** : renommez un genre avec le nom d'un genre existant (« Tech-House » → « Tech House »). Un message indique combien de morceaux seront corrigés ; les tags sont réécrits de façon sûre et **Ctrl+Z** remet les valeurs d'origine.
+- **Exporter l'arbre… / Importer un arbre…** (fichier JSON). Avec la bibliothèque partagée, l'arbre et vos refus suivent sur vos autres ordinateurs.
+- La taxonomie de départ est le fichier `genre_taxonomy.json` du dossier de l'application : vous pouvez la modifier (famille → genres → sous-genres).
+
 - **Apparence**, **Langue**, **Densité du tableau**, **Notation des tonalités**.
 - **Recherche en ligne** : sources, clés AcoustID, contact, seuils, remplacement des valeurs existantes, renommage automatique, test de connexion, journal des appels.
 - **Écriture des tags** : titre écrit dans les fichiers (voir ci-dessous), décimales du BPM, une seule pochette par fichier, séparateur des artistes, taille des pochettes.
