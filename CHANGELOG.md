@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.9.28 — Studio, Lecture continue et Sets (à valider)
+
+- Studio : boutons **Ralentir** / **Accélérer** à maintenir pendant la lecture pour recaler à l'oreille (Maj : plus fort), BPM réglable à la main (−0,1 / +0,1, saisie, retour à l'origine).
+- Studio : BPM et tonalité analysés automatiquement au chargement d'un morceau qui n'en a pas.
+- Lecture continue : toute la bibliothèque en bas de l'écran, ligne surlignée au survol ; « Lire ensuite », « Ajouter à la fin » ou double-clic.
+- Lecture continue : choix de la transition (fondu de volume, filtre, écho sur le dernier temps, coupure nette).
+- Lecture continue : BPM calés pendant la transition, puis retour en douceur au tempo d'origine.
+- Lecture continue : idées pour la suite du dernier morceau de la file.
+- Sets et Set list regroupés dans un seul écran **Sets** à deux onglets.
+
 ## 0.9.27 — Studio repensé (à valider)
 
 - Écran plus lisible : platine A bleue, B orange, table de mixage au centre ; commandes regroupées ; boutons rotatifs sur deux colonnes.

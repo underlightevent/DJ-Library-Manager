@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { audioOutputs, audioSetHeadphone } from "../core/continuous";
+import { audioOutputs, audioSetHeadphone, continuousOptions } from "../core/continuous";
 import { HelpTip } from "./HelpUi";
 
 /** Réglages › Lecture continue (lot C2) : fondu, protections, sorties audio. */
@@ -35,6 +35,33 @@ export function ContinuousSettings({ values, onSettingChange }: { values: Record
             <option key={x} value={x}>{x} LUFS</option>
           ))}
         </select>
+      </label>
+      <label className="field-row">
+        {t("continuous.transition")}
+        <select
+          className="text-input"
+          value={v("continuous_transition", "fade")}
+          onChange={(e) => {
+            onSettingChange("continuous_transition", e.target.value);
+            void continuousOptions(e.target.value, v("continuous_match_bpm", "true") === "true").catch(() => {});
+          }}
+        >
+          {["fade", "filter", "echo", "cut"].map((k) => (
+            <option key={k} value={k}>{t(`continuous.kinds.${k}`)}</option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">{t(`continuous.kindsHint.${v("continuous_transition", "fade")}`)}</p>
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={v("continuous_match_bpm", "true") === "true"}
+          onChange={(e) => {
+            onSettingChange("continuous_match_bpm", e.target.checked ? "true" : "false");
+            void continuousOptions(v("continuous_transition", "fade"), e.target.checked).catch(() => {});
+          }}
+        />{" "}
+        {t("continuous.matchBpmHint")}
       </label>
       {check("continuous_locked", "true")}
       {check("continuous_space_lock", "true")}

@@ -24,6 +24,8 @@ pub struct Prepared {
     pub end: usize,
     /// Gain linéaire (harmonisation des volumes).
     pub gain: f32,
+    /// BPM du morceau (tag ou analyse), pour caler les tempos pendant la transition.
+    pub bpm: Option<f64>,
 }
 
 impl Prepared {
@@ -33,9 +35,49 @@ impl Prepared {
     }
 }
 
+/// Type de transition entre deux morceaux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Fondu de volume à puissance constante.
+    Fade,
+    /// Le morceau sortant s'efface par un filtre passe-haut, l'entrant s'ouvre par un passe-bas.
+    Filter,
+    /// Écho sur le dernier temps du morceau sortant, le suivant part net.
+    Echo,
+    /// Coupure nette à la fin audible.
+    Cut,
+}
+
+impl Kind {
+    pub fn parse(s: &str) -> Kind {
+        match s {
+            "filter" => Kind::Filter,
+            "echo" => Kind::Echo,
+            "cut" => Kind::Cut,
+            _ => Kind::Fade,
+        }
+    }
+}
+
 struct Playing {
     p: Prepared,
-    pos: usize,
+    /// Position (trames, avec décimales : lecture un peu plus rapide ou plus lente).
+    pos: f64,
+    /// Vitesse de lecture (1 = tempo d'origine) et vitesse visée (retour progressif).
+    rate: f64,
+    target: f64,
+}
+
+impl Playing {
+    fn new(p: Prepared) -> Playing {
+        Playing { pos: p.start as f64, p, rate: 1.0, target: 1.0 }
+    }
+    fn at_end(&self) -> bool {
+        self.pos >= self.p.end as f64
+    }
+    fn bpm_now(&self) -> Option<f64> {
+        self.p.bpm.map(|b| b * self.rate)
+    }
 }
 
 /// Événements du mélangeur, lus par le contrôleur.
@@ -51,13 +93,43 @@ pub enum Event {
     Stopped,
 }
 
+/// Filtre du second ordre (passe-bas / passe-haut) pour la transition « filtre ».
+#[derive(Clone, Copy, Default)]
+struct Bq {
+    b: [f64; 3],
+    a: [f64; 2],
+    z: [[f64; 2]; 2],
+}
+
+impl Bq {
+    fn set(&mut self, high: bool, f: f64) {
+        let w = 2.0 * std::f64::consts::PI * f.clamp(10.0, 20_000.0) / RATE as f64;
+        let (s, c) = w.sin_cos();
+        let al = s / (2.0 * 0.707);
+        let a0 = 1.0 + al;
+        self.b = if high { [(1.0 + c) / 2.0 / a0, -(1.0 + c) / a0, (1.0 + c) / 2.0 / a0] } else { [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0] };
+        self.a = [-2.0 * c / a0, (1.0 - al) / a0];
+    }
+    fn run(&mut self, ch: usize, x: f32) -> f32 {
+        let x = x as f64;
+        let z = &mut self.z[ch];
+        let y = self.b[0] * x + z[0];
+        z[0] = self.b[1] * x - self.a[0] * y + z[1];
+        z[1] = self.b[2] * x - self.a[1] * y;
+        y as f32
+    }
+}
+
 pub struct Mixer {
     cur: Option<Playing>,
     next: Option<Prepared>,
-    /// Fondu en cours : morceau entrant et avancement (trames).
-    fading: Option<(Playing, usize)>,
+    /// Transition en cours : morceau entrant, avancement et longueur (trames).
+    fading: Option<(Playing, usize, usize)>,
     /// Durée du fondu (trames).
     pub fade: usize,
+    pub kind: Kind,
+    /// Caler le BPM de l'entrant sur le sortant pendant la transition.
+    pub match_bpm: bool,
     /// Arrêt demandé : fondu de sortie général (trames restantes, total).
     stopping: Option<(usize, usize)>,
     pub stopped: bool,
@@ -67,9 +139,19 @@ pub struct Mixer {
     /// Silence en cours (trames), pour la surveillance.
     pub silent_run: usize,
     pub max_silent_run: usize,
+    flt_out: Bq,
+    flt_in: Bq,
+    /// Ligne de retard de l'écho (stéréo entrelacé), position, longueur.
+    delay: Vec<f32>,
+    dpos: usize,
+    dlen: usize,
 }
 
 const LIMIT: f32 = 0.97;
+/// Écart de BPM au-delà duquel les tempos ne sont pas calés (le son changerait trop).
+const MAX_MATCH: f64 = 0.08;
+/// Retour au tempo d'origine après la transition : en 8 secondes.
+const RETURN_FRAMES: f64 = 8.0 * RATE as f64;
 
 impl Mixer {
     pub fn new(fade_ms: u32) -> Mixer {
@@ -78,12 +160,19 @@ impl Mixer {
             next: None,
             fading: None,
             fade: fade_frames(fade_ms),
+            kind: Kind::Fade,
+            match_bpm: true,
             stopping: None,
             stopped: false,
             env: 0.0,
             events: VecDeque::new(),
             silent_run: 0,
             max_silent_run: 0,
+            flt_out: Bq::default(),
+            flt_in: Bq::default(),
+            delay: vec![0.0; RATE as usize * 4],
+            dpos: 0,
+            dlen: RATE as usize / 2,
         }
     }
 
@@ -102,27 +191,44 @@ impl Mixer {
 
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn current_id(&self) -> Option<i64> {
-        self.fading.as_ref().map(|(n, _)| n.p.id).or(self.cur.as_ref().map(|c| c.p.id))
+        self.fading.as_ref().map(|(n, _, _)| n.p.id).or(self.cur.as_ref().map(|c| c.p.id))
+    }
+
+    /// Vitesse de lecture du morceau en cours (1 = tempo d'origine).
+    pub fn current_rate(&self) -> f64 {
+        self.fading.as_ref().map(|(n, _, _)| n.rate).or(self.cur.as_ref().map(|c| c.rate)).unwrap_or(1.0)
     }
 
     /// Position et durée audibles du morceau en cours (ms), depuis son début audible.
     pub fn position(&self) -> Option<(i64, u64, u64)> {
         let c = match &self.fading {
-            Some((n, _)) => n,
+            Some((n, _, _)) => n,
             None => self.cur.as_ref()?,
         };
-        let pos = c.pos.saturating_sub(c.p.start) as u64 * 1000 / RATE as u64;
+        let pos = (c.pos - c.p.start as f64).max(0.0) as u64 * 1000 / RATE as u64;
         Some((c.p.id, pos, c.p.audible_ms()))
     }
 
-    /// Passer au suivant : fondu immédiat (jamais une coupure).
+    /// Longueur de la transition selon son type (trames).
+    fn span(&self, cur: &Playing) -> usize {
+        match self.kind {
+            Kind::Cut => 1,
+            // Écho : le dernier temps du morceau sortant (une demi-seconde sans BPM).
+            Kind::Echo => cur.bpm_now().map(|b| (60.0 / b * RATE as f64) as usize).unwrap_or(RATE as usize / 2).clamp(RATE as usize / 8, RATE as usize),
+            _ => self.fade.max(1),
+        }
+    }
+
+    /// Passer au suivant : transition immédiate (jamais une coupure brutale en fondu).
     pub fn skip(&mut self) {
         if self.fading.is_some() {
             return;
         }
+        let Some(c) = &self.cur else { return };
+        let span = self.span(c);
+        let pos = c.pos;
         if let Some(c) = &mut self.cur {
-            let pos = c.pos;
-            c.p.end = c.p.end.min(pos + self.fade.max(1));
+            c.p.end = c.p.end.min(pos as usize + span.max(1));
         }
     }
 
@@ -137,11 +243,58 @@ impl Mixer {
     }
 
     fn take_sample(pl: &mut Playing) -> (f32, f32) {
-        let i = pl.pos * 2;
         let s = &pl.p.samples;
-        let (l, r) = if pl.pos < pl.p.end && i + 1 < s.len() { (s[i], s[i + 1]) } else { (0.0, 0.0) };
-        pl.pos += 1;
+        let (l, r) = if pl.at_end() {
+            (0.0, 0.0)
+        } else {
+            let i0 = pl.pos.floor() as usize;
+            let f = (pl.pos - i0 as f64) as f32;
+            let get = |i: usize, c: usize| s.get(i * 2 + c).copied().unwrap_or(0.0);
+            (get(i0, 0) + (get(i0 + 1, 0) - get(i0, 0)) * f, get(i0, 1) + (get(i0 + 1, 1) - get(i0, 1)) * f)
+        };
+        pl.pos += pl.rate;
+        // Retour progressif vers le tempo visé.
+        if (pl.rate - pl.target).abs() > 1e-9 {
+            let step = MAX_MATCH / RETURN_FRAMES;
+            pl.rate = if pl.rate < pl.target { (pl.rate + step).min(pl.target) } else { (pl.rate - step).max(pl.target) };
+        }
         (l * pl.p.gain, r * pl.p.gain)
+    }
+
+    /// Démarre la transition vers `p` depuis le morceau en cours.
+    fn begin(&mut self, p: Prepared) {
+        self.events.push_back(Event::Started(p.id));
+        let mut inc = Playing::new(p);
+        let cur = self.cur.as_ref().expect("transition sans morceau en cours");
+        // Tempos calés : l'entrant prend le BPM du sortant le temps de la transition.
+        if self.match_bpm && self.kind != Kind::Cut {
+            if let (Some(out), Some(b)) = (cur.bpm_now(), inc.p.bpm) {
+                if b > 0.0 {
+                    // Demi ou double tempo reconnu.
+                    let ratio = [out / b, out / (b * 2.0), out * 2.0 / b].into_iter().min_by(|x, y| (x - 1.0).abs().total_cmp(&(y - 1.0).abs())).unwrap_or(1.0);
+                    if (ratio - 1.0).abs() <= MAX_MATCH {
+                        inc.rate = ratio;
+                        inc.target = ratio;
+                    }
+                }
+            }
+        }
+        let span = self.span(cur);
+        if self.kind == Kind::Echo {
+            // Retard de l'écho : trois quarts de temps.
+            self.dlen = cur.bpm_now().map(|b| (45.0 / b * RATE as f64) as usize).unwrap_or(RATE as usize * 3 / 8).clamp(RATE as usize / 10, RATE as usize * 2);
+        }
+        self.fading = Some((inc, 0, span));
+    }
+
+    fn echo(&mut self, l: f32, r: f32) -> (f32, f32) {
+        let n = self.delay.len() / 2;
+        let rd = (self.dpos + n - self.dlen.min(n - 1)) % n;
+        let (dl, dr) = (self.delay[rd * 2], self.delay[rd * 2 + 1]);
+        self.delay[self.dpos * 2] = l + dl * 0.55;
+        self.delay[self.dpos * 2 + 1] = r + dr * 0.55;
+        self.dpos = (self.dpos + 1) % n;
+        (dl, dr)
     }
 
     /// Remplit `out` (stéréo entrelacée).
@@ -155,22 +308,18 @@ impl Mixer {
             if self.cur.is_none() && self.fading.is_none() {
                 if let Some(p) = self.next.take() {
                     self.events.push_back(Event::Started(p.id));
-                    self.cur = Some(Playing { pos: p.start, p });
+                    self.cur = Some(Playing::new(p));
                 }
             }
-            // Début du fondu : à la fin audible moins la durée du fondu.
+            // Début de la transition : à la fin audible moins sa longueur.
             if self.fading.is_none() {
                 if let Some(c) = &self.cur {
-                    let fade_at = c.p.end.saturating_sub(self.fade);
-                    if c.pos >= fade_at.max(c.p.start) {
+                    let span = self.span(c);
+                    let at = c.p.end.saturating_sub(span).max(c.p.start) as f64;
+                    if c.pos >= at {
                         if let Some(p) = self.next.take() {
-                            self.events.push_back(Event::Started(p.id));
-                            // Un fondu plus long que ce qui reste est raccourci d'autant.
-                            let left = c.p.end.saturating_sub(c.pos).max(1);
-                            let _ = left;
-                            self.fading = Some((Playing { pos: p.start, p }, 0));
-                        } else if c.pos >= c.p.end {
-                            // Fin sans suivant.
+                            self.begin(p);
+                        } else if c.at_end() {
                             let id = c.p.id;
                             self.cur = None;
                             self.events.push_back(Event::Finished(id));
@@ -180,27 +329,54 @@ impl Mixer {
                 }
             }
             let (mut l, mut r);
-            if let Some((mut inc, k)) = self.fading.take() {
+            let mut echo_in = (0.0f32, 0.0f32);
+            if let Some((mut inc, k, span)) = self.fading.take() {
                 let c = self.cur.as_mut().expect("fondu sans morceau en cours");
-                let span = c.p.end.saturating_sub(c.p.end.saturating_sub(self.fade).max(c.p.start)).max(1).min(self.fade.max(1));
-                let x = (k as f32 + 0.5) / span as f32;
-                let x = x.min(1.0) * std::f32::consts::FRAC_PI_2;
+                let x = ((k as f32 + 0.5) / span as f32).min(1.0);
                 let (ol, or) = Self::take_sample(c);
                 let (il, ir) = Self::take_sample(&mut inc);
-                l = ol * x.cos() + il * x.sin();
-                r = or * x.cos() + ir * x.sin();
+                match self.kind {
+                    Kind::Fade | Kind::Cut => {
+                        let a = x * std::f32::consts::FRAC_PI_2;
+                        l = ol * a.cos() + il * a.sin();
+                        r = or * a.cos() + ir * a.sin();
+                    }
+                    Kind::Filter => {
+                        if k % 64 == 0 {
+                            // Sortant : passe-haut de 20 Hz à 3 kHz ; entrant : passe-bas de 300 Hz à 20 kHz.
+                            self.flt_out.set(true, 20.0 * (150.0f64).powf(x as f64));
+                            self.flt_in.set(false, 300.0 * (66.0f64).powf(x as f64));
+                        }
+                        let a = x * std::f32::consts::FRAC_PI_2;
+                        l = self.flt_out.run(0, ol) * a.cos() + self.flt_in.run(0, il) * a.sin();
+                        r = self.flt_out.run(1, or) * a.cos() + self.flt_in.run(1, ir) * a.sin();
+                    }
+                    Kind::Echo => {
+                        // Le dernier temps part dans l'écho et s'efface ; le suivant part net.
+                        let g = 1.0 - x;
+                        echo_in = (ol * g, or * g);
+                        l = il + ol * g * g;
+                        r = ir + or * g * g;
+                    }
+                }
                 if k + 1 >= span {
                     let id = c.p.id;
                     self.events.push_back(Event::Finished(id));
+                    // Transition finie : retour progressif au tempo d'origine.
+                    inc.target = 1.0;
                     self.cur = Some(inc);
                 } else {
-                    self.fading = Some((inc, k + 1));
+                    self.fading = Some((inc, k + 1, span));
                 }
             } else if let Some(c) = &mut self.cur {
                 (l, r) = Self::take_sample(c);
             } else {
                 (l, r) = (0.0, 0.0);
             }
+            // Écho (toujours entretenu : la traîne continue après la transition).
+            let (el, er) = self.echo(echo_in.0, echo_in.1);
+            l += el * 0.7;
+            r += er * 0.7;
             // Arrêt : fondu général.
             if let Some((left, total)) = self.stopping {
                 let g = left as f32 / total as f32;
@@ -345,7 +521,7 @@ pub fn prepare(id: i64, path: &Path, gain: f32, fade_in_s: Option<f64>, fade_out
             end = f;
         }
     }
-    Ok(Prepared { id, samples: Arc::new(samples), start, end, gain })
+    Ok(Prepared { id, samples: Arc::new(samples), start, end, gain, bpm: None })
 }
 
 /// Source rodio qui tire le son du mélangeur par blocs.
@@ -415,7 +591,7 @@ mod tests {
             v.push(x);
         }
         let (start, end) = audible_bounds(&v);
-        Prepared { id, samples: Arc::new(v), start, end, gain: 1.0 }
+        Prepared { id, samples: Arc::new(v), start, end, gain: 1.0, bpm: None }
     }
 
     #[test]
@@ -585,5 +761,79 @@ mod tests {
         }
         assert!(m.max_silent_run < R, "silence max {} trames", m.max_silent_run);
         assert!(started > secs / 120 && (secs < 3600 || skipped > 0), "{started} morceaux, {skipped} sautés");
+    }
+}
+
+#[cfg(test)]
+mod transition_tests {
+    use super::*;
+
+    fn tone(id: i64, secs: f32, bpm: Option<f64>) -> Prepared {
+        let n = (secs * RATE as f32) as usize;
+        let v: Vec<f32> = (0..n).flat_map(|i| {
+            let x = ((i as f32 / RATE as f32) * 220.0 * std::f32::consts::TAU).sin() * 0.5;
+            [x, x]
+        })
+        .collect();
+        Prepared { id, samples: Arc::new(v), start: 0, end: n, gain: 1.0, bpm }
+    }
+
+    #[test]
+    fn chaque_type_de_transition_sans_silence_ni_saturation() {
+        for kind in [Kind::Fade, Kind::Filter, Kind::Echo, Kind::Cut] {
+            let mut m = Mixer::new(4000);
+            m.kind = kind;
+            m.set_next(Some(tone(1, 12.0, Some(124.0))));
+            let mut out = vec![0.0; 2048];
+            let (mut started2, mut t) = (false, 0usize);
+            while t < 30 * RATE as usize {
+                if m.current_id() == Some(1) && !m.has_next() {
+                    m.set_next(Some(tone(2, 20.0, Some(126.0))));
+                }
+                m.render(&mut out);
+                assert!(out.iter().all(|x| x.abs() <= 1.0), "{kind:?} sature");
+                while let Some(e) = m.pop_event() {
+                    started2 |= e == Event::Started(2);
+                }
+                t += 1024;
+                if t > 15 * RATE as usize {
+                    break;
+                }
+            }
+            assert!(started2, "{kind:?} : le suivant ne démarre pas");
+            assert!(m.max_silent_run < RATE as usize, "{kind:?} : silence de {} trames", m.max_silent_run);
+        }
+    }
+
+    #[test]
+    fn tempos_cales_puis_retour_au_tempo_d_origine() {
+        let mut m = Mixer::new(4000);
+        m.set_next(Some(tone(1, 10.0, Some(126.0))));
+        let mut buf = vec![0.0; 2];
+        let mut during = None;
+        for i in 0..(40 * RATE as usize) {
+            if m.current_id() == Some(1) && !m.has_next() {
+                m.set_next(Some(tone(2, 60.0, Some(120.0))));
+            }
+            m.render(&mut buf);
+            while m.pop_event().is_some() {}
+            if during.is_none() && m.current_id() == Some(2) && i % 1000 == 0 {
+                during = Some(m.current_rate());
+            }
+        }
+        let d = during.expect("transition");
+        assert!((d - 126.0 / 120.0).abs() < 0.002, "pendant la transition : {d}");
+        assert!((m.current_rate() - 1.0).abs() < 1e-6, "retour au tempo d'origine : {}", m.current_rate());
+        // Écart trop grand : pas de calage.
+        let mut m = Mixer::new(2000);
+        m.set_next(Some(tone(1, 5.0, Some(140.0))));
+        for _ in 0..(12 * RATE as usize / 1024) {
+            if m.current_id() == Some(1) && !m.has_next() {
+                m.set_next(Some(tone(2, 30.0, Some(120.0))));
+            }
+            let mut b = vec![0.0; 2048];
+            m.render(&mut b);
+        }
+        assert_eq!(m.current_rate(), 1.0);
     }
 }

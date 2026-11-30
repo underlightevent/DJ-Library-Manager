@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Lock, LockOpen, Maximize2, Minimize2, Plus, Search, SkipForward, Square, X } from "lucide-react";
-import { continuousAdd, continuousFade, continuousMove, continuousRemove, continuousSkip, continuousStop, useContinuous } from "../core/continuous";
-import { libraryQuery, libraryRows, emptyQuery, type TrackRow } from "../core/library";
+import { continuousAdd, continuousFade, continuousMove, continuousOptions, continuousRemove, continuousSkip, continuousStop, useContinuous } from "../core/continuous";
+import { libraryRows, emptyQuery, type SortKey, type TrackRow } from "../core/library";
+import { useLibrary } from "../core/useLibrary";
+import { similarTracks, type Similar } from "../core/prep";
+import { TrackTable } from "./table/TrackTable";
+import { memo } from "react";
 import { formatDuration } from "../core/format";
 import { useAction } from "../core/keys";
 import { HelpTip } from "./HelpUi";
@@ -17,7 +21,55 @@ interface Props {
   onLockedChange: (v: boolean) => void;
   onStart: () => void;
   onToast: Toast;
+  /** Réglages (type de transition, calage des tempos), gardés et partagés. */
+  values: Record<string, string>;
+  onSettingChange: (k: string, v: string) => void;
+  keyNotation: "camelot" | "musical";
 }
+
+/** Toute la bibliothèque, pour ajouter un morceau à la file sans se tromper : la ligne survolée
+ * est surlignée ; « Lire ensuite », « Ajouter à la fin », ou double-clic (à la fin). */
+const ContLibrary = memo(function ContLibrary({ keyNotation, onAdd }: { keyNotation: "camelot" | "musical"; onAdd: (ids: number[], at: number | null) => void }) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const lib = useLibrary({ ...emptyQuery, search, sort });
+  const ids = lib.ids.filter((id) => sel.has(id));
+  return (
+    <section className="cont-library" aria-label={t("continuous.library")}>
+      <div className="sx-lib-bar">
+        <strong>{t("continuous.library")}</strong>
+        <label className="search sx-lib-search">
+          <Search size={14} aria-hidden />
+          <input value={search} placeholder={t("continuous.searchAdd")} aria-label={t("continuous.searchAdd")} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <span className="muted small">{t("continuous.libHint")}</span>
+        <span className="sx-spacer" />
+        <button className="btn btn-small" disabled={!ids.length} onClick={() => onAdd(ids, 0)}>{t("continuous.playNext")}{ids.length > 1 ? ` (${ids.length})` : ""}</button>
+        <button className="btn btn-small btn-primary" disabled={!ids.length} onClick={() => onAdd(ids, null)}>{t("continuous.addEnd")}{ids.length > 1 ? ` (${ids.length})` : ""}</button>
+      </div>
+      <div className="sx-lib-table">
+        <TrackTable
+          ids={lib.ids}
+          rows={lib.rows}
+          staleRows={lib.staleRows}
+          rowsVersion={lib.rowsVersion}
+          onNeedRows={lib.needRows}
+          sort={sort}
+          onSortChange={setSort}
+          selection={sel}
+          onSelectionChange={(x) => setSel(x)}
+          onActivate={(id) => onAdd([id], null)}
+          density="comfortable"
+          keyNotation={keyNotation}
+          columnsKey="table.columns.continuous"
+          dragFrom="continuous"
+        />
+      </div>
+    </section>
+  );
+});
 
 /** Écran Lecture continue (lot C2) : morceau en cours en grand, suivant, file, heure de fin. */
 export function ContinuousView(p: Props) {
@@ -25,8 +77,7 @@ export function ContinuousView(p: Props) {
   const s = useContinuous();
   const [rows, setRows] = useState<Map<number, TrackRow>>(new Map());
   const [full, setFull] = useState(false);
-  const [search, setSearch] = useState("");
-  const [found, setFound] = useState<TrackRow[]>([]);
+  const [sugg, setSugg] = useState<Similar[]>([]);
   const [fade, setFade] = useState(s.fadeMs / 1000);
   useEffect(() => setFade(s.fadeMs / 1000), [s.fadeMs]);
 
@@ -39,20 +90,34 @@ export function ContinuousView(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  // Recherche pour ajouter un morceau (mode plein écran surtout).
+  // Suggestions pour la suite du dernier morceau de la file.
+  const lastId = s.queue.length ? s.queue[s.queue.length - 1] : s.current;
   useEffect(() => {
-    if (!search.trim()) return setFound([]);
+    if (lastId == null) return setSugg([]);
     let alive = true;
-    const h = setTimeout(async () => {
-      const r = await libraryQuery({ ...emptyQuery, search });
-      const rs = await libraryRows(r.slice(0, 8));
-      if (alive) setFound(rs);
-    }, 200);
+    void similarTracks(lastId, 12)
+      .then((l) => alive && setSugg(l.filter((x) => x.id !== s.current && !s.queue.includes(x.id)).slice(0, 6)))
+      .catch(() => {});
     return () => {
       alive = false;
-      clearTimeout(h);
     };
-  }, [search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId]);
+  useEffect(() => {
+    const missing = sugg.map((x) => x.id).filter((id) => !rows.has(id));
+    if (missing.length) void libraryRows(missing).then((r) => setRows((m) => new Map([...m, ...r.map((x) => [x.id, x] as const)])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sugg]);
+  const kind = p.values.continuous_transition ?? s.kind ?? "fade";
+  const matchBpm = (p.values.continuous_match_bpm ?? (s.matchBpm ? "true" : "false")) !== "false";
+  const setOptions = (k: string, m: boolean) => {
+    p.onSettingChange("continuous_transition", k);
+    p.onSettingChange("continuous_match_bpm", m ? "true" : "false");
+    void continuousOptions(k, m);
+  };
+  const add = (ids: number[], at: number | null) =>
+    void continuousAdd(ids, at).then(() => p.onToast(at === 0 ? t("continuous.addedNext") : t("continuous.addedEnd")));
+
 
   const cur = s.current != null ? rows.get(s.current) : undefined;
   const next = s.queue[0] != null ? rows.get(s.queue[0]) : undefined;
@@ -90,6 +155,7 @@ export function ContinuousView(p: Props) {
   }
 
   return (
+    <div className="cont-wrap">
     <div className={`continuous${full ? " fullscreen" : ""}`}>
       <div className="cont-now">
         <div className="muted small">{t("continuous.now")}</div>
@@ -106,6 +172,7 @@ export function ContinuousView(p: Props) {
           {s.queue.length > 0 && !s.nextReady && <span className="muted small"> · {t("continuous.preparing")}</span>}
         </div>
         <div className="muted">{t("continuous.endAt", { time: endAt, count: s.queue.length })}</div>
+        {Math.abs(s.rate - 1) > 0.0005 && <div className="cont-rate small">{t("continuous.rateNow", { pct: ((s.rate - 1) * 100).toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</div>}
         <div className="cont-buttons">
           <button className="btn btn-big" onClick={skip} disabled={!s.nextReady || s.stopping}>
             <SkipForward size={20} aria-hidden /> {t("continuous.skip")}
@@ -124,21 +191,6 @@ export function ContinuousView(p: Props) {
       </div>
 
       <div className="cont-side">
-        <label className="search cont-search">
-          <Search size={14} aria-hidden />
-          <input value={search} placeholder={t("continuous.searchAdd")} aria-label={t("continuous.searchAdd")} onChange={(e) => setSearch(e.target.value)} />
-        </label>
-        {found.length > 0 && (
-          <ul className="cont-found">
-            {found.map((r) => (
-              <li key={r.id}>
-                <span className="u-title">{name(r)}</span>
-                <button className="btn btn-small" onClick={() => void continuousAdd([r.id], 0).then(() => p.onToast(t("continuous.addedNext")))}>{t("continuous.playNext")}</button>
-                <button className="btn btn-small" onClick={() => void continuousAdd([r.id], null).then(() => p.onToast(t("continuous.addedEnd")))}>{t("continuous.addEnd")}</button>
-              </li>
-            ))}
-          </ul>
-        )}
         {!full && (
           <>
             <div className="cont-tools">
@@ -148,6 +200,17 @@ export function ContinuousView(p: Props) {
               <button className="btn btn-small" disabled={p.selection.length === 0} onClick={() => void continuousAdd(p.selection, null)}>
                 <Plus size={14} aria-hidden /> {t("continuous.selectionEnd", { count: p.selection.length })}
               </button>
+              <label className="small">
+                {t("continuous.transition")}
+                <select className="text-input" value={kind} onChange={(e) => setOptions(e.target.value, matchBpm)}>
+                  {["fade", "filter", "echo", "cut"].map((k) => (
+                    <option key={k} value={k}>{t(`continuous.kinds.${k}`)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="check-row small" title={t("continuous.matchBpmHint")}>
+                <input type="checkbox" checked={matchBpm} onChange={(e) => setOptions(kind, e.target.checked)} /> {t("continuous.matchBpm")}
+              </label>
               <label className="small">
                 {t("continuous.fade")} {fade} s
                 <input type="range" min={0} max={12} step={1} value={fade} onChange={(e) => setFade(Number(e.target.value))} onMouseUp={() => void continuousFade(fade * 1000)} onKeyUp={() => void continuousFade(fade * 1000)} />
@@ -175,6 +238,22 @@ export function ContinuousView(p: Props) {
                 );
               })}
             </ol>
+            {sugg.length > 0 && (
+              <div className="cont-sugg">
+                <h3>{t("continuous.suggestions")}</h3>
+                {sugg.map((x) => (
+                  <div key={x.id} className="cont-sugg-row">
+                    <span className="u-title">{name(rows.get(x.id))}</span>
+                    <span className="muted small tabular">
+                      {x.keyCompat ? t(`continuous.keyCompat.${x.keyCompat}`, { defaultValue: x.keyCompat }) : ""}
+                      {x.bpmDiff != null ? ` · ${x.bpmDiff > 0 ? "+" : ""}${x.bpmDiff.toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % BPM` : ""}
+                    </span>
+                    <button className="btn btn-small" onClick={() => add([x.id], 0)}>{t("continuous.playNext")}</button>
+                    <button className="btn btn-small" onClick={() => add([x.id], null)}>{t("continuous.addEnd")}</button>
+                  </div>
+                ))}
+              </div>
+            )}
             {s.skipped.length > 0 && (
               <details>
                 <summary className="small">{t("continuous.skippedList", { count: s.skipped.length })}</summary>
@@ -190,6 +269,8 @@ export function ContinuousView(p: Props) {
           </>
         )}
       </div>
+    </div>
+    {!full && <ContLibrary keyNotation={p.keyNotation} onAdd={add} />}
     </div>
   );
 }

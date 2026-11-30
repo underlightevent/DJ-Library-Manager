@@ -14,6 +14,11 @@ export interface ContinuousStatus {
   positionMs: number;
   durationMs: number;
   fadeMs: number;
+  /** « fade », « filter », « echo », « cut ». */
+  kind: string;
+  matchBpm: boolean;
+  /** Vitesse du morceau en cours (1 = tempo d'origine, autre pendant un calage). */
+  rate: number;
   skipped: [number, string][];
   output: string;
   stopping: boolean;
@@ -28,6 +33,9 @@ export const idleStatus: ContinuousStatus = {
   positionMs: 0,
   durationMs: 0,
   fadeMs: 6000,
+  kind: "fade",
+  matchBpm: true,
+  rate: 1,
   skipped: [],
   output: "",
   stopping: false,
@@ -87,6 +95,12 @@ export async function continuousStop(): Promise<void> {
 export async function continuousFade(ms: number): Promise<void> {
   if (!inTauri) return;
   return invoke("continuous_fade", { ms });
+}
+
+/** Type de transition et calage des tempos. */
+export async function continuousOptions(kind: string, matchBpm: boolean): Promise<void> {
+  if (!inTauri) return;
+  return invoke("continuous_options", { kind, matchBpm });
 }
 
 export async function audioOutputs(): Promise<string[]> {

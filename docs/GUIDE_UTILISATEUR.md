@@ -296,7 +296,7 @@ Dans **Réglages › Mes logiciels DJ**, cochez ceux que vous utilisez. Ils sont
 
 ## Sets
 
-L'écran **Sets** prépare l'ordre d'une soirée.
+L'écran **Sets** prépare l'ordre d'une soirée. Il a deux onglets : **Mes sets** (construire un set à la main, ci-dessous) et **Générer une set list** (le générateur automatique, voir plus bas).
 1. Sélectionnez des morceaux dans la bibliothèque (facultatif), puis dans **Sets** tapez un nom et **Créer** : les morceaux sélectionnés y sont ajoutés. Vous pouvez aussi glisser des morceaux du tableau sur **Sets** dans la barre latérale.
 2. Pour chaque enchaînement, la colonne **Enchaînement** indique la compatibilité de tonalité (roue Camelot) : **=** même tonalité, **±1** voisine, **A↔B** relative, **+2** montée d'énergie (vert ou orange) ; **✕** risque de sonner faux (rouge). L'écart de BPM est en %.
 3. Cliquez sur un morceau : les **suggestions** en dessous montrent ce qui s'enchaîne bien après lui (tonalité compatible, BPM proche, même genre en priorité). **Ajouter** le met à la fin du set.
@@ -473,6 +473,12 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 
 **Platines** : titre, BPM d'origine → BPM actuel, tonalité et compatibilité avec l'autre platine, temps écoulé et restant ; forme d'onde générale (vert : point d'entrée, rouge : point de sortie, jaune : cue) et, en dessous, les deux formes d'onde **zoomées, alignées l'une sous l'autre**, avec les temps et les numéros de mesure. Commandes : lecture / pause, CUE, poser cue, **SYNC** (même tempo, temps alignés), tempo ±8, ±16 ou ±50 %, **verrouillage de tonalité** (cadenas, activé par défaut : le tempo change sans changer la tonalité ; quelques secondes de calcul après un changement), petits décalages de ±10 ms, sauts de 1, 4, 16 ou 32 temps, boucles de 1 à 32 temps calées sur la grille.
 
+**Recaler à l'oreille** (ligne « Recaler ») : si un morceau est lancé un peu à côté de l'autre, maintenez **Ralentir** ou **Accélérer** pendant qu'il joue : il ralentit ou accélère de 2 % (6 % en tenant Maj) tant que vous appuyez, puis reprend son tempo dès que vous relâchez. Les boutons −10 ms / +10 ms décalent d'un coup.
+
+**BPM à la main** (ligne « BPM ») : −0,1 / +0,1, ou tapez le BPM voulu puis Entrée ; **Origine** revient au BPM d'origine.
+
+**Analyse automatique** : si un morceau chargé n'a ni BPM ni tonalité, l'application les analyse aussitôt (« analyse… » s'affiche quelques secondes), puis les montre. Le résultat est gardé pour la suite ; le fichier n'est jamais modifié.
+
 **Grilles et repères** : ceux du XML Rekordbox importé (grilles de temps, repères mémoire, fondus). Sans grille Rekordbox, elle vient du BPM du tag et se cale à la main : **Premier temps ici**, décalage ±10 ms, **Tap tempo**. Cette grille reste dans l'application (jamais envoyée à Rekordbox). Sans BPM, la synchronisation est désactivée.
 
 **Table de mixage** (boutons rotatifs comme dans Remaster : glisser vers le haut ou le bas, molette, Maj pour un réglage fin, double-clic pour revenir au neutre ; valeurs en dB) : par platine, gain, égaliseur 3 bandes avec coupure totale (KILL), filtre passe-bas / passe-haut sur un seul bouton, fader ; crossfader (courbe douce ou sèche), volume général avec limiteur, vumètres. Pré-écoute au casque (icône casque) si une sortie casque est choisie (Réglages › Lecture continue). Si la lecture continue est active, le Studio ne joue que sur la sortie casque, ou refuse de jouer et l'explique.
@@ -487,7 +493,7 @@ Raccourcis (modifiables) : Q / P lecture A / B, S synchroniser B, Ctrl+Entrée p
 
 ## Générateur de set list
 
-**Set list** (barre latérale) construit automatiquement une set list de 15 minutes à 10 heures. Les morceaux sont choisis et ordonnés selon le **tempo (BPM)** et la **tonalité** (roue Camelot), pour des enchaînements cohérents, en suivant le **rythme de la soirée**. Vous ajustez ensuite le résultat. (Le bouton « Générer un set » de l'écran Sets reste disponible pour une proposition rapide.)
+**Sets › Générer une set list** construit automatiquement une set list de 15 minutes à 10 heures. Les morceaux sont choisis et ordonnés selon le **tempo (BPM)** et la **tonalité** (roue Camelot), pour des enchaînements cohérents, en suivant le **rythme de la soirée**. Vous ajustez ensuite le résultat. (Le bouton « Générer un set » de l'écran Sets reste disponible pour une proposition rapide.)
 
 **Critères** (colonne de gauche ; ils sont retenus d'une fois sur l'autre) :
 - **Durée** (par pas de 5 minutes) et **heure de début** facultative : chaque morceau affiche alors son heure de passage.
@@ -516,13 +522,17 @@ Résultat : un tableau avec, pour chaque morceau, son **statut** (Déjà dans ta
 
 ## Lecture continue
 
-Pour couvrir une panne ou un changement de matériel sans casser la soirée : l'application lit une file de morceaux **sans interruption**, avec un **fondu** entre chaque. Ce n'est pas un mix calé sur les temps.
+Pour couvrir une panne ou un changement de matériel sans casser la soirée : l'application lit une file de morceaux **sans interruption**, avec une **transition** entre chaque. Ce n'est pas un mix calé au temps près, mais les tempos peuvent être rapprochés pendant la transition.
 
 **Lancer.** Sélectionnez des morceaux (dans la bibliothèque, une playlist, un set ou une set list) puis **… › Lancer en lecture continue** (sans sélection : toute la liste affichée). L'écran **Lecture continue** (barre latérale) s'ouvre :
 - le morceau en cours en grand, sa barre de temps et le temps restant ; le **suivant** ; l'**heure de fin prévue** (« Fin prévue à 23 h 42 ») ;
 - la file **À venir** : ↑ ↓ pour réordonner, × pour retirer (le morceau en cours ne se retire pas ; le suivant, déjà prêt, est marqué « prêt ») ;
-- **Sélection ensuite** / **Sélection à la fin** : ajoute les morceaux sélectionnés ; la case de recherche permet d'ajouter un morceau (**Lire ensuite** ou **Ajouter à la fin**) ;
-- **Fondu** : de 0 à 12 secondes (6 par défaut), à puissance constante.
+- **Sélection ensuite** / **Sélection à la fin** : ajoute les morceaux sélectionnés ;
+- **la bibliothèque entière**, en bas : cherchez, survolez (la ligne sous la souris est surlignée), sélectionnez puis **Lire ensuite** ou **Ajouter à la fin** ; un double-clic ajoute à la fin ;
+- **Idées pour la suite** : six morceaux qui vont bien après le dernier de la file (tonalité, écart de BPM), à ajouter en un clic ;
+- **Transition** : **Fondu de volume** (l'un baisse, l'autre monte), **Filtre** (le sortant perd ses basses pendant que le suivant s'ouvre), **Écho sur le dernier temps** (le dernier temps part en écho, le suivant démarre net), **Coupure nette** ;
+- **Caler les BPM** (activé par défaut) : pendant la transition, le suivant prend le tempo du morceau qui se termine (si l'écart est de 8 % au plus), puis revient doucement à son tempo d'origine ; « Tempo calé : +2,4 % » s'affiche pendant ce temps ;
+- **Fondu** : durée de la transition, de 0 à 12 secondes (6 par défaut). Ces réglages sont aussi dans Réglages › Lecture continue.
 - **Plein écran** (bouton ⤢ ou **Ctrl+Maj+F**) : grands caractères sur fond sombre, gros boutons **Passer** et **Arrêter**, recherche pour ajouter.
 
 **Ce que fait l'application pour vous.**

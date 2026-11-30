@@ -3138,6 +3138,33 @@
       "default": "Sortie par défaut du système",
       "none": "Aucune",
       "phonesHint": "Pendant la lecture continue, le lecteur, les extraits et le Studio ne passent jamais dans la salle : ils jouent sur la sortie casque si elle est choisie (carte son à 4 sorties ou second périphérique), sinon ils sont bloqués."
+    },
+    "library": "Bibliothèque",
+    "libHint": "Survolez pour repérer la ligne · double-clic = ajouter à la fin",
+    "transition": "Transition",
+    "kinds": {
+      "fade": "Fondu de volume",
+      "filter": "Filtre (balayage)",
+      "echo": "Écho sur le dernier temps",
+      "cut": "Coupure nette"
+    },
+    "kindsHint": {
+      "fade": "Le morceau sortant baisse pendant que le suivant monte, sur la durée du fondu.",
+      "filter": "Le sortant perd ses basses (filtre qui monte) pendant que le suivant s'ouvre peu à peu.",
+      "echo": "Le dernier temps du sortant part en écho, puis le suivant démarre net, à plein volume.",
+      "cut": "Passage sec d'un morceau à l'autre, sans fondu."
+    },
+    "matchBpm": "Caler les BPM",
+    "matchBpmHint": "Caler les tempos pendant la transition (si l'écart est de 8 % au plus), puis revenir doucement au tempo d'origine une fois le morceau sortant terminé",
+    "rateNow": "Tempo calé : {{pct}} % (retour progressif au tempo d'origine)",
+    "suggestions": "Idées pour la suite",
+    "keyCompat": {
+      "same": "même ton",
+      "adjacent": "ton voisin",
+      "relative": "relatif",
+      "energy": "+2 énergie",
+      "clash": "ton faux",
+      "unknown": "ton ?"
     }
   },
   "natural": {
@@ -3412,6 +3439,27 @@
     "steps": "Étapes de la transition",
     "step1": "Chargez un morceau sur chaque platine",
     "step1Done": "Morceaux chargés",
-    "saveShort": "Sauvegarder"
+    "saveShort": "Sauvegarder",
+    "analyzing": "analyse…",
+    "fromAnalysis": "BPM et tonalité trouvés par l'analyse",
+    "bpmMinus": "Baisser le BPM de 0,1",
+    "bpmPlus": "Monter le BPM de 0,1",
+    "bpmType": "Tapez le BPM voulu, puis Entrée",
+    "bpmReset": "Revenir au BPM d'origine",
+    "bpmOrig": "Origine",
+    "realign": "Recaler",
+    "slow": "Ralentir",
+    "fast": "Accélérer",
+    "slowHint": "Maintenir appuyé : la platine ralentit un peu pour se recaler sur l'autre (Maj : plus fort)",
+    "fastHint": "Maintenir appuyé : la platine accélère un peu pour se recaler sur l'autre (Maj : plus fort)"
+  },
+  "setsHub": {
+    "title": "Sets",
+    "sets": "Mes sets",
+    "setlist": "Générer une set list",
+    "hint": {
+      "sets": "Construisez un set à la main : ordre, compatibilité de tonalité et de BPM, suggestions.",
+      "setlist": "Laissez l'application proposer un set selon vos critères, puis enregistrez-le dans « Mes sets »."
+    }
   }
 }

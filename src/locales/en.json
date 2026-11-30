@@ -3138,6 +3138,33 @@
       "default": "System default output",
       "none": "None",
       "phonesHint": "During continuous play, the player, previews and the Studio never play in the room: they use the headphone output if one is chosen (4-output sound card or second device), otherwise they are blocked."
+    },
+    "library": "Library",
+    "libHint": "Hover to spot the row · double-click = add at the end",
+    "transition": "Transition",
+    "kinds": {
+      "fade": "Volume fade",
+      "filter": "Filter sweep",
+      "echo": "Echo on the last beat",
+      "cut": "Hard cut"
+    },
+    "kindsHint": {
+      "fade": "The outgoing track goes down while the next one comes up, over the fade length.",
+      "filter": "The outgoing track loses its bass (rising filter) while the next one opens up gradually.",
+      "echo": "The last beat of the outgoing track echoes out, then the next one starts cleanly at full volume.",
+      "cut": "Straight switch from one track to the next, no fade."
+    },
+    "matchBpm": "Match BPM",
+    "matchBpmHint": "Match tempos during the transition (if the gap is 8 % or less), then slowly return to the original tempo once the outgoing track has ended",
+    "rateNow": "Tempo matched: {{pct}} % (slowly returning to the original tempo)",
+    "suggestions": "Ideas for what's next",
+    "keyCompat": {
+      "same": "same key",
+      "adjacent": "next key",
+      "relative": "relative",
+      "energy": "+2 energy",
+      "clash": "key clash",
+      "unknown": "key ?"
     }
   },
   "natural": {
@@ -3412,6 +3439,27 @@
     "steps": "Transition steps",
     "step1": "Load a track on each deck",
     "step1Done": "Tracks loaded",
-    "saveShort": "Save"
+    "saveShort": "Save",
+    "analyzing": "analysing…",
+    "fromAnalysis": "BPM and key found by analysis",
+    "bpmMinus": "Lower BPM by 0.1",
+    "bpmPlus": "Raise BPM by 0.1",
+    "bpmType": "Type the BPM you want, then Enter",
+    "bpmReset": "Back to the original BPM",
+    "bpmOrig": "Original",
+    "realign": "Realign",
+    "slow": "Slow down",
+    "fast": "Speed up",
+    "slowHint": "Hold: the deck slows down slightly to realign with the other (Shift: stronger)",
+    "fastHint": "Hold: the deck speeds up slightly to realign with the other (Shift: stronger)"
+  },
+  "setsHub": {
+    "title": "Sets",
+    "sets": "My sets",
+    "setlist": "Generate a set list",
+    "hint": {
+      "sets": "Build a set by hand: order, key and BPM compatibility, suggestions.",
+      "setlist": "Let the app suggest a set from your criteria, then save it to “My sets”."
+    }
   }
 }

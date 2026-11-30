@@ -271,4 +271,5 @@ export const VERSION_TOUR: Record<string, string> = {
   "0.9.24": "setlist",
   "0.9.25": "studio",
   "0.9.26": "help",
+  "0.9.28": "continuous",
 };

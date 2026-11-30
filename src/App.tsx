@@ -1127,7 +1127,7 @@ export default function App() {
 
   return (
     <div className={`app ${platformClass} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
-      <Sidebar current={view} onSelect={setView} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount, settings: genreProps }}
+      <Sidebar current={view === "setlist" ? "sets" : view} onSelect={setView} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount, settings: genreProps }}
         onDropTracks={(ids) => setPlaylistDialog(ids)} />
       <TopBar
         onSearchOnline={() => void searchOnline()}
@@ -1288,19 +1288,33 @@ export default function App() {
             />
           ) : view === "studio" ? (
             <StudioView pair={studioPair} selection={orderedSelection()} keyNotation={keyNotation} onToast={toast.show} />
-          ) : view === "setlist" ? (
-            <SetlistView
-              selection={orderedSelection()}
-              keyNotation={keyNotation}
-              onPlay={(id) => void playTrack(id)}
-              onContinuous={(ids) => void continuousStart(ids).then(() => setView("continuous"))}
-              onExport={(ids) => setExportIds(ids)}
-              onTestTransition={(a, b) => {
-                setStudioPair([a, b]);
-                setView("studio");
-              }}
-              onToast={toast.show}
-            />
+          ) : view === "sets" || view === "setlist" ? (
+            <div className="sets-hub">
+              <div className="segmented sets-hub-tabs" role="tablist" aria-label={t("setsHub.title")}>
+                {(["sets", "setlist"] as const).map((k) => (
+                  <button key={k} role="tab" aria-pressed={view === k} aria-selected={view === k} onClick={() => setView(k)}>
+                    {t(`setsHub.${k}`)}
+                  </button>
+                ))}
+                <span className="muted small">{t(`setsHub.hint.${view}`)}</span>
+              </div>
+              {view === "setlist" ? (
+                <SetlistView
+                  selection={orderedSelection()}
+                  keyNotation={keyNotation}
+                  onPlay={(id) => void playTrack(id)}
+                  onContinuous={(ids) => void continuousStart(ids).then(() => setView("continuous"))}
+                  onExport={(ids) => setExportIds(ids)}
+                  onTestTransition={(a, b) => {
+                    setStudioPair([a, b]);
+                    setView("studio");
+                  }}
+                  onToast={toast.show}
+                />
+                  ) : (
+                <SetsView pool={lib.ids} selection={selectedIdList} keyNotation={keyNotation} values={settingsValues} onPlay={(id) => void playTrack(id)} onToast={toast.show} />
+              )}
+            </div>
           ) : view === "continuous" ? (
             <ContinuousView
               selection={orderedSelection()}
@@ -1308,9 +1322,10 @@ export default function App() {
               onLockedChange={(v) => changeSetting("continuous_locked", v ? "true" : "false")}
               onStart={() => void startContinuous()}
               onToast={toast.show}
+              values={settingsValues}
+              onSettingChange={changeSetting}
+              keyNotation={keyNotation}
             />
-          ) : view === "sets" ? (
-            <SetsView pool={lib.ids} selection={selectedIdList} keyNotation={keyNotation} values={settingsValues} onPlay={(id) => void playTrack(id)} onToast={toast.show} />
           ) : view === "remaster" ? (
             <RemasterView
               selection={selectedIdList}
@@ -1406,7 +1421,7 @@ export default function App() {
             />
           )}
         </main>
-        {detailOpen && view !== "studio" && (
+        {detailOpen && view !== "studio" && view !== "continuous" && (
           <DetailPanel
             selected={selectedRows}
             selectionSize={selection.size}

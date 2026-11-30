@@ -37,6 +37,8 @@ pub struct Track {
     pub fade_in: Option<f64>,
     pub fade_out: Option<f64>,
     pub memory: Vec<f64>,
+    /// Tonalité (tag, sinon analyse).
+    pub key: Option<String>,
 }
 
 impl Track {
@@ -193,6 +195,9 @@ pub struct Deck {
     pub cue: f64,
     /// Boucle (secondes du morceau).
     pub looping: Option<(f64, f64)>,
+    /// Recalage en direct : la platine va un peu plus vite (> 0) ou moins vite (< 0) tant
+    /// que le bouton est appuyé.
+    pub bend: f64,
     pub ch: Channel,
     pub pfl: bool,
     lo: Biquad,
@@ -214,6 +219,7 @@ impl Default for Deck {
             playing: false,
             cue: 0.0,
             looping: None,
+            bend: 0.0,
             ch: Channel::default(),
             pfl: false,
             lo: Biquad::lowpass(250.0, 0.707),
@@ -265,7 +271,7 @@ impl Deck {
         let get = |i: usize, c: usize| s.get(i * 2 + c).copied().unwrap_or(0.0);
         let mut l = get(i0, 0) + (get(i0 + 1, 0) - get(i0, 0)) * f;
         let mut r = get(i0, 1) + (get(i0 + 1, 1) - get(i0, 1)) * f;
-        self.pos += self.tempo / R;
+        self.pos += self.tempo * (1.0 + self.bend) / R;
         if let Some((a, b)) = self.looping {
             if self.pos >= b {
                 self.pos = a + (self.pos - b);
@@ -543,7 +549,7 @@ mod tests {
             }
             t += beat;
         }
-        Track { id: 1, src: Arc::new(v), grid: Some(Grid { start: offset, bpm, source: 0 }), start: 0, end: n, fade_in: None, fade_out: None, memory: vec![] }
+        Track { id: 1, src: Arc::new(v), grid: Some(Grid { start: offset, bpm, source: 0 }), start: 0, end: n, fade_in: None, fade_out: None, memory: vec![], key: None }
     }
 
     #[test]

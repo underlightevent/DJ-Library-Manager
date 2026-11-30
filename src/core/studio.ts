@@ -22,10 +22,16 @@ export interface DeckState {
   cue: number;
   looping: [number, number] | null;
   grid: { start: number; bpm: number } | null;
-  gridSource: "rekordbox" | "manual" | "tag" | "none" | null;
+  gridSource: "rekordbox" | "manual" | "tag" | "analysis" | "none" | null;
   ch: Channel;
   pfl: boolean;
   stretching: boolean;
+  /** Analyse automatique du BPM et de la tonalité en cours. */
+  analyzing: boolean;
+  /** Tonalité (tag, sinon analyse). */
+  key: string | null;
+  /** Recalage en direct en cours (−0,08 à +0,08). */
+  bend: number;
   exit: number | null;
   entry: number | null;
 }
@@ -56,7 +62,7 @@ export interface TransitionInfo {
 }
 
 const ch: Channel = { gain: 1, low: 1, mid: 1, high: 1, filter: 0, fader: 1 };
-const deck = (id: number | null): DeckState => ({ id, pos: 32, duration: 360, bpmOrig: 124, bpm: 124, tempo: 1, keylock: true, playing: false, cue: 0, looping: null, grid: { start: 0.1, bpm: 124 }, gridSource: "tag", ch, pfl: false, stretching: false, exit: 300, entry: 0.1 });
+const deck = (id: number | null): DeckState => ({ id, pos: 32, duration: 360, bpmOrig: 124, bpm: 124, tempo: 1, keylock: true, playing: false, cue: 0, looping: null, grid: { start: 0.1, bpm: 124 }, gridSource: "tag", ch, pfl: false, stretching: false, analyzing: false, key: "Am", bend: 0, exit: 300, entry: 0.1 });
 let demo: StudioState = { a: deck(null), b: deck(null), xfader: 0, sharp: false, master: 0.9, vu: [0, 0, 0], recording: false, gestures: 0, armed: false, canCue: false, prepared: false };
 
 export async function studioState(): Promise<StudioState> {

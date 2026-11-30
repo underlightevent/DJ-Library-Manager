@@ -305,6 +305,12 @@ fn continuous_fade(state: State<'_, AppState>, ms: u32) -> Result<(), AppError> 
 }
 
 #[tauri::command]
+fn continuous_options(state: State<'_, AppState>, kind: String, match_bpm: bool) -> Result<(), AppError> {
+    let kind = if ["fade", "filter", "echo", "cut"].contains(&kind.as_str()) { kind } else { "fade".into() };
+    state.continuous()?.set_options(kind, match_bpm)
+}
+
+#[tauri::command]
 fn continuous_status(state: State<'_, AppState>) -> Result<audio::queue::QueueStatus, AppError> {
     Ok(state.continuous()?.status())
 }
@@ -2341,6 +2347,7 @@ pub fn run() {
             continuous_stop,
             continuous_fade,
             continuous_status,
+            continuous_options,
             audio_outputs,
             audio_set_headphone,
             app_quit_confirmed,

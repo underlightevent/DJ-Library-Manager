@@ -135,6 +135,10 @@ pub struct DeckState {
     pub pfl: bool,
     /// Calcul du tempo en cours (tonalité gardée).
     pub stretching: bool,
+    /// Analyse du BPM et de la tonalité en cours (chargement d'un morceau sans ces valeurs).
+    pub analyzing: bool,
+    pub key: Option<String>,
+    pub bend: f64,
     pub exit: Option<f64>,
     pub entry: Option<f64>,
 }
@@ -164,6 +168,7 @@ pub struct Studio {
     gen: [AtomicU64; 2],
     stretching: [Arc<Mutex<bool>>; 2],
     grid_src: Mutex<[Option<String>; 2]>,
+    analyzing: [std::sync::atomic::AtomicBool; 2],
     prepared: Mutex<Option<Prepared>>,
 }
 
@@ -181,6 +186,7 @@ impl Studio {
             gen: [AtomicU64::new(0), AtomicU64::new(0)],
             stretching: [Arc::new(Mutex::new(false)), Arc::new(Mutex::new(false))],
             grid_src: Mutex::new([None, None]),
+            analyzing: [std::sync::atomic::AtomicBool::new(false), std::sync::atomic::AtomicBool::new(false)],
             prepared: Mutex::new(None),
         })
     }
@@ -233,7 +239,7 @@ impl Studio {
 
     /// Charge un morceau : son en mémoire, grille (Rekordbox, sinon grille réglée à la main,
     /// sinon BPM du tag à caler), repères.
-    pub fn load(&self, deck: char, id: i64) -> Result<(), AppError> {
+    pub fn load(self: &Arc<Self>, deck: char, id: i64) -> Result<(), AppError> {
         let conn = crate::db::open_worker(self.lib.db_path())?;
         let rows = crate::library::query::rows(&conn, &[id], &self.lib.mounts())?;
         let row = rows.first().ok_or_else(|| AppError::InvalidSetting("morceau inconnu".into()))?;
@@ -241,15 +247,23 @@ impl Studio {
         let p = super::continuous::prepare(id, std::path::Path::new(&path), 1.0, None, None).map_err(AppError::InvalidSetting)?;
         let cues = crate::rekordbox::cues(&conn, id);
         let manual: Option<(f64, f64)> = conn.query_row("SELECT start, bpm FROM studio_grids WHERE track_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        // Analyse déjà faite (écran Analyser, ou chargement précédent dans le Studio).
+        let analysis: Option<(Option<f64>, Option<String>)> = conn
+            .query_row("SELECT bpm, musical_key FROM analysis WHERE track_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let (a_bpm, a_key) = analysis.clone().unwrap_or((None, None));
         let (grid, src) = if let Some(t) = cues.as_ref().and_then(|(t, _)| t.first()) {
             (Some(Grid { start: t.start, bpm: t.bpm, source: 0 }), "rekordbox")
         } else if let Some((s, b)) = manual {
             (Some(Grid { start: s, bpm: b, source: 1 }), "manual")
         } else if let Some(b) = row.bpm.filter(|b| *b > 0.0) {
             (Some(Grid { start: p.start as f64 / RATE as f64, bpm: b, source: 2 }), "tag")
+        } else if let Some(b) = a_bpm.filter(|b| *b > 0.0) {
+            (Some(Grid { start: p.start as f64 / RATE as f64, bpm: b, source: 2 }), "analysis")
         } else {
             (None, "none")
         };
+        let key = row.key.clone().filter(|k| !k.is_empty()).or(a_key);
         let marks = cues.map(|c| c.1).unwrap_or_default();
         let t = Track {
             id,
@@ -260,12 +274,54 @@ impl Studio {
             fade_in: marks.iter().find(|m| m.kind == 1).map(|m| m.start),
             fade_out: marks.iter().find(|m| m.kind == 2).map(|m| m.start),
             memory: marks.iter().filter(|m| m.kind == 0 && m.num < 0).map(|m| m.start).collect(),
+            key: key.clone(),
         };
+        let needs = (grid.is_none() || key.is_none()) && analysis.is_none();
+        let start = p.start;
         if let Ok(mut g) = self.grid_src.lock() {
             g[Self::idx(deck)] = Some(src.into());
         }
         self.gen[Self::idx(deck)].fetch_add(1, Ordering::Relaxed);
         self.desk.lock().map_err(|_| AppError::Poisoned)?.deck(deck).load(t);
+        // BPM ou tonalité inconnus : analyse automatique en tâche de fond. Le résultat est
+        // affiché et gardé dans l'application (rien n'est écrit dans le fichier).
+        if needs {
+            let i = Self::idx(deck);
+            self.analyzing[i].store(true, Ordering::Relaxed);
+            let me = self.clone();
+            std::thread::spawn(move || {
+                let a = crate::djtools::analysis::analyze(std::path::Path::new(&path));
+                if let Ok(a) = &a {
+                    if let Ok(c) = crate::db::open_worker(me.lib.db_path()) {
+                        let _ = c.execute(
+                            "INSERT INTO analysis (track_id, size, mtime, bpm, musical_key, energy)
+                             SELECT id, size, mtime, ?2, ?3, ?4 FROM tracks WHERE id = ?1
+                             ON CONFLICT(track_id) DO UPDATE SET bpm = excluded.bpm, musical_key = excluded.musical_key, energy = excluded.energy, analyzed_at = unixepoch()",
+                            rusqlite::params![id, a.bpm, a.key, a.energy],
+                        );
+                    }
+                    if let Ok(mut d) = me.desk.lock() {
+                        let dk = d.deck(deck);
+                        if let Some(t) = dk.track.as_mut().filter(|t| t.id == id) {
+                            if t.grid.is_none() {
+                                if let Some(b) = a.bpm.filter(|b| *b > 0.0) {
+                                    t.grid = Some(Grid { start: start as f64 / RATE as f64, bpm: b, source: 2 });
+                                    if let Ok(mut g) = me.grid_src.lock() {
+                                        g[i] = Some("analysis".into());
+                                    }
+                                }
+                            }
+                            if t.key.is_none() {
+                                t.key = a.key.clone();
+                            }
+                        }
+                    }
+                } else if let Err(e) = &a {
+                    log::info!("Studio : analyse impossible ({e})");
+                }
+                me.analyzing[i].store(false, Ordering::Relaxed);
+            });
+        }
         Ok(())
     }
 
@@ -350,6 +406,8 @@ impl Studio {
                     restretch = true;
                 }
                 "pfl" => dk.pfl = value.unwrap_or(0.0) > 0.5,
+                // Recalage en direct : ±1 à ±8 % tant que le bouton est appuyé, 0 au relâché.
+                "bend" => dk.bend = value.unwrap_or(0.0).clamp(-0.08, 0.08),
                 "sync" => {
                     if !d.sync(deck) {
                         return Err(AppError::InvalidSetting("no_bpm".into()));
@@ -412,6 +470,7 @@ impl Studio {
     pub fn state(&self) -> StudioState {
         let gs = self.grid_src.lock().map(|g| g.clone()).unwrap_or_default();
         let stretching = [self.stretching[0].lock().map(|b| *b).unwrap_or(false), self.stretching[1].lock().map(|b| *b).unwrap_or(false)];
+        let analyzing = [self.analyzing[0].load(Ordering::Relaxed), self.analyzing[1].load(Ordering::Relaxed)];
         let can_cue = super::route::secondary_output().map(|o| o.is_none()).unwrap_or(false)
             && crate::db::open_worker(self.lib.db_path()).ok().and_then(|c| setting(&c, "audio_headphone_output")).is_some();
         let prepared = self.prepared.lock().map(|p| p.is_some()).unwrap_or(false);
@@ -436,6 +495,9 @@ impl Studio {
             ch: dk.ch,
             pfl: dk.pfl,
             stretching: stretching[i],
+            analyzing: analyzing[i],
+            key: dk.track.as_ref().and_then(|t| t.key.clone()),
+            bend: dk.bend,
             exit: dk.track.as_ref().map(|t| t.exit_point()),
             entry: dk.track.as_ref().map(|t| t.entry_point()),
         };
@@ -569,7 +631,7 @@ mod tests {
             }
             t += beat;
         }
-        Track { id: 1, src: Arc::new(v), grid: Some(Grid { start: 0.1, bpm, source: 0 }), start: 0, end: n, fade_in: None, fade_out: Some(30.0), memory: vec![] }
+        Track { id: 1, src: Arc::new(v), grid: Some(Grid { start: 0.1, bpm, source: 0 }), start: 0, end: n, fade_in: None, fade_out: Some(30.0), memory: vec![], key: None }
     }
 
     #[test]

@@ -27,6 +27,8 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     ("continuous_locked", &["true", "false"], "true"),
     ("continuous_fallback", &["true", "false"], "true"),
     ("continuous_target", &["-6", "-7", "-8", "-9", "-10", "-11", "-12", "-14"], "-9"),
+    ("continuous_transition", &["fade", "filter", "echo", "cut"], "fade"),
+    ("continuous_match_bpm", &["true", "false"], "true"),
     // Phase 8 : export XML vers Rekordbox (repères et étiquettes), dossier surveillé.
     ("rb_export_cues", &["off", "memory", "memory_hot"], "off"),
     ("rb_export_tags_comment", &["true", "false"], "false"),

@@ -207,12 +207,12 @@ function MixKnob({ label, lin, min, onChange, kill }: { label: string; lin: numb
 }
 
 /** Platine : en-tête bien lisible, forme d'onde cliquable, commandes groupées. */
-function Deck({ which, d, at, row, other, peaks, keyNotation, canCue, onLoad, onToast }: {
+function Deck({ which, d, at, row, otherKey, peaks, keyNotation, canCue, onLoad, onToast }: {
   which: D;
   d: DeckState;
   at: number;
   row?: TrackRow;
-  other?: TrackRow;
+  otherKey?: string | null;
   peaks: number[];
   keyNotation: "camelot" | "musical";
   canCue: boolean;
@@ -229,8 +229,16 @@ function Deck({ which, d, at, row, other, peaks, keyNotation, canCue, onLoad, on
     void studioDeck(which, a, v).catch((e) =>
       onToast(isCoreError(e) && e.detail.includes("continuous_active") ? t("continuous.previewBlocked") : isCoreError(e) && e.detail.includes("no_bpm") ? t("studio.noBpm") : t("errors.internal"), undefined, "error"),
     );
-  const keyA = row?.key ? formatKey(row.key, "camelot") : null;
-  const compat = camelotCompat(keyA, other?.key ? formatKey(other.key, "camelot") : null);
+  const keyA = d.key ? formatKey(d.key, "camelot") : null;
+  const compat = camelotCompat(keyA, otherKey ? formatKey(otherKey, "camelot") : null);
+  const [bpmText, setBpmText] = useState<string | null>(null);
+  const setBpm = (v: number) => d.bpmOrig && v > 0 && cmd("tempo", Math.max(0.5, Math.min(1.5, v / d.bpmOrig)));
+  // Recalage en direct : tant que le bouton est appuyé (Maj : plus fort).
+  const bendDown = (sign: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    cmd("bend", sign * (e.shiftKey ? 0.06 : 0.02));
+  };
+  const bendUp = () => d.bend !== 0 && cmd("bend", 0);
   const pct = (d.tempo - 1) * 100;
   const tap = () => {
     const now = performance.now();
@@ -251,12 +259,13 @@ function Deck({ which, d, at, row, other, peaks, keyNotation, canCue, onLoad, on
           <div className="sx-artist">{row ? `${row.mainArtist ?? ""}${row.version ? ` · ${row.version}` : ""}` : t("studio.dropHint")}</div>
         </div>
         <div className="sx-bpm">
-          <strong className="tabular">{d.bpm ? d.bpm.toFixed(1) : "—"}</strong>
+          <strong className="tabular">{d.bpm ? d.bpm.toFixed(1) : d.analyzing ? "…" : "—"}</strong>
           <span>BPM</span>
         </div>
       </header>
       <div className="sx-meta small">
-        <span className="sx-badge">{row?.key ? formatKey(row.key, keyNotation) : t("studio.noKey")}</span>
+        <span className="sx-badge">{d.key ? formatKey(d.key, keyNotation) : d.analyzing ? t("studio.analyzing") : t("studio.noKey")}</span>
+        {d.gridSource === "analysis" && <span className="muted">{t("studio.fromAnalysis")}</span>}
         <span className={`match-badge key-${compat}`}>{t(`setlist.keys.${compat}`)}</span>
         <span className="tabular">{formatDuration(d.pos * 1000)}</span>
         <span className="tabular muted">−{formatDuration(Math.max(0, d.duration - d.pos) * 1000)}</span>
@@ -293,8 +302,39 @@ function Deck({ which, d, at, row, other, peaks, keyNotation, canCue, onLoad, on
             <option key={r} value={r}>±{r} %</option>
           ))}
         </select>
-        <button className="sx-btn small" onClick={() => cmd("nudge", -0.01)} title={t("studio.nudge")}>◀</button>
-        <button className="sx-btn small" onClick={() => cmd("nudge", 0.01)} title={t("studio.nudge")}>▶</button>
+      </div>
+      <div className="sx-tempo">
+        <span className="sx-label">BPM</span>
+        <button className="sx-btn small" disabled={!d.bpm} onClick={() => d.bpm && setBpm(d.bpm - 0.1)} title={t("studio.bpmMinus")}>−0,1</button>
+        <input
+          className="text-input sx-bpm-input tabular"
+          inputMode="decimal"
+          disabled={!d.bpmOrig}
+          value={bpmText ?? (d.bpm ? d.bpm.toFixed(2) : "")}
+          placeholder="—"
+          aria-label={t("studio.bpmType")}
+          title={t("studio.bpmType")}
+          onFocus={(e) => setBpmText(e.target.value)}
+          onChange={(e) => setBpmText(e.target.value)}
+          onBlur={() => {
+            if (bpmText != null) setBpm(Number(bpmText.replace(",", ".")));
+            setBpmText(null);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        />
+        <button className="sx-btn small" disabled={!d.bpm} onClick={() => d.bpm && setBpm(d.bpm + 0.1)} title={t("studio.bpmPlus")}>+0,1</button>
+        <button className="sx-btn small" disabled={!d.bpmOrig} onClick={() => cmd("tempo", 1)} title={t("studio.bpmReset")}>{t("studio.bpmOrig")}</button>
+      </div>
+      <div className="sx-tempo sx-bend">
+        <span className="sx-label">{t("studio.realign")}</span>
+        <button className={`sx-btn${d.bend < 0 ? " on" : ""}`} disabled={!d.playing} onPointerDown={bendDown(-1)} onPointerUp={bendUp} onPointerCancel={bendUp} title={t("studio.slowHint")}>
+          ⏪ {t("studio.slow")}
+        </button>
+        <button className={`sx-btn${d.bend > 0 ? " on" : ""}`} disabled={!d.playing} onPointerDown={bendDown(1)} onPointerUp={bendUp} onPointerCancel={bendUp} title={t("studio.fastHint")}>
+          {t("studio.fast")} ⏩
+        </button>
+        <button className="sx-btn small" onClick={() => cmd("nudge", -0.01)} title={t("studio.nudge")}>−10 ms</button>
+        <button className="sx-btn small" onClick={() => cmd("nudge", 0.01)} title={t("studio.nudge")}>+10 ms</button>
       </div>
 
       <div className="sx-tabs">
@@ -523,7 +563,7 @@ export function StudioView({ pair, keyNotation, onToast }: { pair: [number, numb
   return (
     <div className="sx">
       <div className="sx-top">
-        <Deck which="a" d={s.a} at={at} row={ida != null ? rows.get(ida) : undefined} other={idb != null ? rows.get(idb) : undefined} peaks={peaks.a} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("a", id)} onToast={onToast} />
+        <Deck which="a" d={s.a} at={at} row={ida != null ? rows.get(ida) : undefined} otherKey={s.b.key} peaks={peaks.a} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("a", id)} onToast={onToast} />
         <div className="sx-mixer" aria-label={t("studio.mixer")}>
           <div className="sx-strips">
             {strip("a")}
@@ -542,7 +582,7 @@ export function StudioView({ pair, keyNotation, onToast }: { pair: [number, numb
             <input type="checkbox" checked={s.sharp} onChange={(e) => set("curve", e.target.checked ? 1 : 0)} /> {t("studio.sharp")}
           </label>
         </div>
-        <Deck which="b" d={s.b} at={at} row={idb != null ? rows.get(idb) : undefined} other={ida != null ? rows.get(ida) : undefined} peaks={peaks.b} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("b", id)} onToast={onToast} />
+        <Deck which="b" d={s.b} at={at} row={idb != null ? rows.get(idb) : undefined} otherKey={s.a.key} peaks={peaks.b} keyNotation={keyNotation} canCue={s.canCue} onLoad={(id) => void load("b", id)} onToast={onToast} />
       </div>
 
       <div className="sx-zooms">

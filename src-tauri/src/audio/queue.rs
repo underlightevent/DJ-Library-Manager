@@ -28,6 +28,11 @@ pub struct QueueStatus {
     pub position_ms: u64,
     pub duration_ms: u64,
     pub fade_ms: u32,
+    /// « fade », « filter », « echo », « cut ».
+    pub kind: String,
+    pub match_bpm: bool,
+    /// Vitesse de lecture du morceau en cours (1 = tempo d'origine ; autre pendant un calage).
+    pub rate: f64,
     /// Morceaux sautés (illisibles ou manquants) : identifiant et raison.
     pub skipped: Vec<(i64, String)>,
     /// Sortie principale utilisée.
@@ -43,6 +48,8 @@ enum Ctl {
     Skip,
     Stop,
     Fade(u32),
+    /// Type de transition et calage des tempos.
+    Options(String, bool),
 }
 
 struct Inner {
@@ -103,6 +110,9 @@ impl Continuous {
     pub fn set_fade(&self, ms: u32) -> Result<(), AppError> {
         self.send(Ctl::Fade(ms))
     }
+    pub fn set_options(&self, kind: String, match_bpm: bool) -> Result<(), AppError> {
+        self.send(Ctl::Options(kind, match_bpm))
+    }
 }
 
 /// Empêche la mise en veille de l'ordinateur pendant la lecture.
@@ -161,7 +171,12 @@ fn load(lib: &Library, id: i64) -> Result<Prepared, String> {
     let target: f64 = setting(&conn, "continuous_target").and_then(|v| v.parse().ok()).unwrap_or(-9.0);
     let gain = loudness_gain(row.lufs, target);
     let (fin, fout) = crate::rekordbox::fade_marks(&conn, id);
-    prepare(id, std::path::Path::new(&path), gain, fin, fout)
+    let mut p = prepare(id, std::path::Path::new(&path), gain, fin, fout)?;
+    // BPM : tag, sinon analyse (pour caler les tempos pendant la transition).
+    p.bpm = row.bpm.filter(|b| *b > 0.0).or_else(|| {
+        conn.query_row("SELECT bpm FROM analysis WHERE track_id = ?1", [id], |r| r.get::<_, Option<f64>>(0)).ok().flatten().filter(|b| *b > 0.0)
+    });
+    Ok(p)
 }
 
 /// Préparation en cours du suivant : identifiant et résultat (quand il est prêt).
@@ -200,8 +215,12 @@ fn run(rx: Receiver<Ctl>, inner: Arc<Mutex<Inner>>, active: Arc<AtomicBool>, lib
                 let out_name = conn.as_ref().and_then(|c| setting(c, "audio_main_output")).filter(|s| !s.is_empty());
                 let phones = conn.as_ref().and_then(|c| setting(c, "audio_headphone_output")).filter(|s| !s.is_empty());
                 super::route::set_headphone(phones);
+                let kind = conn.as_ref().and_then(|c| setting(c, "continuous_transition")).unwrap_or_else(|| "fade".into());
+                let match_bpm = conn.as_ref().and_then(|c| setting(c, "continuous_match_bpm")).map(|v| v != "false").unwrap_or(true);
                 if let Ok(mut m) = mixer.lock() {
                     *m = Mixer::new(fade);
+                    m.kind = super::continuous::Kind::parse(&kind);
+                    m.match_bpm = match_bpm;
                 }
                 match open_output(&mixer, &output_lost, out_name) {
                     Ok((s, p, name, fell_back)) => {
@@ -215,7 +234,7 @@ fn run(rx: Receiver<Ctl>, inner: Arc<Mutex<Inner>>, active: Arc<AtomicBool>, lib
                         no_sleep = Some(NoSleep::on());
                         if let Ok(mut i) = inner.lock() {
                             i.pending = ids;
-                            i.status = QueueStatus { active: true, fade_ms: fade, output: name, ..Default::default() };
+                            i.status = QueueStatus { active: true, fade_ms: fade, output: name, kind: kind.clone(), match_bpm, rate: 1.0, ..Default::default() };
                         }
                         log::info!("Lecture continue : départ");
                     }
@@ -260,6 +279,16 @@ fn run(rx: Receiver<Ctl>, inner: Arc<Mutex<Inner>>, active: Arc<AtomicBool>, lib
                 }
                 if let Ok(mut i) = inner.lock() {
                     i.status.stopping = true;
+                }
+            }
+            Ok(Ctl::Options(kind, match_bpm)) => {
+                if let Ok(mut m) = mixer.lock() {
+                    m.kind = super::continuous::Kind::parse(&kind);
+                    m.match_bpm = match_bpm;
+                }
+                if let Ok(mut i) = inner.lock() {
+                    i.status.kind = kind;
+                    i.status.match_bpm = match_bpm;
                 }
             }
             Ok(Ctl::Fade(ms)) => {
@@ -382,6 +411,7 @@ fn run(rx: Receiver<Ctl>, inner: Arc<Mutex<Inner>>, active: Arc<AtomicBool>, lib
                     i.status.duration_ms = d;
                 }
                 i.status.next_ready = mixer.lock().map(|m| m.has_next()).unwrap_or(false);
+                i.status.rate = mixer.lock().map(|m| m.current_rate()).unwrap_or(1.0);
                 i.status.queue = i.status.next.into_iter().chain(i.pending.iter().copied()).collect();
                 i.status.active = active.load(Ordering::Relaxed);
                 i.status.clone()
