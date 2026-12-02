@@ -709,3 +709,17 @@ Quatre transitions, calculées dans le mélangeur : fondu de volume (à puissanc
 
 ### D-887 · Lecture continue : bibliothèque entière et suggestions ; Sets regroupés (version 0.9.28)
 La petite recherche (8 résultats) est remplacée par le tableau complet de la bibliothèque (le même que partout, avec tri et colonnes), la ligne survolée étant nettement surlignée pour éviter les erreurs de clic. Idées pour la suite : les 6 morceaux les plus proches du dernier morceau de la file (même calcul que « Similaires » : tempo, tonalité, énergie, genre, son), hors morceaux déjà en file. Le panneau de détail est masqué sur cet écran. Sets et Set list : un seul écran « Sets » avec deux onglets (« Mes sets », « Générer une set list ») ; les deux écrans restent séparés dans le code et l'ancien lien vers la set list (visites guidées, Notice) ouvre directement le second onglet.
+
+## Retours de l'utilisateur (version 0.9.29)
+
+### D-888 · Lecteur par défaut des fichiers audio
+Associations de fichiers déclarées dans la configuration de l'installateur (mp3, wav, flac, aif, aiff, m4a, ogg, opus) : l'application apparaît dans « Ouvrir avec » et peut être choisie comme lecteur par défaut. Depuis Windows 10, une application ne peut pas se déclarer lecteur par défaut d'elle-même (Windows l'interdit, pour protéger le choix de l'utilisateur) : le bouton ouvre la page « Applications par défaut » de Windows, avec les étapes. Un seul exemplaire de l'application à la fois (module officiel « single-instance » de Tauri, licence MIT / Apache) : un fichier ouvert pendant qu'elle tourne lui est transmis, et deux exemplaires ne travaillent jamais en même temps sur la même base. Le fichier ouvert est seulement lu : s'il est dans la bibliothèque (même chemin complet), il est lu comme un morceau de la bibliothèque ; sinon il est lu directement, sans être ajouté ni modifié. Mac : fichiers reçus du Finder par l'événement d'ouverture de Tauri (non essayé ici, Mac différé).
+
+### D-889 · Progression des tâches au milieu de l'écran
+Carte centrée, sans voile : l'écran reste utilisable autour. Elle reprend les tâches de fond déjà suivies (même source que la liste des tâches en haut). Elle apparaît après 1,2 s de travail, pour que les tâches très courtes ne fassent pas clignoter l'écran. « Réduire » la cache pour les tâches en cours (elles restent dans la liste du haut). Réglage `task_overlay` (activé par défaut) pour la désactiver. Les traitements qui ont déjà leur propre indicateur sur leur écran (Remaster, export du Studio, générateur de set list) ne passent pas par cette carte.
+
+### D-890 · Lecteur : titre défilant, BPM et tonalité
+Le titre et les artistes défilent en aller-retour (pause au début et à la fin, arrêt au survol) seulement s'ils dépassent la place ; le défilement est coupé si l'ordinateur demande moins d'animations. BPM et tonalité (notation choisie dans les réglages) dans deux pastilles fixes à côté.
+
+### D-891 · Studio : formes d'onde en couleurs
+Toutes les 10 ms, le cœur calcule la crête (hauteur) et l'énergie de trois bandes : graves sous 200 Hz, aigus au-dessus de 2,5 kHz, médiums entre les deux (filtres simples à un pôle). Médiums ×1,6 et aigus ×3 pour compenser leur énergie naturellement plus faible. Couleur : la bande dominante à fond, les autres en proportion (courbe qui accentue l'écart), avec un minimum pour ne jamais tomber au noir. Rouge = graves, vert = médiums, bleu = aigus, comme le standard des logiciels DJ. Tests automatiques : un son grave sort rouge, un médium vert, un aigu bleu.

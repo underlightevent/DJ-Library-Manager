@@ -304,7 +304,13 @@
     "drumsCache": "Préparation de la batterie (DJ edit)",
     "stemsCache": "Séparation des pistes (DJ edit)",
     "lyricsInstall": "Téléchargement du modèle de paroles",
-    "lyrics": "Recherche des paroles"
+    "lyrics": "Recherche des paroles",
+    "working": "Travail en cours…",
+    "cancelShort": "Annuler",
+    "more": "et {{count}} autre(s) tâche(s)",
+    "overlayHint": "Vous pouvez continuer à utiliser l'application.",
+    "minimize": "Réduire",
+    "overlaySetting": "Afficher la progression des tâches au milieu de l'écran"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -334,7 +340,11 @@
     },
     "autoNext": "Lecture à la suite",
     "autoNextOn": "Lecture à la suite : le morceau suivant démarre à la fin",
-    "autoNextOff": "Lecture à la suite : désactivée (arrêt à la fin du morceau)"
+    "autoNextOff": "Lecture à la suite : désactivée (arrêt à la fin du morceau)",
+    "facts": "BPM et tonalité du morceau en lecture",
+    "bpm": "Tempo du morceau en lecture",
+    "key": "Tonalité du morceau en lecture",
+    "keyShort": "Clé"
   },
   "settings": {
     "title": "Réglages",
@@ -3461,5 +3471,20 @@
       "sets": "Construisez un set à la main : ordre, compatibilité de tonalité et de BPM, suggestions.",
       "setlist": "Laissez l'application proposer un set selon vos critères, puis enregistrez-le dans « Mes sets »."
     }
+  },
+  "openWith": {
+    "title": "Lecteur par défaut",
+    "hint": "Double-cliquez sur un fichier audio de l'ordinateur pour l'écouter ici. S'il est dans votre bibliothèque, il est lu comme d'habitude ; sinon il est lu directement, sans être modifié ni ajouté.",
+    "win1": "Cliquez sur « Choisir les applications par défaut » ci-dessous.",
+    "win2": "Descendez jusqu'à « Choisir les applications par défaut par type de fichier ».",
+    "win3": "Pour .mp3, .wav, .flac, .aiff, .m4a…, choisissez « DJ Library Manager ».",
+    "mac": "Dans le Finder : clic droit sur un fichier audio › Lire les informations › Ouvrir avec : choisissez DJ Library Manager, puis « Tout modifier… ». À refaire pour chaque type (.mp3, .wav, .aiff…).",
+    "open": "Choisir les applications par défaut…",
+    "cantOpen": "Impossible d'ouvrir les réglages de Windows : ouvrez Paramètres › Applications › Applications par défaut.",
+    "outside": "« {{title}} » : fichier hors de votre bibliothèque, lu directement.",
+    "duringContinuous": "« {{title}} » : lecture continue en cours, le fichier passe au casque (ou il est bloqué sans sortie casque).",
+    "onlyFirst": "{{count}} fichiers ouverts : seul le premier est lu.",
+    "error": "Ce fichier n'a pas pu être lu.",
+    "fileLabel": "fichier hors bibliothèque"
   }
 }

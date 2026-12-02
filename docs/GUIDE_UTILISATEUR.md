@@ -116,10 +116,23 @@ Le panneau de détail montre aussi le nom que donnerait le modèle (« Nom selon
 - Double-clic ou **Entrée** sur un morceau pour le lancer. **Espace** : lecture / pause.
 - Cliquez sur la **forme d'onde** pour aller à cet endroit. Flèches gauche/droite : reculer / avancer de 10 secondes. Maj + flèches : morceau précédent / suivant (dans l'ordre du tableau).
 - La lecture continue même si vous modifiez le morceau en cours.
+- À gauche du lecteur : le **titre** et les **artistes** (ils défilent doucement s'ils sont trop longs ; le survol arrête le défilement), puis le **BPM** et la **tonalité** du morceau en lecture, toujours visibles pour comparer avec un autre morceau.
 - Trois boutons à droite de lecture / pause (allumés quand ils sont actifs) :
   - **Aléatoire** : le morceau suivant est tiré au hasard dans le tableau affiché (sans repasser deux fois le même) ; « précédent » revient au morceau joué avant.
   - **Répétition** : un clic = toute la liste (après le dernier, on repart du premier), deux clics = **ce morceau en boucle**, trois clics = désactivée.
   - **À la suite** : à la fin d'un morceau, le suivant démarre tout seul. Désactivé, la lecture s'arrête à la fin du morceau.
+
+## Lecteur par défaut de l'ordinateur
+
+L'application peut ouvrir les fichiers audio de l'ordinateur (.mp3, .wav, .flac, .aiff, .m4a, .ogg, .opus) :
+- **Windows** : Réglages › **Lecteur par défaut** › **Choisir les applications par défaut…**, puis « Choisir les applications par défaut par type de fichier » et, pour chaque type, « DJ Library Manager ». Windows ne laisse pas une application faire ce choix toute seule. Sans ce réglage, l'application est quand même proposée dans « Ouvrir avec » (clic droit sur un fichier).
+- **Mac** : dans le Finder, clic droit sur un fichier › Lire les informations › Ouvrir avec : DJ Library Manager, puis « Tout modifier… ».
+
+Un double-clic sur un fichier l'écoute dans le lecteur du bas (si l'application est déjà ouverte, c'est elle qui le lit : pas de seconde fenêtre). Si le fichier est dans votre bibliothèque, il est lu comme d'habitude (et sélectionné) ; sinon il est lu directement, **sans être modifié ni ajouté** à la bibliothèque. Pendant la lecture continue, il passe au casque, comme le reste.
+
+## Progression des tâches
+
+Quand l'application travaille (indexation, analyse, écriture des tags, doublons, conversion…), la progression s'affiche **au milieu de l'écran** : nom de la tâche, fichier en cours, pourcentage, nombre traité et temps restant. Les tâches très courtes (moins d'une seconde) ne s'affichent pas. **Annuler** arrête la tâche ; **Réduire** range la carte : la tâche reste suivie dans la liste des tâches (en haut à droite). Vous pouvez continuer à utiliser l'application pendant ce temps. Pour ne plus afficher cette carte : Réglages › Aide.
 
 ## Dossiers cloud et bibliothèque partagée
 
@@ -470,6 +483,8 @@ Chaque action de l'application a un ou deux raccourcis, modifiables dans **Régl
 **Charger** : cherchez un morceau dans la bibliothèque en bas, puis glissez-le sur une platine, ou double-cliquez (il va sur la platine vide, sinon sur celle qui ne joue pas), ou utilisez **Charger dans A / B**. « Tester cette transition » (set list) ouvre directement la paire.
 
 **Se déplacer dans un morceau** : cliquez (ou glissez) sur sa forme d'onde : la lecture va à cet endroit. Sur la forme d'onde zoomée, le clic avance ou recule par rapport à la tête de lecture.
+
+**Formes d'onde en couleurs** : comme dans les logiciels DJ, la couleur dit ce qu'on entend. **Rouge** : graves (kick, basse) ; **vert** : médiums (voix, synthés) ; **bleu** : aigus (charlestons, cymbales) ; un passage où tout joue tire vers le blanc. Les kicks se repèrent en rouge, ce qui aide à caler les temps à l'œil. Le liseré du haut rappelle la platine (bleu : A, orange : B).
 
 **Platines** : titre, BPM d'origine → BPM actuel, tonalité et compatibilité avec l'autre platine, temps écoulé et restant ; forme d'onde générale (vert : point d'entrée, rouge : point de sortie, jaune : cue) et, en dessous, les deux formes d'onde **zoomées, alignées l'une sous l'autre**, avec les temps et les numéros de mesure. Commandes : lecture / pause, CUE, poser cue, **SYNC** (même tempo, temps alignés), tempo ±8, ±16 ou ±50 %, **verrouillage de tonalité** (cadenas, activé par défaut : le tempo change sans changer la tonalité ; quelques secondes de calcul après un changement), petits décalages de ±10 ms, sauts de 1, 4, 16 ou 32 temps, boucles de 1 à 32 temps calées sur la grille.
 

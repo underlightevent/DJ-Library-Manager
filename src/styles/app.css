@@ -6713,3 +6713,129 @@ section > .folder-actions > .text-input {
   min-height: 0;
   overflow: auto;
 }
+
+/* Lecteur : titre et artistes qui défilent s'ils sont trop longs ; BPM et tonalité toujours visibles */
+.player-info {
+  width: 260px;
+}
+.marquee {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+.marquee > span {
+  display: inline-block;
+}
+.marquee.moving > span {
+  animation: marquee var(--dur, 8s) ease-in-out infinite alternate;
+}
+.marquee:not(.moving) {
+  text-overflow: ellipsis;
+}
+.marquee:hover > span {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  85%,
+  100% {
+    transform: translateX(var(--shift, 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee.moving > span {
+    animation: none;
+  }
+}
+.player-facts {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.player-fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--color-surface-hover);
+  line-height: 1.1;
+}
+.player-fact strong {
+  font-size: 15px;
+  color: var(--color-text);
+}
+.player-fact small {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Progression des tâches au milieu de l'écran (l'écran reste utilisable autour) */
+.task-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 900;
+}
+.task-overlay-card {
+  pointer-events: auto;
+  width: min(460px, calc(100vw - 32px));
+  padding: var(--space-4);
+  border-radius: 14px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  animation: task-overlay-in 0.18s ease-out;
+}
+@keyframes task-overlay-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.task-overlay-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.task-overlay-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 15px;
+}
+.task-overlay-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-overlay-pct {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-accent);
+}
+.task-overlay-bar {
+  height: 8px;
+}
+.task-overlay-foot,
+.task-overlay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

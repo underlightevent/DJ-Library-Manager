@@ -13,6 +13,33 @@ import { GenresSettings } from "./GenresSettings";
 import { DjSoftwareSettings } from "./ExportDialog";
 import { ShortcutsSettings } from "./Shortcuts";
 import { ContinuousSettings } from "./ContinuousSettings";
+import { openDefaultApps } from "../core/player";
+import { IS_MAC } from "../core/keys";
+
+/** Lecteur par défaut des fichiers audio de l'ordinateur. */
+function DefaultPlayerSettings({ onToast }: { onToast: (m: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h2>{t("openWith.title")}</h2>
+      <p className="hint">{t("openWith.hint")}</p>
+      {IS_MAC ? (
+        <p className="hint">{t("openWith.mac")}</p>
+      ) : (
+        <>
+          <ol className="hint">
+            <li>{t("openWith.win1")}</li>
+            <li>{t("openWith.win2")}</li>
+            <li>{t("openWith.win3")}</li>
+          </ol>
+          <button className="btn" onClick={() => void openDefaultApps().then((ok) => !ok && onToast(t("openWith.cantOpen")))}>
+            {t("openWith.open")}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
 
 export interface SettingsProps {
   theme: ThemeSetting;
@@ -211,8 +238,13 @@ export function SettingsView(p: SettingsProps) {
 
       <ContinuousSettings values={p.values} onSettingChange={p.onSettingChange} />
 
+      <DefaultPlayerSettings onToast={p.onToast} />
+
       <section>
         <h2>{t("help.settingsTitle")}</h2>
+        <label className="check-row">
+          <input type="checkbox" checked={p.values.task_overlay !== "false"} onChange={(e) => p.onSettingChange("task_overlay", e.target.checked ? "true" : "false")} /> {t("tasks.overlaySetting")}
+        </label>
         <label className="check-row">
           <input type="checkbox" checked={p.values.tours_off === "true"} onChange={(e) => p.onSettingChange("tours_off", e.target.checked ? "true" : "false")} /> {t("help.toursOff")}
         </label>

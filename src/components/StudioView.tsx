@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Circle, Download, Headphones, Link2, Lock, LockOpen, Pause, Play, RotateCcw, Save, Search, SkipBack, Square, Wand2 } from "lucide-react";
 import {
@@ -73,6 +73,18 @@ function Wave({ peaks, state, color, span, onSeek, label }: {
   const live = useRef(state);
   live.current = state;
   const cache = useRef<HTMLCanvasElement | null>(null);
+  // Formes d'onde en couleurs : 4 valeurs toutes les 10 ms (crête, rouge = graves, vert = médiums,
+  // bleu = aigus). Les couleurs sont préparées une fois pour un dessin rapide à chaque image.
+  const wave = useMemo(() => {
+    const n = Math.floor(peaks.length / 4);
+    const pk = new Uint8Array(n);
+    const col: string[] = new Array(n);
+    for (let i = 0; i < n; i++) {
+      pk[i] = peaks[i * 4];
+      col[i] = `rgb(${peaks[i * 4 + 1]},${peaks[i * 4 + 2]},${peaks[i * 4 + 3]})`;
+    }
+    return { n, pk, col };
+  }, [peaks]);
   useEffect(() => {
     cache.current = null;
   }, [peaks, span]);
@@ -95,19 +107,29 @@ function Wave({ peaks, state, color, span, onSeek, label }: {
       const { d, at } = live.current;
       const pos = livePos(d, at);
       g.clearRect(0, 0, w, h);
-      if (!peaks.length || !d.duration) return;
+      if (!wave.n || !d.duration) return;
       const bars = (from: number, to: number, ctx: CanvasRenderingContext2D) => {
-        ctx.fillStyle = color;
         const per = (to - from) / w;
         for (let x = 0; x < w; x++) {
           const t0 = from + x * per;
           let m = 0;
+          let at = -1;
           const i0 = Math.max(0, Math.floor(t0 * 100));
-          const i1 = Math.min(peaks.length - 1, Math.floor((t0 + per) * 100));
-          for (let i = i0; i <= i1; i++) if (peaks[i] > m) m = peaks[i];
+          const i1 = Math.min(wave.n - 1, Math.floor((t0 + per) * 100));
+          for (let i = i0; i <= i1; i++)
+            if (wave.pk[i] >= m) {
+              m = wave.pk[i];
+              at = i;
+            }
           const y = (m / 255) * (h / 2 - 2);
-          if (y > 0) ctx.fillRect(x, h / 2 - y, 1, y * 2);
+          if (y > 0 && at >= 0) {
+            ctx.fillStyle = wave.col[at];
+            ctx.fillRect(x, h / 2 - y, 1, y * 2);
+          }
         }
+        // Repère de la platine (A bleue, B orange) : fin liseré en haut.
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, w, Math.max(2, Math.round(h / 40)));
       };
       const from = span ? pos - span : 0;
       const to = span ? pos + span : d.duration;
@@ -158,7 +180,7 @@ function Wave({ peaks, state, color, span, onSeek, label }: {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [peaks, color, span]);
+  }, [wave, color, span]);
   const seekAt = (e: RPointerEvent<HTMLCanvasElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width;

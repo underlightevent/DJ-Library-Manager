@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.29 — Lecteur par défaut, progression visible, lecteur plus parlant, Studio en couleurs (à valider)
+
+- L'application peut devenir le **lecteur par défaut** des fichiers audio : un double-clic sur un fichier l'écoute ici (Réglages › Lecteur par défaut).
+- Les **tâches** (indexation, analyse, écriture des tags…) affichent leur progression **au milieu de l'écran**, avec le temps restant ; « Réduire » la range en haut.
+- **Lecteur** : titre et artistes qui défilent s'ils sont longs ; **BPM et tonalité** toujours visibles.
+- **Studio** : formes d'onde **en couleurs** (rouge : graves, vert : médiums, bleu : aigus) pour lire le son d'un coup d'œil et caler plus facilement.
+
 ## 0.9.28 — Studio, Lecture continue et Sets (à valider)
 
 - Studio : boutons **Ralentir** / **Accélérer** à maintenir pendant la lecture pour recaler à l'oreille (Maj : plus fort), BPM réglable à la main (−0,1 / +0,1, saisie, retour à l'origine).

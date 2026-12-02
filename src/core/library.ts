@@ -407,7 +407,12 @@ export async function pickFolder(title: string): Promise<string | null> {
 }
 
 export function onEvent<T>(name: string, handler: (payload: T) => void): () => void {
-  if (!inTauri) return () => {};
+  if (!inTauri) {
+    // Aperçu navigateur : événements simulés (« demo:<nom> » sur la fenêtre).
+    const h = (e: Event) => handler((e as CustomEvent<T>).detail);
+    window.addEventListener(`demo:${name}`, h);
+    return () => window.removeEventListener(`demo:${name}`, h);
+  }
   let un: UnlistenFn | null = null;
   let cancelled = false;
   void listen<T>(name, (e) => handler(e.payload)).then((f) => {

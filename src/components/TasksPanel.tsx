@@ -70,3 +70,60 @@ export function TasksPanel({ list, onClose }: { list: TaskInfo[]; onClose: () =>
     </>
   );
 }
+
+/** Délai avant d'afficher une tâche au centre : les tâches très courtes ne clignotent pas. */
+const OVERLAY_DELAY_MS = 1200;
+
+/** Progression des tâches en cours, au milieu de l'écran. « Réduire » la range dans la liste
+ * des tâches (en haut) ; elle reste suivie là. L'écran reste utilisable pendant ce temps. */
+export function TaskOverlay({ running }: { running: TaskInfo[] }) {
+  const { t, i18n } = useTranslation();
+  const nf = new Intl.NumberFormat(i18n.language);
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const [, tick] = useState(0);
+  // Réveil régulier : pour passer le délai d'affichage et rafraîchir le temps restant.
+  useEffect(() => {
+    if (!running.length) return;
+    const h = setInterval(() => tick((x) => x + 1), 500);
+    return () => clearInterval(h);
+  }, [running.length]);
+  const now = Date.now();
+  const shown = running.filter((task) => !hidden.has(task.id) && now - task.started_ms >= OVERLAY_DELAY_MS);
+  if (!shown.length) return null;
+  const hide = () => setHidden((h) => new Set([...h, ...shown.map((x) => x.id)]));
+  return (
+    <div className="task-overlay" role="status" aria-live="polite">
+      <div className="task-overlay-card">
+        {shown.slice(0, 3).map((task) => {
+          const pct = task.total > 0 ? Math.min(100, (task.done / task.total) * 100) : null;
+          const remaining = eta(task);
+          return (
+            <div key={task.id} className="task-overlay-item">
+              <div className="task-overlay-head">
+                <Loader2 size={18} className="spin" aria-hidden />
+                <strong>{t(task.label)}</strong>
+                {pct != null && <span className="task-overlay-pct tabular">{Math.floor(pct)} %</span>}
+              </div>
+              {task.detail && <div className="task-detail" title={task.detail}>{task.detail}</div>}
+              <div className="progress task-overlay-bar" role="progressbar" aria-valuemin={0} aria-valuemax={task.total || undefined} aria-valuenow={task.done}>
+                <div className={`progress-bar ${pct == null ? "indeterminate" : ""}`} style={pct == null ? undefined : { width: `${pct}%` }} />
+              </div>
+              <div className="task-overlay-foot">
+                <span className="muted small tabular">
+                  {task.total > 0 ? `${nf.format(task.done)} / ${nf.format(task.total)}` : t("tasks.working")}
+                  {remaining != null && ` · ${t("tasks.remaining", { minutes: Math.max(1, Math.round(remaining / 60000)) })}`}
+                </span>
+                <button className="btn btn-small" onClick={() => void taskCancel(task.id)}>{t("tasks.cancelShort")}</button>
+              </div>
+            </div>
+          );
+        })}
+        {shown.length > 3 && <div className="muted small">{t("tasks.more", { count: shown.length - 3 })}</div>}
+        <div className="task-overlay-actions">
+          <span className="muted small">{t("tasks.overlayHint")}</span>
+          <button className="btn btn-small btn-primary" onClick={hide}>{t("tasks.minimize")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -34,7 +34,12 @@ export const initialPlayerState: PlayerState = {
 };
 
 export async function playerLoad(id: number, autoplay = true): Promise<void> {
-  if (!inTauri) return;
+  if (!inTauri) {
+    // Aperçu navigateur : le lecteur fait comme s'il jouait le morceau.
+    const detail: PlayerState = { ...initialPlayerState, trackId: id, playing: autoplay, durationMs: 240000, positionMs: 30000 };
+    window.dispatchEvent(new CustomEvent("demo:player:state", { detail }));
+    return;
+  }
   await invoke("player_load", { id, autoplay });
 }
 
@@ -54,4 +59,22 @@ export async function waveform(id: number): Promise<number[] | null> {
     return Array.from({ length: 1000 }, (_, i) => Math.round(120 + 100 * Math.sin(i / 23) * Math.cos(i / 97)));
   }
   return invoke<number[] | null>("waveform", { id });
+}
+
+/** Fichiers audio ouverts depuis l'ordinateur (double-clic, « Ouvrir avec »), en attente. */
+export async function openedFilesTake(): Promise<string[]> {
+  if (!inTauri) return [];
+  return invoke<string[]>("opened_files_take");
+}
+
+/** Lit un fichier ouvert depuis l'ordinateur : le morceau de la bibliothèque, sinon lecture directe. */
+export async function openFilePlay(path: string): Promise<{ id: number | null; title: string }> {
+  if (!inTauri) return { id: null, title: path };
+  return invoke("open_file_play", { path });
+}
+
+/** Ouvre les réglages « Applications par défaut » de Windows (false ailleurs). */
+export async function openDefaultApps(): Promise<boolean> {
+  if (!inTauri) return false;
+  return invoke<boolean>("open_default_apps");
 }

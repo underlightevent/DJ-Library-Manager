@@ -111,7 +111,12 @@ export async function studioStop(): Promise<void> {
   return invoke("studio_stop");
 }
 export async function studioWaveform(d: "a" | "b"): Promise<number[]> {
-  if (!inTauri) return Array.from({ length: 36000 }, (_, i) => Math.round(120 + 100 * Math.sin(i / 40) * Math.sin(i / 900)));
+  if (!inTauri)
+    // Aperçu navigateur : crête puis rouge, vert, bleu toutes les 10 ms.
+    return Array.from({ length: 36000 }, (_, i) => {
+      const k = (i / 50) % 4 < 1;
+      return [Math.round(120 + 100 * Math.sin(i / 40) * Math.sin(i / 900)), k ? 240 : 90, 60 + Math.round(120 * Math.abs(Math.sin(i / 700))), 60 + Math.round(150 * Math.abs(Math.sin(i / 230)))];
+    }).flat();
   return invoke<number[]>("studio_waveform", { deck: d });
 }
 export async function studioGrid(d: "a" | "b", start: number, bpm: number): Promise<void> {

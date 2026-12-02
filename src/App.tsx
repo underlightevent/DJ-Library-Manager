@@ -57,8 +57,8 @@ import { LanguagesDialog } from "./components/LanguagesEdit";
 import { FoldersView } from "./components/FoldersView";
 import { DetailPanel } from "./components/DetailPanel";
 import { PlayerBar, type PlayModes } from "./components/PlayerBar";
-import { useTasks } from "./components/TasksPanel";
-import { initialPlayerState, playerCommand, playerLoad, playerState, type PlayerState } from "./core/player";
+import { TaskOverlay, useTasks } from "./components/TasksPanel";
+import { initialPlayerState, playerCommand, playerLoad, playerState, type PlayerState, openFilePlay, openedFilesTake } from "./core/player";
 import { Toast, useToast } from "./components/Toast";
 import { DuplicatesView } from "./components/DuplicatesView";
 import { QuarantineView } from "./components/QuarantineView";
@@ -535,6 +535,8 @@ export default function App() {
       onEvent("continuous:quit-confirm", () => {
         if (window.confirm(t("continuous.quitConfirm"))) void appQuitConfirmed();
       }),
+      // Fichier audio ouvert depuis l'ordinateur (lecteur par défaut, « Ouvrir avec »).
+      onEvent("open-files", () => void playOpenedFiles()),
     ];
     return () => offs.forEach((o) => o());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -864,6 +866,13 @@ export default function App() {
     return () => window.removeEventListener("app:view", on);
   }, []);
 
+  // Fichiers ouverts depuis l'ordinateur : le premier est lu (dans la bibliothèque : comme d'habitude ;
+  // sinon lecture directe, sans rien modifier ni ajouter).
+  const playOpenedFilesRef = useRef<() => Promise<void>>(async () => {});
+  const playOpenedFiles = () => playOpenedFilesRef.current();
+  useEffect(() => {
+    void playOpenedFiles();
+  }, []);
   const playTrack = useCallback(
     async (id: number) => {
       // Lecture continue active : rien ne la coupe ; un petit menu propose de l'ajouter à la file.
@@ -880,6 +889,25 @@ export default function App() {
     },
     [toast, t],
   );
+  playOpenedFilesRef.current = async () => {
+    const files = await openedFilesTake().catch(() => [] as string[]);
+    if (!files.length) return;
+    try {
+      const r = await openFilePlay(files[0]);
+      if (r.id != null) {
+        setSelection(new Set([r.id]));
+        await playTrack(r.id);
+      } else if (contActiveRef.current) {
+        toast.show(t("openWith.duringContinuous", { title: r.title }));
+      } else {
+        toast.show(t("openWith.outside", { title: r.title }));
+      }
+      if (files.length > 1) toast.show(t("openWith.onlyFirst", { count: files.length }));
+    } catch (e) {
+      logMessage("warn", `Ouverture d'un fichier : ${JSON.stringify(e)}`);
+      toast.show(t("openWith.error"), undefined, "error");
+    }
+  };
 
   /** Sélection dans l'ordre du tableau. */
   const orderedSelection = () => {
@@ -1538,6 +1566,7 @@ export default function App() {
         />
       )}
       <PlayerBar
+        keyNotation={keyNotation}
         state={player}
         track={playingRow}
         onToggle={togglePlay}
@@ -1699,6 +1728,7 @@ export default function App() {
           }}
         />
       )}
+      {settingsValues.task_overlay !== "false" && <TaskOverlay running={tasks.running} />}
       <Toast toast={toast.toast} onHide={toast.hide} />
     </div>
   );

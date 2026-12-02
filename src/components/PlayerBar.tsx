@@ -6,7 +6,32 @@ import type { PlayerState } from "../core/player";
 import { waveform } from "../core/player";
 import { trackCover } from "../core/edit";
 import { structureGet, type Structure } from "../core/prep";
-import { formatDuration } from "../core/format";
+import { formatDuration, formatKey } from "../core/format";
+
+/** Texte qui défile doucement (aller-retour) quand il est trop long pour sa place. */
+function Marquee({ className, title, children }: { className: string; title?: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const b = box.current;
+      const i = inner.current;
+      if (b && i) setShift(Math.max(0, Math.ceil(i.scrollWidth - b.clientWidth)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (box.current) ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [children]);
+  return (
+    <div ref={box} className={`${className} marquee${shift > 0 ? " moving" : ""}`} title={title}>
+      <span ref={inner} style={shift > 0 ? ({ "--shift": `-${shift}px`, "--dur": `${Math.max(6, shift / 18 + 4)}s` } as React.CSSProperties) : undefined}>
+        {children}
+      </span>
+    </div>
+  );
+}
 
 /** Modes de lecture du lecteur du bas. */
 export interface PlayModes {
@@ -30,6 +55,7 @@ interface Props {
   onBpmTap: () => void;
   onSeek: (ms: number) => void;
   onVolume: (v: number) => void;
+  keyNotation: "camelot" | "musical";
 }
 
 /** Forme d'onde cliquable, dessinée sur un canevas (rapide, même sur des écrans larges). */
@@ -132,8 +158,8 @@ function Waveform({ trackId, seekable, position, duration, onSeek }: { trackId: 
   );
 }
 
-export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onBpmTap, onSeek, onVolume }: Props) {
-  const { t } = useTranslation();
+export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onBpmTap, onSeek, onVolume, keyNotation }: Props) {
+  const { t, i18n } = useTranslation();
   const [cover, setCover] = useState<string | null>(null);
   const [showVolume, setShowVolume] = useState(false);
   useEffect(() => {
@@ -158,26 +184,38 @@ export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRep
       <div className="player-info">
         {ext ? (
           <>
-            <div className="player-title" title={ext.title}>
+            <Marquee className="player-title" title={ext.title}>
               {ext.title}
               {ext.version && <span className="muted"> ({ext.version})</span>}
-            </div>
-            <div className="player-artist muted">
-              {ext.service === "transition" ? t("prep.transitionLabel") : ext.service === "djeditLoop" ? t("prep.djedit.loopLabel") : ext.service === "djeditPreview" ? t("prep.djedit.previewLabel") : <>{ext.artists.join(", ")} · {t("player.preview", { service: t(`watch.sites.${ext.service}`, { defaultValue: ext.service }) })}</>}
-            </div>
+            </Marquee>
+            <Marquee className="player-artist muted">
+              {ext.service === "transition" ? t("prep.transitionLabel") : ext.service === "djeditLoop" ? t("prep.djedit.loopLabel") : ext.service === "djeditPreview" ? t("prep.djedit.previewLabel") : ext.service === "file" ? <>{ext.artists.length ? `${ext.artists.join(", ")} · ` : ""}{t("openWith.fileLabel")}</> : <>{ext.artists.join(", ")} · {t("player.preview", { service: t(`watch.sites.${ext.service}`, { defaultValue: ext.service }) })}</>}
+            </Marquee>
           </>
         ) : track ? (
           <>
-            <div className="player-title" title={track.title ?? track.fileName}>
+            <Marquee className="player-title" title={track.title ?? track.fileName}>
               {track.title ?? track.fileName}
               {track.version && <span className="muted"> ({track.version})</span>}
-            </div>
-            <div className="player-artist muted">{track.artists.join(", ")}</div>
+            </Marquee>
+            <Marquee className="player-artist muted" title={track.artists.join(", ")}>{track.artists.join(", ")}</Marquee>
           </>
         ) : (
           <span className="muted">{state.error ? t(`player.errors.${state.error}`, { defaultValue: t("player.errors.unreadable") }) : t("player.nothing")}</span>
         )}
       </div>
+      {track && !ext && (
+        <div className="player-facts" aria-label={t("player.facts")}>
+          <span className="player-fact" title={t("player.bpm")}>
+            <strong className="tabular">{track.bpm ? (Math.round(track.bpm * 10) / 10).toLocaleString(i18n.language) : "—"}</strong>
+            <small>BPM</small>
+          </span>
+          <span className="player-fact" title={t("player.key")}>
+            <strong>{track.key ? formatKey(track.key, keyNotation) : "—"}</strong>
+            <small>{t("player.keyShort")}</small>
+          </span>
+        </div>
+      )}
       <div className="player-controls">
         <button className="icon-btn" onClick={onPrev} disabled={!has} aria-label={t("player.previous")} title={`${t("player.previous")} (Maj+←)`}>
           <SkipBack size={20} aria-hidden />

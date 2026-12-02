@@ -17,6 +17,7 @@ mod playlists;
 mod quality;
 mod rekordbox;
 mod online;
+mod open_with;
 mod rename;
 mod settings;
 mod tags;
@@ -940,6 +941,56 @@ async fn inbox_file(state: State<'_, AppState>, ids: Vec<i64>, volume_id: i64, t
 }
 
 // ---------- Lecteur et forme d'onde ----------
+
+/// Fichiers audio ouverts depuis l'ordinateur (double-clic, « Ouvrir avec »), en attente.
+#[tauri::command]
+fn opened_files_take() -> Vec<String> {
+    open_with::take()
+}
+
+/// Ce qu'a donné l'ouverture d'un fichier : le morceau de la bibliothèque, sinon une lecture directe.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenedFile {
+    id: Option<i64>,
+    title: String,
+}
+
+/// Lit un fichier ouvert depuis l'ordinateur. Dans la bibliothèque : l'interface le lance
+/// comme d'habitude. Sinon : lecture directe (le fichier n'est ni modifié ni ajouté).
+#[tauri::command]
+async fn open_file_play(state: State<'_, AppState>, path: String) -> Result<OpenedFile, AppError> {
+    let lib = state.library().ok().cloned();
+    let player = state.player.clone();
+    blocking(move || {
+        let p = PathBuf::from(&path);
+        if !p.is_file() || !tags::is_audio_path(&p) {
+            return Err(AppError::InvalidSetting("not_audio".into()));
+        }
+        if let Some(lib) = &lib {
+            let conn = db::open_worker(lib.db_path())?;
+            if let Some(id) = open_with::library_id(lib, &conn, &p) {
+                return Ok(OpenedFile { id: Some(id), title: String::new() });
+            }
+        }
+        let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let info = tags::read::read_file(&p, &[]).ok();
+        let (title, version, artists, ms) = match &info {
+            Some(i) => (i.tags.title.clone().unwrap_or_else(|| stem.clone()), i.tags.version.clone(), i.tags.artists.clone(), i.duration_ms),
+            None => (stem.clone(), None, vec![], 0),
+        };
+        let ext = audio::player::External { key: path.clone(), title: title.clone(), version, artists, cover_url: None, service: "file".into() };
+        player.load_external_file(p, ms, ext);
+        Ok(OpenedFile { id: None, title })
+    })
+    .await
+}
+
+/// Ouvre les réglages « Applications par défaut » de Windows.
+#[tauri::command]
+fn open_default_apps() -> bool {
+    open_with::open_default_apps()
+}
 
 #[tauri::command]
 async fn player_load(state: State<'_, AppState>, id: i64, autoplay: bool) -> Result<(), AppError> {
@@ -2214,6 +2265,14 @@ fn quiet_drive_errors() {
 pub fn run() {
     quiet_drive_errors();
     tauri::Builder::default()
+        // Une seule fenêtre : un fichier ouvert pendant que l'application tourne lui est transmis.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            open_with::received(app, open_with::audio_args(argv, Some(std::path::Path::new(&cwd))));
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(
             tauri_plugin_log::Builder::new()
                 .targets([
@@ -2245,6 +2304,8 @@ pub fn run() {
             }
             let log_dir = app.path().app_log_dir()?;
             log::info!("Démarrage de DJ Library Manager {}", env!("CARGO_PKG_VERSION"));
+            // Fichiers audio passés au lancement (double-clic sur un fichier, « Ouvrir avec »).
+            open_with::received(app.handle(), open_with::audio_args(std::env::args(), None));
 
             let default_hook = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {
@@ -2531,7 +2592,10 @@ pub fn run() {
             spotify_find,
             spotify_add,
             tasks_list,
-            task_cancel
+            task_cancel,
+            opened_files_take,
+            open_file_play,
+            open_default_apps
         ])
         // Quitter pendant la lecture continue demande une confirmation (lot C2).
         .on_window_event(|window, event| {
@@ -2543,6 +2607,19 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("impossible de démarrer l'application");
+        .build(tauri::generate_context!())
+        .expect("impossible de démarrer l'application")
+        .run(|_app, _event| {
+            // Mac : fichiers ouverts depuis le Finder.
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                let files: Vec<String> = urls
+                    .into_iter()
+                    .filter_map(|u| u.to_file_path().ok())
+                    .filter(|p| p.is_file() && tags::is_audio_path(p))
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect();
+                open_with::received(_app, files);
+            }
+        });
 }

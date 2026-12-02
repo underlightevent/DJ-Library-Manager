@@ -516,12 +516,15 @@ impl Studio {
         }
     }
 
-    /// Forme d'onde de la platine (crête toutes les 10 ms, 0 à 255).
+    /// Forme d'onde en couleurs de la platine : toutes les 10 ms, crête puis rouge, vert, bleu
+    /// (graves, médiums, aigus), chacun de 0 à 255.
     pub fn waveform(&self, deck: char) -> Vec<u8> {
-        let Ok(mut d) = self.desk.lock() else { return vec![] };
-        let Some(t) = &d.deck(deck).track else { return vec![] };
-        let step = (RATE / 100) as usize * 2;
-        t.src.chunks(step).map(|c| (c.iter().fold(0.0f32, |m, x| m.max(x.abs())) * 255.0).min(255.0) as u8).collect()
+        let src = {
+            let Ok(mut d) = self.desk.lock() else { return vec![] };
+            let Some(t) = &d.deck(deck).track else { return vec![] };
+            t.src.clone()
+        };
+        rgb_waveform(&src, RATE)
     }
 
     /// Grille réglée à la main (gardée dans l'application, jamais envoyée à Rekordbox).
@@ -655,5 +658,79 @@ mod tests {
         assert!(!r1.is_empty());
         assert_eq!(r1, r2, "même contenu audio");
         assert!(r1.iter().all(|x| x.abs() <= 1.0));
+    }
+}
+
+/// Forme d'onde en couleurs (comme les logiciels DJ) d'un son stéréo entrelacé.
+/// Pour chaque tranche de 10 ms : la crête (hauteur), puis la part des graves (rouge, sous
+/// 200 Hz), des médiums (vert) et des aigus (bleu, au-dessus de 2,5 kHz). Un kick est rouge,
+/// une voix verte, des charlestons bleus ; un passage chargé tire vers le blanc.
+pub fn rgb_waveform(src: &[f32], rate: u32) -> Vec<u8> {
+    let step = (rate / 100) as usize;
+    let a = |f: f32| 1.0 - (-2.0 * std::f32::consts::PI * f / rate as f32).exp();
+    let (al, ah) = (a(200.0), a(2500.0));
+    let (mut lp_l, mut lp_h) = (0.0f32, 0.0f32);
+    let mut out = Vec::with_capacity(src.len() / (step * 2) * 4 + 4);
+    for chunk in src.chunks(step * 2) {
+        let (mut peak, mut el, mut em, mut eh) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        for fr in chunk.chunks(2) {
+            let x = if fr.len() == 2 { (fr[0] + fr[1]) * 0.5 } else { fr[0] };
+            peak = peak.max(fr.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+            lp_l += al * (x - lp_l);
+            lp_h += ah * (x - lp_h);
+            let (lo, mid, hi) = (lp_l, lp_h - lp_l, x - lp_h);
+            el += lo * lo;
+            em += mid * mid;
+            eh += hi * hi;
+        }
+        // Les aigus et les médiums portent naturellement moins d'énergie : on les rééquilibre.
+        let (l, m, h) = (el.sqrt(), em.sqrt() * 1.6, eh.sqrt() * 3.0);
+        let top = l.max(m).max(h);
+        let c = |v: f32| if top > 1e-9 { (30.0 + 225.0 * (v / top).powf(1.6)).round().min(255.0) as u8 } else { 30 };
+        out.extend_from_slice(&[(peak * 255.0).min(255.0) as u8, c(l), c(m), c(h)]);
+    }
+    out
+}
+
+#[cfg(test)]
+mod rgb_tests {
+    use super::rgb_waveform;
+
+    fn tone(freq: f32) -> Vec<f32> {
+        let rate = 44100.0;
+        (0..44100).flat_map(|i| {
+            let v = 0.8 * (2.0 * std::f32::consts::PI * freq * i as f32 / rate).sin();
+            [v, v]
+        }).collect()
+    }
+
+    fn mean_rgb(w: &[u8]) -> [f32; 3] {
+        let n = (w.len() / 4) as f32;
+        let mut s = [0.0; 3];
+        // On saute le début (filtres qui démarrent).
+        for px in w.chunks(4).skip(10) {
+            for k in 0..3 {
+                s[k] += px[k + 1] as f32;
+            }
+        }
+        s.map(|v| v / (n - 10.0))
+    }
+
+    #[test]
+    fn bass_is_red_mids_green_highs_blue() {
+        let [r, g, b] = mean_rgb(&rgb_waveform(&tone(60.0), 44100));
+        assert!(r > g && r > b, "graves {r} {g} {b}");
+        let [r, g, b] = mean_rgb(&rgb_waveform(&tone(900.0), 44100));
+        assert!(g > r && g > b, "médiums {r} {g} {b}");
+        let [r, g, b] = mean_rgb(&rgb_waveform(&tone(8000.0), 44100));
+        assert!(b > r && b > g, "aigus {r} {g} {b}");
+    }
+
+    #[test]
+    fn four_bytes_per_10_ms_and_peak_kept() {
+        let w = rgb_waveform(&tone(440.0), 44100);
+        assert_eq!(w.len(), 100 * 4);
+        assert!(w.chunks(4).skip(1).all(|p| p[0] >= 200), "crête");
+        assert!(rgb_waveform(&vec![0.0; 882], 44100).chunks(4).all(|p| p[0] == 0));
     }
 }
