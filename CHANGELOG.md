@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.9.31 — Correction : morceaux lus au ralenti (à valider)
+
+- Lecteur du bas : un morceau dont la fréquence diffère du morceau écouté avant (par exemple 48 kHz après 44,1 kHz, ou mono après stéréo) était lu au ralenti. Chaque morceau est maintenant lu à sa vraie vitesse.
+
 ## 0.9.30 — Icônes des fichiers audio et mise à jour en un clic (à valider)
 
 - Fichiers audio avec leur propre icône dans Windows quand l'application est le lecteur par défaut : une couleur par format (MP3 rouge, WAV vert, FLAC orange, M4A turquoise, AIFF violet, OGG rose, OPUS bleu).

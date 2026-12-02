@@ -732,3 +732,9 @@ Icônes fournies par l'utilisateur pour MP3, WAV, FLAC et M4A (`src-tauri/icons/
 
 ### D-893 · Mise à jour en un clic (Windows)
 Complète D-406 : l'installation reste un geste de l'utilisateur, mais se fait sans passer par le navigateur. L'adresse est relue auprès de GitHub au moment du clic (jamais fournie par l'interface) et doit être un fichier publié du dépôt de l'application ; le fichier n'est lancé que si sa taille et son empreinte SHA-256 sont exactement celles publiées par GitHub (sinon il est supprimé). Le téléchargement passe par les tâches (progression au milieu de l'écran, annulable). L'installateur est ensuite lancé et l'application se ferme pour qu'il puisse la remplacer. Refusé pendant la lecture continue. L'application n'étant pas signée, Windows peut afficher son avertissement habituel. Mac : la page de téléchargement s'ouvre (le .dmg ne s'installe pas tout seul).
+
+
+## Correction (version 0.9.31)
+
+### D-894 · Lecteur : une file de lecture neuve par morceau
+Cause : le lecteur gardait la même file de lecture (rodio) d'un morceau à l'autre. Un morceau décodé au fil de l'eau ne dit pas à l'avance la longueur de ses blocs ; la conversion vers la sortie son restait donc réglée sur la fréquence (et le nombre de voies) du premier morceau joué. Un morceau à 48 kHz après un morceau à 44,1 kHz était lu environ 8 % trop lentement, un morceau mono après un stéréo deux fois trop lentement. Le Studio et la lecture continue convertissent eux-mêmes chaque morceau à une fréquence fixe : ils n'étaient pas touchés. Correction : une file neuve à chaque morceau, dont la conversion se règle sur ce morceau. Test automatique : cinq sons de fréquences et de voies différentes à la suite gardent chacun leur durée exacte.

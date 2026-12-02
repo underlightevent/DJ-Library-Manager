@@ -337,6 +337,13 @@ impl PlayerHandle {
     }
 }
 
+/// File de lecture neuve, branchée sur la sortie (voir l'appel dans `run`).
+fn fresh_player(mixer: &rodio::mixer::Mixer, volume: f32) -> rodio::Player {
+    let p = rodio::Player::connect_new(mixer);
+    p.set_volume(volume);
+    p
+}
+
 fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>) {
     let mut output: Option<rodio::MixerDeviceSink> = None;
     let mut player: Option<rodio::Player> = None;
@@ -381,9 +388,6 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                         match super::route::open(want.as_deref()).map(|(o, _)| o) {
                             Ok(mut o) => {
                                 o.log_on_drop(false);
-                                let p = rodio::Player::connect_new(o.mixer());
-                                p.set_volume(state.lock().map(|s| s.volume).unwrap_or(0.8));
-                                player = Some(p);
                                 output = Some(o);
                             }
                             Err(e) => {
@@ -393,8 +397,15 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                             }
                         }
                     }
+                    // Une file neuve pour chaque morceau : la conversion vers la sortie son se règle
+                    // alors sur la fréquence et le nombre de voies de CE morceau. En gardant la
+                    // même file, un morceau à 48 kHz après un morceau à 44,1 kHz était lu au ralenti.
+                    if let Some(old) = player.take() {
+                        old.stop();
+                    }
+                    let Some(o) = output.as_ref() else { continue };
+                    player = Some(fresh_player(o.mixer(), state.lock().map(|s| s.volume).unwrap_or(0.8)));
                     let p = player.as_ref().expect("lecteur prêt");
-                    p.clear();
                     if let Src::Loop(data, rate, ch) = src {
                         let len_ms = ((data.len() / ch.max(1) as usize).saturating_sub(crate::prep::djedit::XFADE)) as u64 * 1000 / rate.max(1) as u64;
                         p.append(LoopSource::new(data, rate, ch, crate::prep::djedit::XFADE));
@@ -550,5 +561,79 @@ mod loop_tests {
         assert_eq!(out.len(), 20_000, "elle ne s'arrête pas d'elle-même");
         let step = out.chunks(2).map(|f| f[0]).collect::<Vec<_>>().windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
         assert!(step < 0.05, "{step}");
+    }
+}
+
+#[cfg(test)]
+mod speed_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Son de test qui ne dit pas la longueur de ses blocs (comme un fichier décodé).
+    struct Tone {
+        rate: u32,
+        ch: u16,
+        left: usize,
+        used: Arc<AtomicUsize>,
+    }
+    impl Iterator for Tone {
+        type Item = f32;
+        fn next(&mut self) -> Option<f32> {
+            if self.left == 0 {
+                return None;
+            }
+            self.left -= 1;
+            self.used.fetch_add(1, Ordering::Relaxed);
+            Some(0.1)
+        }
+    }
+    impl Source for Tone {
+        fn current_span_len(&self) -> Option<usize> {
+            None
+        }
+        fn channels(&self) -> ChannelCount {
+            NonZero::new(self.ch).unwrap()
+        }
+        fn sample_rate(&self) -> SampleRate {
+            NonZero::new(self.rate).unwrap()
+        }
+        fn total_duration(&self) -> Option<Duration> {
+            None
+        }
+    }
+
+    fn tone(rate: u32, ch: u16, secs: f32, used: &Arc<AtomicUsize>) -> Tone {
+        Tone { rate, ch, left: (rate as f32 * secs) as usize * ch as usize, used: used.clone() }
+    }
+
+    /// Échantillons de sortie (48 kHz stéréo) produits pendant que le son est lu en entier.
+    fn output_samples(out: &mut impl Iterator<Item = f32>, used: &Arc<AtomicUsize>, total: usize) -> usize {
+        let mut n = 0;
+        while used.load(Ordering::Relaxed) < total && n < 10_000_000 {
+            out.next();
+            n += 1;
+        }
+        n
+    }
+
+    #[test]
+    fn chaque_morceau_garde_sa_vitesse() {
+        let (mixer, mut out) = rodio::mixer::mixer(NonZero::new(2).unwrap(), NonZero::new(48_000).unwrap());
+        // Une demi-seconde à 48 kHz stéréo en sortie = 48 000 échantillons, quel que soit le fichier.
+        let want = 48_000.0;
+        let mut player = Some(fresh_player(&mixer, 1.0));
+        for (rate, ch) in [(44_100, 2), (48_000, 2), (96_000, 2), (44_100, 1), (22_050, 2)] {
+            if let Some(old) = player.take() {
+                old.stop();
+            }
+            let p = fresh_player(&mixer, 1.0);
+            let used = Arc::new(AtomicUsize::new(0));
+            let t = tone(rate, ch, 0.5, &used);
+            let total = t.left;
+            p.append(t);
+            let got = output_samples(&mut out, &used, total) as f64;
+            assert!((got - want).abs() / want < 0.05, "{rate} Hz, {ch} voie(s) : {got} échantillons au lieu d'environ {want} (vitesse fausse)");
+            player = Some(p);
+        }
     }
 }
