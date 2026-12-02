@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAction } from "../core/keys";
 import { useShortcutText } from "./Shortcuts";
-import { Globe, ListTodo, Loader2, Moon, MoreHorizontal, PanelRight, PenLine, Search, Sun, X } from "lucide-react";
+import { Globe, ListTodo, Loader2, Moon, MoreHorizontal, PanelRight, PenLine, Search, Sun, X, ArrowUpCircle } from "lucide-react";
 import type { ResolvedTheme } from "../core/theme";
 import type { TaskInfo } from "../core/library";
 import { TasksPanel } from "./TasksPanel";
@@ -18,6 +18,9 @@ export interface MoreAction {
 }
 
 interface Props {
+  /** Nouvelle version trouvée au démarrage (pastille cliquable), sinon null. */
+  updateVersion?: string | null;
+  onOpenUpdate?: () => void;
   onSearchOnline: () => void;
   /** Recherches en attente dans la file, et coupure détectée par le cœur. */
   onlineQueued: number;
@@ -171,6 +174,11 @@ export function TopBar(p: Props) {
 
       <div className="topbar-spacer drag-region" data-tauri-drag-region />
 
+      {p.updateVersion && (
+        <button className="btn btn-small update-pill" onClick={p.onOpenUpdate} title={t("update.available", { version: p.updateVersion })}>
+          <ArrowUpCircle size={14} aria-hidden /> {t("update.pill", { version: p.updateVersion })}
+        </button>
+      )}
       <span className="status-pill" role="status" title={p.onlineQueued ? t("topbar.queueHint") : undefined}>
         <span className={`status-dot ${online && !p.onlineCoreOffline ? "online" : "offline"}`} aria-hidden />
         {online && !p.onlineCoreOffline ? t("topbar.online") : t("topbar.offline")}

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.30 — Icônes des fichiers audio et mise à jour en un clic (à valider)
+
+- Fichiers audio avec leur propre icône dans Windows quand l'application est le lecteur par défaut : une couleur par format (MP3 rouge, WAV vert, FLAC orange, M4A turquoise, AIFF violet, OGG rose, OPUS bleu).
+- **Rechercher une mise à jour** dans le menu « … » : version installée, dernière version, nouveautés ; sous Windows, **Télécharger et installer** (fichier vérifié avant d'être lancé).
+- Pastille « Mise à jour » en haut de la fenêtre quand une nouvelle version est trouvée au démarrage.
+
 ## 0.9.29 — Lecteur par défaut, progression visible, lecteur plus parlant, Studio en couleurs (à valider)
 
 - L'application peut devenir le **lecteur par défaut** des fichiers audio : un double-clic sur un fichier l'écoute ici (Réglages › Lecteur par défaut).

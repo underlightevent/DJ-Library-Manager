@@ -310,7 +310,8 @@
     "more": "et {{count}} autre(s) tâche(s)",
     "overlayHint": "Vous pouvez continuer à utiliser l'application.",
     "minimize": "Réduire",
-    "overlaySetting": "Afficher la progression des tâches au milieu de l'écran"
+    "overlaySetting": "Afficher la progression des tâches au milieu de l'écran",
+    "update": "Téléchargement de la mise à jour"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -524,7 +525,8 @@
     "latin": "Générer les noms latins",
     "languages": "Langues…",
     "continuous": "Lancer en lecture continue",
-    "importPlaylist": "Importer une playlist…"
+    "importPlaylist": "Importer une playlist…",
+    "update": "Rechercher une mise à jour…"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -1122,7 +1124,22 @@
     "available": "La version {{version}} est disponible.",
     "download": "Télécharger",
     "upToDate": "Vous avez la dernière version ({{version}}).",
-    "failed": "Vérification impossible (pas de connexion ?)."
+    "failed": "Vérification impossible (pas de connexion ?).",
+    "dialogTitle": "Mise à jour",
+    "checking": "Recherche de la dernière version sur GitHub…",
+    "retry": "Réessayer",
+    "current": "Version installée",
+    "latest": "Dernière version",
+    "see": "Voir",
+    "pill": "Mise à jour {{version}}",
+    "openPage": "Page de téléchargement",
+    "install": "Télécharger et installer",
+    "installHint": "« Télécharger et installer » récupère l'installateur, vérifie qu'il est intact, puis le lance et ferme l'application. Votre bibliothèque, vos réglages et vos fichiers audio ne sont pas touchés.",
+    "pageHint": "Téléchargez l'installateur depuis la page de la version, puis ouvrez-le.",
+    "installing": "Téléchargement en cours (progression au milieu de l'écran)…",
+    "installFailed": "Mise à jour impossible : {{detail}}",
+    "continuousActive": "Lecture continue en cours : arrêtez-la avant de mettre à jour.",
+    "cancelled": "Téléchargement annulé."
   },
   "convert": {
     "title_one": "Convertir {{count}} morceau sans perte",

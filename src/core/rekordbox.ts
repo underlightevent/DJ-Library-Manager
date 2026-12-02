@@ -54,6 +54,8 @@ export interface UpdateInfo {
   newer: boolean;
   url: string;
   notes: string | null;
+  /** Installateur pour cet ordinateur (Windows), avec son empreinte. */
+  installer?: { name: string; url: string; size: number; sha256: string | null } | null;
 }
 
 /** Champs des règles des filtres intelligents, avec leur type. */
@@ -245,4 +247,10 @@ export async function convertApply(ids: number[], target: ConvertTarget = { form
 export async function updateCheck(): Promise<UpdateInfo> {
   if (!inTauri) return { current: "0.5.0", latest: "0.5.0", newer: false, url: "", notes: null };
   return invoke<UpdateInfo>("update_check");
+}
+
+/** Télécharge, vérifie et lance l'installateur de la dernière version, puis ferme l'application. */
+export async function updateInstall(): Promise<void> {
+  if (!inTauri) return;
+  return invoke("update_install");
 }

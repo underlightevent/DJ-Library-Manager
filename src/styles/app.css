@@ -6839,3 +6839,45 @@ section > .folder-actions > .text-input {
   justify-content: space-between;
   gap: var(--space-2);
 }
+
+/* Mises à jour */
+.update-pill {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  margin-right: var(--space-2);
+}
+.update-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: min(440px, 80vw);
+}
+.update-versions {
+  display: flex;
+  gap: var(--space-4);
+}
+.update-versions > div {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 10px;
+  background: var(--color-surface-hover);
+  min-width: 140px;
+}
+.update-versions strong {
+  font-size: 20px;
+}
+.update-new {
+  color: var(--color-accent);
+}
+.update-notes {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  max-height: 200px;
+  overflow: auto;
+  padding: var(--space-2);
+  border-radius: 8px;
+  background: var(--color-surface-hover);
+  margin: 0;
+}

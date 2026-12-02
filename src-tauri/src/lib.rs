@@ -2240,6 +2240,40 @@ async fn update_check() -> Result<update::UpdateInfo, AppError> {
     blocking(update::check).await
 }
 
+/// Télécharge l'installateur de la dernière version (Windows), vérifie son empreinte, le lance
+/// puis ferme l'application pour qu'il puisse la remplacer. Refusé pendant la lecture continue.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
+    if state.continuous.as_ref().map(|c| c.active()).unwrap_or(false) {
+        return Err(AppError::InvalidSetting("continuous_active".into()));
+    }
+    let tasks = state.tasks.clone();
+    let path = blocking(move || {
+        let info = update::check()?;
+        if !info.newer {
+            return Err(AppError::InvalidSetting("up_to_date".into()));
+        }
+        let Some(inst) = info.installer else { return Err(AppError::InvalidSetting("no_installer".into())) };
+        let task = tasks.start("tasks.update", Some(inst.name.clone()));
+        match update::download(&inst, &task) {
+            Ok(p) => {
+                task.finish();
+                Ok(p)
+            }
+            Err(e) => {
+                task.fail(e.to_string());
+                Err(e)
+            }
+        }
+    })
+    .await?;
+    log::info!("Mise à jour : lancement de {}", path.display());
+    std::process::Command::new(&path).spawn()?;
+    QUIT_CONFIRMED.store(true, std::sync::atomic::Ordering::Relaxed);
+    app.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 fn tasks_list(state: State<'_, AppState>) -> Vec<TaskInfo> {
     state.tasks.list()
@@ -2496,6 +2530,7 @@ pub fn run() {
             convert_preview,
             convert_apply,
             update_check,
+            update_install,
             open_release_page,
             remaster_get,
             remaster_default,

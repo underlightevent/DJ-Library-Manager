@@ -1,0 +1,11 @@
+[package]
+name = "filetype-icons"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Fabrique les icônes des types de fichiers audio (src-tauri/icons/filetypes)"
+
+[workspace]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }

@@ -128,6 +128,8 @@ L'application peut ouvrir les fichiers audio de l'ordinateur (.mp3, .wav, .flac,
 - **Windows** : Réglages › **Lecteur par défaut** › **Choisir les applications par défaut…**, puis « Choisir les applications par défaut par type de fichier » et, pour chaque type, « DJ Library Manager ». Windows ne laisse pas une application faire ce choix toute seule. Sans ce réglage, l'application est quand même proposée dans « Ouvrir avec » (clic droit sur un fichier).
 - **Mac** : dans le Finder, clic droit sur un fichier › Lire les informations › Ouvrir avec : DJ Library Manager, puis « Tout modifier… ».
 
+**Icônes** : après l'installation, les fichiers audio pris en charge par l'application ont leur propre icône dans l'Explorateur, une couleur par format : **MP3** rouge, **WAV** vert, **FLAC** orange, **M4A** turquoise, **AIFF** violet, **OGG** rose, **OPUS** bleu. Elles s'affichent pour les formats dont l'application est le lecteur par défaut (avec l'installateur .exe ; l'installateur .msi garde l'icône de l'application).
+
 Un double-clic sur un fichier l'écoute dans le lecteur du bas (si l'application est déjà ouverte, c'est elle qui le lit : pas de seconde fenêtre). Si le fichier est dans votre bibliothèque, il est lu comme d'habitude (et sélectionné) ; sinon il est lu directement, **sans être modifié ni ajouté** à la bibliothèque. Pendant la lecture continue, il passe au casque, comme le reste.
 
 ## Progression des tâches
@@ -458,7 +460,11 @@ Aucun mot de passe n'est saisi dans l'application ; le jeton est rangé dans le 
 
 ## Mises à jour
 
-Au démarrage, l'application demande à GitHub le numéro de la dernière version (rien d'autre n'est envoyé). Si une version plus récente existe, une notification propose **Télécharger** : la page de téléchargement s'ouvre dans votre navigateur, installez la nouvelle version par-dessus l'ancienne (votre bibliothèque, vos réglages et votre historique sont gardés). **Réglages › Mises à jour** : désactiver cette vérification, ou **Vérifier maintenant**.
+**… › Rechercher une mise à jour…** (à tout moment) : la fenêtre montre la version installée, la dernière version publiée et ses nouveautés.
+- **Télécharger et installer** (Windows) : l'application télécharge l'installateur, vérifie qu'il est complet et intact (son empreinte doit être exactement celle publiée sur GitHub, sinon rien n'est lancé), puis le lance et se ferme. Suivez l'installateur ; votre bibliothèque, vos réglages, votre historique et vos fichiers audio sont gardés. La progression du téléchargement s'affiche au milieu de l'écran (Annuler possible). Refusé pendant la lecture continue.
+- **Page de téléchargement** : ouvre la page de la version dans votre navigateur (sur Mac, c'est le seul choix pour l'instant).
+
+Au démarrage, l'application demande aussi à GitHub le numéro de la dernière version (rien d'autre n'est envoyé) : si une version plus récente existe, une notification et une pastille **Mise à jour** en haut de la fenêtre ouvrent cette même fenêtre. **Réglages › Mises à jour** : désactiver cette vérification, ou **Vérifier maintenant**.
 
 ## Raccourcis clavier
 

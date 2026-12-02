@@ -1,7 +1,8 @@
 //! Vérification des mises à jour : demande à GitHub le numéro de la dernière version
 //! publiée. Rien n'est envoyé sur l'utilisateur ni sur sa bibliothèque. Désactivable
-//! (Réglages › Mises à jour). L'installation reste un geste de l'utilisateur : la page
-//! de téléchargement s'ouvre dans son navigateur (voir docs/DECISIONS.md, D-406).
+//! (Réglages › Mises à jour). L'installation reste un geste de l'utilisateur : sous Windows,
+//! « Télécharger et installer » récupère l'installateur publié sur GitHub, vérifie son
+//! empreinte puis le lance ; ailleurs, la page de téléchargement s'ouvre (D-406, D-893).
 
 use std::time::Duration;
 
@@ -20,6 +21,109 @@ pub struct UpdateInfo {
     pub newer: bool,
     pub url: String,
     pub notes: Option<String>,
+    /// Installateur de cet ordinateur dans la version publiée (Windows : le « -setup.exe »).
+    pub installer: Option<Installer>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Installer {
+    pub name: String,
+    pub url: String,
+    pub size: u64,
+    /// Empreinte SHA-256 publiée par GitHub (en hexadécimal).
+    pub sha256: Option<String>,
+}
+
+/// Seules les adresses de téléchargement des versions publiées de l'application sont acceptées.
+pub const DOWNLOAD_PREFIX: &str = "https://github.com/underlightevent/app-player/releases/download/";
+
+/// L'installateur qui convient à cet ordinateur, parmi les fichiers d'une version publiée.
+pub fn pick_installer(assets: &serde_json::Value) -> Option<Installer> {
+    let want = |n: &str| if cfg!(windows) { n.ends_with("_x64-setup.exe") } else { false };
+    assets.as_array()?.iter().find_map(|a| {
+        let name = a["name"].as_str()?;
+        let url = a["browser_download_url"].as_str()?;
+        if !want(name) || !url.starts_with(DOWNLOAD_PREFIX) || name.contains(['/', '\\']) {
+            return None;
+        }
+        Some(Installer {
+            name: name.to_string(),
+            url: url.to_string(),
+            size: a["size"].as_u64().unwrap_or(0),
+            sha256: a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).map(|d| d.to_ascii_lowercase()),
+        })
+    })
+}
+
+fn agent(timeout: u64) -> ureq::Agent {
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    ureq::Agent::config_builder()
+        .tls_config(tls)
+        .timeout_global(Some(Duration::from_secs(timeout)))
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
+/// Télécharge l'installateur dans un dossier temporaire et vérifie sa taille et son empreinte.
+/// Rend le chemin du fichier prêt à lancer. Annulable (la tâche suit la progression).
+pub fn download(inst: &Installer, task: &crate::tasks::TaskHandle) -> Result<std::path::PathBuf, AppError> {
+    use sha2::{Digest, Sha256};
+    use std::io::{Read, Write};
+    if !inst.url.starts_with(DOWNLOAD_PREFIX) || inst.name.contains(['/', '\\']) {
+        return Err(AppError::InvalidSetting("adresse refusée".into()));
+    }
+    let Some(expected) = inst.sha256.clone() else {
+        return Err(AppError::Network("empreinte de l'installateur absente".into()));
+    };
+    let dir = std::env::temp_dir().join("dj-library-manager-update");
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join(&inst.name);
+    let mut resp = agent(1800)
+        .get(&inst.url)
+        .header("User-Agent", format!("dj-library-manager/{}", env!("CARGO_PKG_VERSION")))
+        .call()
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    if resp.status() != 200 {
+        return Err(AppError::Network(format!("GitHub a répondu {}", resp.status())));
+    }
+    task.set_total(inst.size);
+    let mut reader = resp.body_mut().with_config().limit(500 * 1024 * 1024).reader();
+    let mut file = std::fs::File::create(&path)?;
+    let mut hash = Sha256::new();
+    let mut buf = vec![0u8; 256 * 1024];
+    let mut done = 0u64;
+    let res: Result<(), AppError> = (|| {
+        loop {
+            if task.is_cancelled() {
+                return Err(AppError::Cancelled);
+            }
+            let n = reader.read(&mut buf).map_err(|e| AppError::Network(e.to_string()))?;
+            if n == 0 {
+                break;
+            }
+            file.write_all(&buf[..n])?;
+            hash.update(&buf[..n]);
+            done += n as u64;
+            task.progress(done);
+        }
+        file.flush()?;
+        let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        if (inst.size > 0 && done != inst.size) || got != expected {
+            return Err(AppError::Network("fichier téléchargé incomplet ou modifié : installation annulée".into()));
+        }
+        Ok(())
+    })();
+    drop(file);
+    if let Err(e) = res {
+        let _ = std::fs::remove_file(&path);
+        return Err(e);
+    }
+    Ok(path)
 }
 
 /// « v0.10.2 » → (0, 10, 2). Les suffixes (« -beta ») sont ignorés.
@@ -38,17 +142,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 }
 
 pub fn check() -> Result<UpdateInfo, AppError> {
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::NativeTls)
-        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-        .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(tls)
-        .timeout_global(Some(Duration::from_secs(15)))
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let mut resp = agent
+    let mut resp = agent(15)
         .get(RELEASES_API)
         .header("User-Agent", format!("dj-library-manager/{}", env!("CARGO_PKG_VERSION")))
         .header("Accept", "application/vnd.github+json")
@@ -64,6 +158,7 @@ pub fn check() -> Result<UpdateInfo, AppError> {
         newer: is_newer(&latest, &current),
         url: v["html_url"].as_str().unwrap_or(RELEASES_PAGE).to_string(),
         notes: v["body"].as_str().map(|s| s.chars().take(2000).collect()),
+        installer: pick_installer(&v["assets"]),
         latest: latest.trim_start_matches('v').to_string(),
         current,
     })
@@ -82,6 +177,49 @@ mod tests {
         assert!(!is_newer("v0.3.0", "0.4.0"));
         assert!(!is_newer("", "0.4.0"));
         assert_eq!(parse_version("1.2.3-beta"), Some((1, 2, 3)));
+    }
+
+    #[test]
+    fn choix_de_l_installateur() {
+        let assets = serde_json::json!([
+            { "name": "DJ.Library.Manager_0.9.28_universal.dmg", "size": 1, "digest": "sha256:AA", "browser_download_url": "https://github.com/underlightevent/app-player/releases/download/v0.9.28/DJ.Library.Manager_0.9.28_universal.dmg" },
+            { "name": "DJ.Library.Manager_0.9.28_x64-setup.exe", "size": 8775441, "digest": "sha256:0507AB", "browser_download_url": "https://github.com/underlightevent/app-player/releases/download/v0.9.28/DJ.Library.Manager_0.9.28_x64-setup.exe" },
+            { "name": "piege_x64-setup.exe", "size": 1, "digest": "sha256:00", "browser_download_url": "https://exemple.com/piege_x64-setup.exe" }
+        ]);
+        let got = pick_installer(&assets);
+        if cfg!(windows) {
+            let i = got.unwrap();
+            assert_eq!(i.name, "DJ.Library.Manager_0.9.28_x64-setup.exe");
+            assert_eq!(i.size, 8775441);
+            assert_eq!(i.sha256.as_deref(), Some("0507ab"));
+        } else {
+            assert!(got.is_none());
+        }
+        // Adresse hors de l'application : jamais retenue.
+        let only_bad = serde_json::json!([assets[2].clone()]);
+        assert!(pick_installer(&only_bad).is_none());
+    }
+
+    /// Vrai téléchargement d'un installateur publié (hors CI) : taille et empreinte vérifiées,
+    /// fichier jamais lancé. `cargo test vrai_telechargement -- --ignored`
+    #[test]
+    #[ignore]
+    #[cfg(windows)]
+    fn vrai_telechargement() {
+        let mut resp = agent(30)
+            .get("https://api.github.com/repos/underlightevent/app-player/releases/tags/v0.9.28")
+            .header("User-Agent", "dj-library-manager-test")
+            .call()
+            .unwrap();
+        let v: serde_json::Value = resp.body_mut().read_json().unwrap();
+        let inst = pick_installer(&v["assets"]).unwrap();
+        let tasks = crate::tasks::Tasks::new(None);
+        let path = download(&inst, &tasks.start("tasks.update", None)).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), inst.size);
+        // Empreinte fausse : refusé, fichier supprimé.
+        let bad = Installer { sha256: Some("00".repeat(32)), ..inst.clone() };
+        assert!(download(&bad, &tasks.start("tasks.update", None)).is_err());
+        assert!(!path.exists());
     }
 
     /// Appel réel à GitHub (hors CI) : `cargo test vraie_verification -- --ignored`

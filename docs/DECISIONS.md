@@ -723,3 +723,12 @@ Le titre et les artistes défilent en aller-retour (pause au début et à la fin
 
 ### D-891 · Studio : formes d'onde en couleurs
 Toutes les 10 ms, le cœur calcule la crête (hauteur) et l'énergie de trois bandes : graves sous 200 Hz, aigus au-dessus de 2,5 kHz, médiums entre les deux (filtres simples à un pôle). Médiums ×1,6 et aigus ×3 pour compenser leur énergie naturellement plus faible. Couleur : la bande dominante à fond, les autres en proportion (courbe qui accentue l'écart), avec un minimum pour ne jamais tomber au noir. Rouge = graves, vert = médiums, bleu = aigus, comme le standard des logiciels DJ. Tests automatiques : un son grave sort rouge, un médium vert, un aigu bleu.
+
+
+## Retours de l'utilisateur (version 0.9.30)
+
+### D-892 · Icônes des fichiers audio
+Icônes fournies par l'utilisateur pour MP3, WAV, FLAC et M4A (`src-tauri/icons/filetypes/source`). AIFF (et .aif), OGG et OPUS sont dessinées dans le même style par un petit outil (`tools/filetype-icons`, à relancer si un modèle change) : fond recoloré, lettres carrées redessinées aux mêmes mesures, logo conservé ; une couleur distincte par format. Chaque icône est un fichier .ico de 16 à 256 px. Une association par format (classe « DJLibraryManager.<ext> ») au lieu d'une seule pour tous, puisqu'une classe n'a qu'une icône. Tauri ne sait pas donner une icône par association : un petit script ajouté à l'installateur .exe (`src-tauri/windows/hooks.nsh`) inscrit l'icône de chaque classe, ajoute l'application à « Ouvrir avec » de chaque format sans retirer les autres, et prévient l'Explorateur ; la désinstallation retire ces entrées. L'installateur .msi garde l'icône de l'application. Mac : pas encore (différé, noté dans les idées).
+
+### D-893 · Mise à jour en un clic (Windows)
+Complète D-406 : l'installation reste un geste de l'utilisateur, mais se fait sans passer par le navigateur. L'adresse est relue auprès de GitHub au moment du clic (jamais fournie par l'interface) et doit être un fichier publié du dépôt de l'application ; le fichier n'est lancé que si sa taille et son empreinte SHA-256 sont exactement celles publiées par GitHub (sinon il est supprimé). Le téléchargement passe par les tâches (progression au milieu de l'écran, annulable). L'installateur est ensuite lancé et l'application se ferme pour qu'il puisse la remplacer. Refusé pendant la lecture continue. L'application n'étant pas signée, Windows peut afficher son avertissement habituel. Mac : la page de téléchargement s'ouvre (le .dmg ne s'installe pas tout seul).

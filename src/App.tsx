@@ -58,6 +58,7 @@ import { FoldersView } from "./components/FoldersView";
 import { DetailPanel } from "./components/DetailPanel";
 import { PlayerBar, type PlayModes } from "./components/PlayerBar";
 import { TaskOverlay, useTasks } from "./components/TasksPanel";
+import { UpdateDialog } from "./components/UpdateDialog";
 import { initialPlayerState, playerCommand, playerLoad, playerState, type PlayerState, openFilePlay, openedFilesTake } from "./core/player";
 import { Toast, useToast } from "./components/Toast";
 import { DuplicatesView } from "./components/DuplicatesView";
@@ -88,7 +89,7 @@ import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
 import { Modal } from "./components/Modal";
-import { openReleasePage, playlistInsert, playlistRemove, playlistTrackIds, playlistsList, rekordboxStatus, updateCheck, type Playlist } from "./core/rekordbox";
+import { playlistInsert, playlistRemove, playlistTrackIds, playlistsList, rekordboxStatus, updateCheck, type Playlist, type UpdateInfo } from "./core/rekordbox";
 
 function isLanguage(v: unknown): v is Language {
   return LANGUAGES.includes(v as Language);
@@ -496,7 +497,9 @@ export default function App() {
       if (s.update_check === "false") return;
       void updateCheck()
         .then((u) => {
-          if (u.newer) toast.show(t("update.available", { version: u.latest }), { label: t("update.download"), run: () => void openReleasePage(u.url) });
+          if (!u.newer) return;
+          setUpdateFound(u);
+          toast.show(t("update.available", { version: u.latest }), { label: t("update.see"), run: () => setUpdateOpen(true) });
         })
         .catch(() => {});
     });
@@ -612,6 +615,9 @@ export default function App() {
     toast.show(t("edit.tagsCopied"));
   }, [selectedRows, toast, t]);
 
+  // Mises à jour : fenêtre « Rechercher une mise à jour » et nouvelle version trouvée au démarrage.
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [updateFound, setUpdateFound] = useState<UpdateInfo | null>(null);
   const moreActions: MoreAction[] = [
     { id: "clean", label: t("actions.clean"), disabled: selection.size === 0, run: () => setDialog("clean") },
     { id: "parse", label: t("actions.parse"), disabled: selection.size === 0, run: () => setDialog("parse") },
@@ -700,6 +706,7 @@ export default function App() {
     { id: "stems", label: t("actions.stems"), disabled: selection.size !== 1, run: () => setPrepDialog({ kind: "stems", row: selectedRows[0] ?? null }) },
     { id: "usbcheck", label: t("actions.usbCheck"), run: () => setUsbCheckOpen(true) },
     { id: "bpmtap", label: t("actions.bpmTap"), run: () => setBpmTapOpen(true) },
+    { id: "update", label: t("actions.update"), run: () => setUpdateOpen(true) },
   ];
 
   // ---------- Dossiers ----------
@@ -1164,6 +1171,8 @@ export default function App() {
         onRename={() => setDialog("rename")}
         renameDisabled={selection.size === 0}
         moreActions={moreActions}
+        updateVersion={updateFound?.latest ?? null}
+        onOpenUpdate={() => setUpdateOpen(true)}
         search={query.search}
         onSearchChange={(search) => {
           setQuery((q) => ({ ...q, search }));
@@ -1729,6 +1738,7 @@ export default function App() {
         />
       )}
       {settingsValues.task_overlay !== "false" && <TaskOverlay running={tasks.running} />}
+      {updateOpen && <UpdateDialog initial={updateFound} onClose={() => setUpdateOpen(false)} />}
       <Toast toast={toast.toast} onHide={toast.hide} />
     </div>
   );

@@ -310,7 +310,8 @@
     "more": "and {{count}} more task(s)",
     "overlayHint": "You can keep using the app.",
     "minimize": "Minimize",
-    "overlaySetting": "Show task progress in the middle of the screen"
+    "overlaySetting": "Show task progress in the middle of the screen",
+    "update": "Downloading the update"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -524,7 +525,8 @@
     "latin": "Generate Latin names",
     "languages": "Languages…",
     "continuous": "Start continuous play",
-    "importPlaylist": "Import a playlist…"
+    "importPlaylist": "Import a playlist…",
+    "update": "Check for updates…"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -1122,7 +1124,22 @@
     "available": "Version {{version}} is available.",
     "download": "Download",
     "upToDate": "You have the latest version ({{version}}).",
-    "failed": "Could not check (no connection?)."
+    "failed": "Could not check (no connection?).",
+    "dialogTitle": "Update",
+    "checking": "Looking for the latest version on GitHub…",
+    "retry": "Try again",
+    "current": "Installed version",
+    "latest": "Latest version",
+    "see": "View",
+    "pill": "Update {{version}}",
+    "openPage": "Download page",
+    "install": "Download and install",
+    "installHint": "“Download and install” fetches the installer, checks it is intact, then starts it and closes the app. Your library, settings and audio files are not touched.",
+    "pageHint": "Download the installer from the release page, then open it.",
+    "installing": "Downloading (progress in the middle of the screen)…",
+    "installFailed": "Update failed: {{detail}}",
+    "continuousActive": "Continuous play is on: stop it before updating.",
+    "cancelled": "Download cancelled."
   },
   "convert": {
     "title_one": "Convert {{count}} track losslessly",

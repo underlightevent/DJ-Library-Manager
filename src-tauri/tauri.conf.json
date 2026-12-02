@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DJ Library Manager",
   "mainBinaryName": "dj-library-manager",
-  "version": "0.9.29",
+  "version": "0.9.30",
   "identifier": "com.dj-library-manager.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,9 +34,74 @@
     "category": "Music",
     "fileAssociations": [
       {
-        "ext": ["mp3", "wav", "flac", "aif", "aiff", "m4a", "ogg", "opus"],
-        "name": "DJ Library Manager Audio",
-        "description": "Fichier audio",
+        "ext": [
+          "mp3"
+        ],
+        "name": "DJLibraryManager.mp3",
+        "description": "Fichier audio MP3",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "name": "DJLibraryManager.wav",
+        "description": "Fichier audio WAV",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "flac"
+        ],
+        "name": "DJLibraryManager.flac",
+        "description": "Fichier audio FLAC",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "aif"
+        ],
+        "name": "DJLibraryManager.aif",
+        "description": "Fichier audio AIFF",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "aiff"
+        ],
+        "name": "DJLibraryManager.aiff",
+        "description": "Fichier audio AIFF",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "m4a"
+        ],
+        "name": "DJLibraryManager.m4a",
+        "description": "Fichier audio M4A",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "ogg"
+        ],
+        "name": "DJLibraryManager.ogg",
+        "description": "Fichier audio OGG",
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "opus"
+        ],
+        "name": "DJLibraryManager.opus",
+        "description": "Fichier audio OPUS",
         "role": "Viewer",
         "rank": "Default"
       }
@@ -52,9 +117,13 @@
     ],
     "windows": {
       "nsis": {
-        "languages": ["French", "English"],
+        "languages": [
+          "French",
+          "English"
+        ],
         "displayLanguageSelector": false,
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
       },
       "wix": {
         "language": "fr-FR"
@@ -63,6 +132,15 @@
     "macOS": {
       "minimumSystemVersion": "12.0",
       "signingIdentity": "-"
+    },
+    "resources": {
+      "icons/filetypes/mp3.ico": "filetypes/mp3.ico",
+      "icons/filetypes/wav.ico": "filetypes/wav.ico",
+      "icons/filetypes/flac.ico": "filetypes/flac.ico",
+      "icons/filetypes/aiff.ico": "filetypes/aiff.ico",
+      "icons/filetypes/m4a.ico": "filetypes/m4a.ico",
+      "icons/filetypes/ogg.ico": "filetypes/ogg.ico",
+      "icons/filetypes/opus.ico": "filetypes/opus.ico"
     }
   }
 }
