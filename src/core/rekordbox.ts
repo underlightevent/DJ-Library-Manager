@@ -181,6 +181,63 @@ export async function playlistCreate(name: string, rules: Rules | null, ids: num
   return invoke<number>("playlist_create", { name, rules, ids });
 }
 
+export interface FindOptions {
+  order: "artist" | "bpm_asc" | "bpm_desc" | "rating" | "recent" | "random";
+  maxTracks: number | null;
+  maxMinutes: number | null;
+  onePerArtist: boolean;
+}
+export interface FoundTrack {
+  id: number;
+  title: string;
+  artists: string;
+  bpm: number | null;
+  key: string | null;
+  durationMs: number | null;
+}
+export interface Found {
+  matching: number;
+  tracks: FoundTrack[];
+  totalMs: number;
+}
+
+/** Règles complètes seulement (une règle dont la valeur n'est pas encore tapée est ignorée). */
+export function completeRules(r: Rules): Rules {
+  return { ...r, rules: r.rules.filter((x) => ["empty", "not_empty", "is_true", "is_false"].includes(x.op) || x.field === "filters" || x.value.trim() !== "") };
+}
+
+/** Titres qui respectent les règles, pour une playlist sur mesure (ne modifie rien). */
+export async function playlistFind(rules: Rules, options: FindOptions): Promise<Found> {
+  if (!inTauri) {
+    const genres = ["Techno", "House", "Tech House", "Melodic Techno"];
+    const all: FoundTrack[] = Array.from({ length: 64 }, (_, i) => ({
+      id: 1000 + i,
+      title: `Titre démo ${i + 1}`,
+      artists: `Artiste ${(i % 17) + 1}`,
+      bpm: 118 + (i * 7) % 22,
+      key: `${(i % 12) + 1}A`,
+      durationMs: 300_000 + (i % 5) * 45_000,
+      genre: genres[i % 4],
+    })).filter((t) => rules.rules.every((r) => r.field !== "genre" || r.op !== "contains" || t.genre.toLowerCase().includes(r.value.toLowerCase())));
+    if (options.order === "bpm_asc") all.sort((a, b) => (a.bpm ?? 0) - (b.bpm ?? 0));
+    if (options.order === "bpm_desc") all.sort((a, b) => (b.bpm ?? 0) - (a.bpm ?? 0));
+    if (options.order === "random") all.sort(() => Math.random() - 0.5);
+    const tracks: FoundTrack[] = [];
+    const seen = new Set<string>();
+    let totalMs = 0;
+    for (const t of all) {
+      if (options.maxTracks && tracks.length >= options.maxTracks) break;
+      if (options.onePerArtist && seen.has(t.artists)) continue;
+      seen.add(t.artists);
+      if (options.maxMinutes && totalMs + (t.durationMs ?? 0) > options.maxMinutes * 60_000) continue;
+      totalMs += t.durationMs ?? 0;
+      tracks.push(t);
+    }
+    return { matching: all.length, tracks, totalMs };
+  }
+  return invoke<Found>("playlist_find", { rules, options });
+}
+
 export async function playlistUpdate(id: number, name: string | null, rules: Rules | null): Promise<void> {
   if (!inTauri) {
     previewPlaylists = previewPlaylists.map((p) => (p.id === id ? { ...p, name: name ?? p.name, rules: rules ?? p.rules } : p));

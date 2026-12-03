@@ -157,6 +157,89 @@ pub fn get(conn: &Connection, id: i64) -> Result<PlaylistInfo, AppError> {
     info(conn, id)?.ok_or_else(|| AppError::InvalidSetting("playlist introuvable".into()))
 }
 
+/// Réglages d'une playlist sur mesure créée à partir de règles.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FindOptions {
+    /// « artist », « bpm_asc », « bpm_desc », « rating », « recent », « random »
+    #[serde(default)]
+    pub order: String,
+    /// Nombre de titres au plus.
+    pub max_tracks: Option<usize>,
+    /// Durée totale au plus, en minutes.
+    pub max_minutes: Option<u32>,
+    /// Au plus un titre par artiste principal.
+    #[serde(default)]
+    pub one_per_artist: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundTrack {
+    pub id: i64,
+    pub title: String,
+    pub artists: String,
+    pub bpm: Option<f64>,
+    pub key: Option<String>,
+    pub duration_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    /// Titres qui respectent les règles, avant les limites.
+    pub matching: usize,
+    /// Titres retenus, dans l'ordre de la future playlist.
+    pub tracks: Vec<FoundTrack>,
+    pub total_ms: i64,
+}
+
+/// Cherche les titres qui respectent les règles et choisit ceux de la playlist sur mesure
+/// (ordre, nombre, durée, un titre par artiste). Ne modifie rien.
+pub fn find(conn: &Connection, rules: &Rules, o: &FindOptions) -> Result<Found, AppError> {
+    let (cond, args) = rules_sql(conn, rules)?;
+    let order = match o.order.as_str() {
+        "bpm_asc" => "(t.bpm IS NULL OR t.bpm = 0), t.bpm, t.id",
+        "bpm_desc" => "(t.bpm IS NULL OR t.bpm = 0), t.bpm DESC, t.id",
+        "rating" => "t.rating DESC, t.id",
+        "recent" => "t.indexed_at DESC, t.id DESC",
+        "random" => "random()",
+        _ => "(t.main_artist IS NULL), t.main_artist COLLATE NOCASE, t.title COLLATE NOCASE, t.id",
+    };
+    let sql = format!(
+        "SELECT t.id, coalesce(t.title, t.file_name), coalesce(t.artists, ''), t.bpm, t.musical_key, t.duration_ms, lower(coalesce(t.main_artist, t.artists, ''))
+         FROM tracks t WHERE t.status != 'quarantined' AND ({cond}) ORDER BY {order}"
+    );
+    let mut st = conn.prepare(&sql)?;
+    let rows = st.query_map(rusqlite::params_from_iter(args.iter()), |r| {
+        Ok((
+            FoundTrack { id: r.get(0)?, title: r.get(1)?, artists: r.get(2)?, bpm: r.get(3)?, key: r.get(4)?, duration_ms: r.get(5)? },
+            r.get::<_, String>(6)?,
+        ))
+    })?;
+    let limit_ms = o.max_minutes.filter(|m| *m > 0).map(|m| m as i64 * 60_000);
+    let max_tracks = o.max_tracks.filter(|n| *n > 0);
+    let mut artists = std::collections::HashSet::new();
+    let mut out = Found { matching: 0, tracks: Vec::new(), total_ms: 0 };
+    for row in rows {
+        let (t, artist) = row?;
+        out.matching += 1;
+        if max_tracks.is_some_and(|n| out.tracks.len() >= n) {
+            continue;
+        }
+        if o.one_per_artist && !artist.is_empty() && !artists.insert(artist) {
+            continue;
+        }
+        let ms = t.duration_ms.unwrap_or(0).max(0);
+        if limit_ms.is_some_and(|l| out.total_ms + ms > l) {
+            continue; // trop long : un titre plus court peut encore entrer
+        }
+        out.total_ms += ms;
+        out.tracks.push(t);
+    }
+    Ok(out)
+}
+
 fn clean_name(name: &str) -> Result<String, AppError> {
     let n = name.trim();
     if n.is_empty() || n.chars().count() > 200 {
@@ -287,6 +370,30 @@ mod tests {
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn playlist_sur_mesure() {
+        let conn = open_in_memory().unwrap();
+        fill(&conn);
+        conn.execute("UPDATE tracks SET duration_ms = 300000, main_artist = 'A'", []).unwrap();
+        conn.execute("UPDATE tracks SET main_artist = 'B' WHERE title = 'Titre 2'", []).unwrap();
+        let techno = Rules { match_all: true, rules: vec![Rule { field: "genre".into(), op: "contains".into(), value: "Tech".into() }] };
+        // Tri par BPM croissant : 126 (Tech House), 128, 130.
+        let f = find(&conn, &techno, &FindOptions { order: "bpm_asc".into(), ..Default::default() }).unwrap();
+        assert_eq!(f.matching, 3);
+        assert_eq!(f.tracks.iter().map(|t| t.bpm.unwrap() as i64).collect::<Vec<_>>(), vec![126, 128, 130]);
+        assert_eq!(f.total_ms, 900_000);
+        // Limites : 2 titres au plus, puis 11 minutes au plus (2 titres de 5 minutes).
+        let f = find(&conn, &techno, &FindOptions { max_tracks: Some(2), ..Default::default() }).unwrap();
+        assert_eq!((f.matching, f.tracks.len()), (3, 2));
+        let f = find(&conn, &techno, &FindOptions { max_minutes: Some(11), ..Default::default() }).unwrap();
+        assert_eq!(f.tracks.len(), 2);
+        // Un titre par artiste : A et B.
+        let f = find(&conn, &techno, &FindOptions { one_per_artist: true, ..Default::default() }).unwrap();
+        assert_eq!(f.tracks.len(), 2);
+        // Rien n'est créé ni modifié par la recherche.
+        assert_eq!(list(&conn).unwrap().len(), 0);
     }
 
     #[test]

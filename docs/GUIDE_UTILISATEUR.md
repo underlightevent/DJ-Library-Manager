@@ -248,7 +248,10 @@ Une liste de compteurs : sans pochette, pochette trop petite, sans année, sans 
 ![Playlists et filtres](images/playlists.png)
 
 - **Nouvelle playlist** : donnez un nom. Pour la remplir, sélectionnez des morceaux dans la bibliothèque puis **… › Ajouter à une playlist…** (vous pouvez aussi y créer une playlist).
-- **Nouveau filtre intelligent** : il se remplit tout seul selon des règles, par exemple « Genre contient Techno » et « Note au moins 4 ». Choisissez « toutes les règles » ou « au moins une règle ».
+- **Nouvelle playlist intelligente** : tapez des règles, par exemple « Genre contient Techno » et « BPM au moins 124 » (« toutes les règles » ou « au moins une règle »). Les titres qui les respectent s'affichent aussitôt, avec leur nombre et la durée totale. Puis choisissez :
+  - **Une playlist sur mesure avec ces titres** (par défaut) : réglez l'**ordre** (artiste, BPM croissant ou décroissant, meilleure note, derniers ajoutés, hasard), le **nombre de titres au plus**, la **durée au plus** (en minutes, par exemple 60 pour une heure) et **un seul titre par artiste**. **Créer la playlist** l'enregistre et l'ouvre : c'est une playlist normale, à réordonner, compléter ou exporter ; elle ne change plus d'elle-même.
+  - **Un filtre qui se met à jour tout seul** : seules les règles sont gardées, la liste se remplit toute seule, aussi avec les titres ajoutés plus tard.
+  Une règle dont la valeur n'est pas encore tapée est ignorée. Rien n'est modifié dans vos fichiers.
 - Cliquez sur une playlist pour voir ses morceaux dans la bibliothèque. Dans une playlist, **… › Retirer de « … »** enlève les morceaux sélectionnés.
 - Les icônes de chaque ligne : renommer ou modifier le filtre, **exporter en M3U** (lisible par la plupart des logiciels de DJ et lecteurs), supprimer (les morceaux et les fichiers ne sont jamais touchés).
 - **… › Exporter la sélection en M3U…** crée une playlist M3U à partir de n'importe quelle sélection.

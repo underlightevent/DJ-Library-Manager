@@ -738,3 +738,12 @@ Complète D-406 : l'installation reste un geste de l'utilisateur, mais se fait s
 
 ### D-894 · Lecteur : une file de lecture neuve par morceau
 Cause : le lecteur gardait la même file de lecture (rodio) d'un morceau à l'autre. Un morceau décodé au fil de l'eau ne dit pas à l'avance la longueur de ses blocs ; la conversion vers la sortie son restait donc réglée sur la fréquence (et le nombre de voies) du premier morceau joué. Un morceau à 48 kHz après un morceau à 44,1 kHz était lu environ 8 % trop lentement, un morceau mono après un stéréo deux fois trop lentement. Le Studio et la lecture continue convertissent eux-mêmes chaque morceau à une fréquence fixe : ils n'étaient pas touchés. Correction : une file neuve à chaque morceau, dont la conversion se règle sur ce morceau. Test automatique : cinq sons de fréquences et de voies différentes à la suite gardent chacun leur durée exacte.
+
+
+## Retours de l'utilisateur (version 0.9.32)
+
+### D-895 · Playlist intelligente sur mesure
+Demande : la création d'une playlist intelligente doit chercher les titres qui respectent les règles et créer une playlist sur mesure. La fenêtre cherche les titres pendant la saisie (attente de 0,3 s après la dernière frappe, seule la dernière recherche est affichée) avec les mêmes règles que les filtres (`rules_sql`, liste fermée de champs). Les règles dont la valeur n'est pas encore tapée sont ignorées, pour que la liste ne soit ni vide ni en erreur pendant la saisie. La nouvelle commande `playlist_find` ne modifie rien ; la création passe par la commande existante (playlist normale remplie avec les titres retenus), donc rien de nouveau dans la base. Limites : nombre de titres, durée totale (un titre trop long est sauté, un plus court peut encore entrer), un titre par artiste principal. Par défaut « playlist sur mesure » ; « filtre qui se met à jour tout seul » reste au choix, et un filtre existant se modifie comme avant. Les morceaux en quarantaine sont exclus, comme partout.
+
+### D-896 · Feuille de route imprimée plus lisible
+À l'impression, les couleurs de l'écran (gris clairs pensés pour le thème sombre) donnaient un texte pâle et fin. Pour l'impression seulement : fond blanc, tout le texte en noir (aucune transparence), épaisseur 600 (titres, heures et noms de morceaux 800), taille 12,5 pt (noms 13,5 pt), badges entourés de noir, un trait sous chaque ligne, une ligne n'est jamais coupée entre deux pages. L'affichage à l'écran ne change pas.

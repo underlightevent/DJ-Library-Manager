@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileDown, ListMusic, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { onEvent } from "../core/library";
@@ -6,19 +6,24 @@ import {
   exportM3u,
   pickSave,
   playlistCreate,
+  completeRules,
   playlistDelete,
+  playlistFind,
   playlistsList,
   playlistTrackIds,
   playlistUpdate,
   rekordboxExportXml,
   RULE_FIELDS,
   RULE_OPS,
+  type FindOptions,
+  type Found,
   type Playlist,
   type Rule,
   type Rules,
 } from "../core/rekordbox";
 import { Modal } from "./Modal";
 import { NameDialog } from "./FolderDialogs";
+import { formatDuration } from "../core/format";
 
 interface Props {
   onOpen: (p: Playlist) => void;
@@ -102,11 +107,80 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
   );
 }
 
-function SmartDialog({ initial, onClose, onSave }: { initial?: Playlist; onClose: () => void; onSave: (name: string, rules: Rules) => Promise<void> }) {
+const toNumber = (s: string) => {
+  const n = Math.floor(Number(s.replace(",", ".")));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/**
+ * Création d'une playlist intelligente : les titres qui respectent les règles sont cherchés
+ * pendant la saisie et montrés. « Playlist sur mesure » crée une vraie playlist avec ces titres
+ * (ordre, nombre, durée, un titre par artiste) ; « Filtre » garde les règles et se met à jour tout seul.
+ */
+function SmartDialog({
+  initial,
+  onClose,
+  onSave,
+}: {
+  initial?: Playlist;
+  onClose: () => void;
+  onSave: (name: string, rules: Rules, ids: number[] | null) => Promise<void>;
+}) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? "");
   const [rules, setRules] = useState<Rules>(initial?.rules ?? { matchAll: true, rules: [{ field: "genre", op: "contains", value: "" }] });
   const [error, setError] = useState<string | null>(null);
+  // Nouvelle création : playlist sur mesure par défaut. Un filtre existant reste un filtre.
+  const [mode, setMode] = useState<"playlist" | "filter">(initial ? "filter" : "playlist");
+  const [order, setOrder] = useState<FindOptions["order"]>("artist");
+  const [maxTracks, setMaxTracks] = useState("");
+  const [maxMinutes, setMaxMinutes] = useState("");
+  const [onePerArtist, setOnePerArtist] = useState(false);
+  const [found, setFound] = useState<Found | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+
+  // Recherche des titres pendant la saisie (petite attente pour ne pas chercher à chaque lettre).
+  useEffect(() => {
+    const n = ++seq.current;
+    setSearching(true);
+    const opts: FindOptions =
+      mode === "playlist"
+        ? { order, maxTracks: toNumber(maxTracks), maxMinutes: toNumber(maxMinutes), onePerArtist }
+        : { order: "artist", maxTracks: null, maxMinutes: null, onePerArtist: false };
+    const timer = window.setTimeout(() => {
+      playlistFind(completeRules(rules), opts)
+        .then((f) => {
+          if (n === seq.current) {
+            setFound(f);
+            setError(null);
+          }
+        })
+        .catch((e) => {
+          if (n === seq.current) {
+            setFound(null);
+            setError(String((e as { detail?: string })?.detail ?? e));
+          }
+        })
+        .finally(() => n === seq.current && setSearching(false));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [rules, mode, order, maxTracks, maxMinutes, onePerArtist]);
+
+  const canSave = !!name.trim() && !busy && (mode === "filter" || (found?.tracks.length ?? 0) > 0);
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (mode === "playlist") await onSave(name.trim(), rules, found?.tracks.map((x) => x.id) ?? []);
+      else await onSave(name.trim(), completeRules(rules), null);
+      onClose();
+    } catch (e) {
+      setError(String((e as { detail?: string })?.detail ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Modal
       wide
@@ -115,19 +189,8 @@ function SmartDialog({ initial, onClose, onSave }: { initial?: Playlist; onClose
       footer={
         <>
           <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button
-            className="btn btn-primary"
-            disabled={!name.trim()}
-            onClick={async () => {
-              try {
-                await onSave(name.trim(), rules);
-                onClose();
-              } catch (e) {
-                setError(String((e as { detail?: string })?.detail ?? e));
-              }
-            }}
-          >
-            {t("common.ok")}
+          <button className="btn btn-primary" disabled={!canSave} onClick={() => void save()}>
+            {mode === "playlist" ? t("playlists.createCustom", { count: found?.tracks.length ?? 0 }) : t("common.ok")}
           </button>
         </>
       }
@@ -136,6 +199,69 @@ function SmartDialog({ initial, onClose, onSave }: { initial?: Playlist; onClose
       <input id="smart-name" className="text-input full" value={name} onChange={(e) => setName(e.target.value)} />
       <h3 className="form-label">{t("playlists.rules")}</h3>
       <RulesEditor value={rules} onChange={setRules} />
+      {!initial && (
+        <fieldset className="radio-row smart-mode">
+          <legend>{t("playlists.createAs")}</legend>
+          <label>
+            <input type="radio" checked={mode === "playlist"} onChange={() => setMode("playlist")} /> {t("playlists.modePlaylist")}
+          </label>
+          <label>
+            <input type="radio" checked={mode === "filter"} onChange={() => setMode("filter")} /> {t("playlists.modeFilter")}
+          </label>
+        </fieldset>
+      )}
+      <p className="hint small">{mode === "playlist" ? t("playlists.modePlaylistHint") : t("playlists.modeFilterHint")}</p>
+      {mode === "playlist" && (
+        <div className="smart-options">
+          <label>
+            {t("playlists.order")}
+            <select className="text-input" value={order} onChange={(e) => setOrder(e.target.value as FindOptions["order"])}>
+              {(["artist", "bpm_asc", "bpm_desc", "rating", "recent", "random"] as const).map((o) => (
+                <option key={o} value={o}>{t(`playlists.orders.${o}`)}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("playlists.maxTracks")}
+            <input className="text-input" inputMode="numeric" placeholder={t("playlists.noLimit")} value={maxTracks} onChange={(e) => setMaxTracks(e.target.value)} />
+          </label>
+          <label>
+            {t("playlists.maxMinutes")}
+            <input className="text-input" inputMode="numeric" placeholder={t("playlists.noLimit")} value={maxMinutes} onChange={(e) => setMaxMinutes(e.target.value)} />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={onePerArtist} onChange={(e) => setOnePerArtist(e.target.checked)} /> {t("playlists.onePerArtist")}
+          </label>
+        </div>
+      )}
+      <div className="smart-result" aria-live="polite">
+        <p className="smart-summary">
+          {found
+            ? mode === "playlist" && found.tracks.length !== found.matching
+              ? t("playlists.foundKept", { count: found.matching, kept: found.tracks.length, duration: formatDuration(found.totalMs) })
+              : t("playlists.found", { count: found.matching, duration: formatDuration(found.totalMs) })
+            : searching
+              ? t("playlists.searching")
+              : ""}
+        </p>
+        {found && found.tracks.length > 0 && (
+          <ol className="smart-tracks">
+            {found.tracks.slice(0, 200).map((x) => (
+              <li key={x.id}>
+                <span className="smart-track-name">
+                  {x.title}
+                  {x.artists && <span className="muted"> — {x.artists}</span>}
+                </span>
+                <span className="muted small tabular">
+                  {x.bpm ? Math.round(x.bpm) : ""} {x.key ?? ""} {formatDuration(x.durationMs)}
+                </span>
+              </li>
+            ))}
+            {found.tracks.length > 200 && <li className="muted">{t("playlists.andMore", { count: found.tracks.length - 200 })}</li>}
+          </ol>
+        )}
+        {found && found.matching === 0 && <p className="muted small">{t("playlists.nothingFound")}</p>}
+      </div>
       {error && <p className="text-error small">{t("playlists.invalidRules")} ({error})</p>}
     </Modal>
   );
@@ -319,9 +445,17 @@ export function PlaylistsView({ onOpen, onToast, selection }: Props) {
         <SmartDialog
           initial={smart.initial}
           onClose={() => setSmart(null)}
-          onSave={async (name, rules) => {
+          onSave={async (name, rules, ids) => {
             if (smart.initial) await playlistUpdate(smart.initial.id, name, rules);
-            else await playlistCreate(name, rules);
+            else if (ids) {
+              const id = await playlistCreate(name, null, ids);
+              const all = await playlistsList();
+              setLists(all);
+              onToast(t("playlists.customCreated", { name, count: ids.length }));
+              const created = all.find((p) => p.id === id);
+              if (created) onOpen(created);
+              return;
+            } else await playlistCreate(name, rules);
             await load();
           }}
         />

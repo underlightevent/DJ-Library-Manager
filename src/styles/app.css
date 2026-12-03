@@ -5704,6 +5704,52 @@ section > .folder-actions > .text-input {
   .sl-result {
     overflow: visible;
   }
+  /* Feuille de route imprimée : texte noir franc, plus épais et plus grand (lisible sur papier). */
+  html,
+  body,
+  .setlist,
+  .sl-result {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .sl-result,
+  .sl-result * {
+    color: #000 !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sl-result {
+    font-size: 12.5pt;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .sl-result strong,
+  .sl-name,
+  .sl-time {
+    font-weight: 800;
+  }
+  .sl-result .small {
+    font-size: 11pt;
+  }
+  .sl-row {
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: 1px solid #000;
+  }
+  .sl-name {
+    font-size: 13.5pt;
+    text-decoration: none;
+  }
+  .sl-result .match-badge {
+    background: #fff !important;
+    border: 1.5px solid #000;
+    font-weight: 700;
+  }
+  .sl-items li {
+    break-inside: avoid;
+  }
 }
 .sl-form label.check-row {
   flex-direction: row;
@@ -6880,4 +6926,52 @@ section > .folder-actions > .text-input {
   border-radius: 8px;
   background: var(--color-surface-hover);
   margin: 0;
+}
+
+/* Playlist intelligente : options et titres trouvés */
+.smart-mode {
+  margin-top: var(--space-3);
+}
+.smart-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2) var(--space-3);
+  align-items: end;
+  margin: var(--space-2) 0;
+}
+.smart-options label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-panel);
+}
+.smart-options label.check {
+  flex-direction: row;
+  align-items: center;
+}
+.smart-result {
+  margin-top: var(--space-3);
+}
+.smart-summary {
+  font-weight: 600;
+  margin: 0 0 var(--space-2);
+}
+.smart-tracks {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  font-size: var(--font-size-panel);
+}
+.smart-tracks li {
+  padding: 2px 0;
+}
+.smart-tracks li > span {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.smart-track-name {
+  margin-right: var(--space-3);
 }

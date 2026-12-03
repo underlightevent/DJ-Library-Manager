@@ -1511,6 +1511,17 @@ async fn playlist_create(state: State<'_, AppState>, name: String, rules: Option
     .await
 }
 
+/// Titres qui respectent les règles, pour une playlist sur mesure (ne modifie rien).
+#[tauri::command]
+async fn playlist_find(state: State<'_, AppState>, rules: playlists::Rules, options: playlists::FindOptions) -> Result<playlists::Found, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        playlists::find(&conn, &rules, &options)
+    })
+    .await
+}
+
 #[tauri::command]
 async fn playlist_update(state: State<'_, AppState>, id: i64, name: Option<String>, rules: Option<playlists::Rules>) -> Result<(), AppError> {
     let lib = state.library()?.clone();
@@ -2522,6 +2533,7 @@ pub fn run() {
             playlists_list,
             playlist_create,
             playlist_update,
+            playlist_find,
             playlist_delete,
             playlist_add,
             playlist_insert,

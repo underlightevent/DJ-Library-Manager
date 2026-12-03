@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.32 — Playlist intelligente sur mesure, feuille de route plus lisible (à valider)
+
+- **Nouvelle playlist intelligente** cherche les titres pendant que vous tapez les règles et les montre (nombre, durée totale, liste avec BPM et tonalité).
+- Par défaut, elle crée une **playlist sur mesure** avec ces titres : ordre au choix (artiste, BPM croissant ou décroissant, meilleure note, derniers ajoutés, hasard), nombre de titres au plus, durée au plus, un seul titre par artiste. La playlist s'ouvre aussitôt.
+- L'ancien fonctionnement reste au choix : « un filtre qui se met à jour tout seul ».
+- **Feuille de route imprimée** (Set list › Imprimer) : texte noir franc, plus épais et plus grand, lignes séparées par un trait ; plus lisible sur papier.
+
 ## 0.9.31 — Correction : morceaux lus au ralenti (à valider)
 
 - Lecteur du bas : un morceau dont la fréquence diffère du morceau écouté avant (par exemple 48 kHz après 44,1 kHz, ou mono après stéréo) était lu au ralenti. Chaque morceau est maintenant lu à sa vraie vitesse.
