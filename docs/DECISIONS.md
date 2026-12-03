@@ -747,3 +747,9 @@ Demande : la création d'une playlist intelligente doit chercher les titres qui 
 
 ### D-896 · Feuille de route imprimée plus lisible
 À l'impression, les couleurs de l'écran (gris clairs pensés pour le thème sombre) donnaient un texte pâle et fin. Pour l'impression seulement : fond blanc, tout le texte en noir (aucune transparence), épaisseur 600 (titres, heures et noms de morceaux 800), taille 12,5 pt (noms 13,5 pt), badges entourés de noir, un trait sous chaque ligne, une ligne n'est jamais coupée entre deux pages. L'affichage à l'écran ne change pas.
+
+
+## Retours de l'utilisateur (version 0.9.33)
+
+### D-897 · Genres : choix dans la liste, plus de saisie libre
+Demande : les genres ne doivent pas être en saisie libre (modification d'un morceau, création des playlists) ; la liste se modifie uniquement dans Réglages › Genres. Le champ Genre du panneau de détail devient une liste déroulante (« aucun genre » + la liste des Réglages) ; plusieurs morceaux de genres différents affichent « valeurs différentes » ; un genre de fichier absent de la liste s'affiche « hors liste » sans être modifiable tant qu'on ne choisit rien. La proposition « L'ajouter et l'appliquer » est retirée : un genre hors liste n'est jamais écrit (garde-fou conservé). Dans les règles de playlist, le champ Genre propose la même liste, avec « est » par défaut (au lieu de « contient ») pour une correspondance exacte. Non concernés : les outils de nettoyage et la recherche en ligne, qui corrigent des tags existants avec leurs propres aperçus.

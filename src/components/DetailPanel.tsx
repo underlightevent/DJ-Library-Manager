@@ -383,6 +383,40 @@ function TextField(props: {
   );
 }
 
+/**
+ * Genre : choisi dans la liste des Réglages › Genres (pas de saisie libre). Un genre déjà
+ * présent dans le fichier mais absent de la liste reste affiché, marqué « hors liste ».
+ */
+function GenreField(props: { rows: TrackRow[]; value: Common<string | null>; genres: string[]; onCommit: (v: string | null) => void; onLock: Props["onLock"] }) {
+  const { t } = useTranslation();
+  const current = props.value === MIXED ? MIXED : (props.value ?? "");
+  const outside = current !== MIXED && current !== "" && !props.genres.includes(current);
+  return (
+    <div className="edit-field">
+      <label htmlFor="f-genre">{t("fields.genre")}</label>
+      <select
+        id="f-genre"
+        className="genre-select"
+        value={current === MIXED ? "\u0000mixed" : current}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === "\u0000mixed" || v === current) return;
+          props.onCommit(v === "" ? null : v);
+        }}
+        title={t("genres.pickHint")}
+      >
+        {current === MIXED && <option value={"\u0000mixed"} disabled>{t("detail.mixed")}</option>}
+        <option value="">{t("genres.none")}</option>
+        {outside && <option value={current} disabled>{t("genres.outside", { name: current })}</option>}
+        {props.genres.map((g) => (
+          <option key={g} value={g}>{g}</option>
+        ))}
+      </select>
+      <LockButton field="genre" rows={props.rows} onLock={props.onLock} />
+    </div>
+  );
+}
+
 /** Étiquette d'artiste : glisser pour réordonner, étoile pour en faire l'artiste principal. */
 function ArtistTag(p: { name: string; index: number; onMove: (from: number, to: number) => void; onRemove: () => void }) {
   const { t } = useTranslation();
@@ -596,12 +630,10 @@ export function DetailPanel(p: Props) {
           <TextField field="bpm" rows={rows} inputMode="decimal" value={common(rows, (r) => (r.bpm == null ? null : formatBpm(r.bpm, locale)))} onCommit={(v) => { const n = parseNum(v, false); if (n !== undefined) edit({ bpm: n }); }} onLock={p.onLock} />
         </div>
         <div className="edit-row">
-          <TextField field="genre" rows={rows} list="genre-list" value={common(rows, (r) => r.genre)} onCommit={(v) => edit({ genre: v })} onLock={p.onLock} />
+          <GenreField rows={rows} genres={p.genres} value={common(rows, (r) => r.genre)} onCommit={(v) => edit({ genre: v })} onLock={p.onLock} />
           <TextField field="key" rows={rows} value={common(rows, (r) => (r.key ? formatKey(r.key, p.keyNotation) : null))} onCommit={(v) => edit({ key: v })} onLock={p.onLock} />
         </div>
-        <datalist id="genre-list">
-          {p.genres.map((g) => <option key={g} value={g} />)}
-        </datalist>
+        {p.genres.length === 0 && <p className="hint small">{t("genres.emptyCatalog")}</p>}
         <RatingField rows={rows} onCommit={(n) => edit({ rating: n })} onLock={p.onLock} />
       </fieldset>
 

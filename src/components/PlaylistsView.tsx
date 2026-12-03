@@ -24,6 +24,19 @@ import {
 import { Modal } from "./Modal";
 import { NameDialog } from "./FolderDialogs";
 import { formatDuration } from "../core/format";
+import { genresList } from "../core/genres";
+
+/** Genres de Réglages › Genres, rechargés quand la liste change. */
+function useGenreCatalog(): string[] {
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => {
+    const load = () => void genresList().then((l) => setList(l.map((g) => g.name))).catch(() => {});
+    load();
+    window.addEventListener("genres:changed", load);
+    return () => window.removeEventListener("genres:changed", load);
+  }, []);
+  return list;
+}
 
 interface Props {
   onOpen: (p: Playlist) => void;
@@ -38,6 +51,7 @@ const safeName = (s: string) => s.replace(/[<>:"/\\|?*]/g, "-").trim() || "playl
 /** Éditeur des règles d'un filtre intelligent. */
 export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: Rules) => void }) {
   const { t } = useTranslation();
+  const genres = useGenreCatalog();
   const set = (i: number, patch: Partial<Rule>) => onChange({ ...value, rules: value.rules.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
   return (
     <div className="rules">
@@ -71,7 +85,7 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
               value={r.field}
               onChange={(e) => {
                 const k = RULE_FIELDS[e.target.value];
-                set(i, { field: e.target.value, op: RULE_OPS[k][0], value: "" });
+                set(i, { field: e.target.value, op: e.target.value === "genre" ? "is" : RULE_OPS[k][0], value: "" });
               }}
             >
               {Object.keys(RULE_FIELDS).map((f) => (
@@ -83,7 +97,15 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
                 <option key={o} value={o}>{t(`playlists.ops.${o}`)}</option>
               ))}
             </select>
-            {needsValue ? (
+            {needsValue && r.field === "genre" ? (
+              <select className="text-input" aria-label={t("playlists.value")} value={r.value} onChange={(e) => set(i, { value: e.target.value })}>
+                <option value="">{genres.length ? t("genres.pick") : t("genres.emptyCatalogShort")}</option>
+                {r.value && !genres.includes(r.value) && <option value={r.value}>{t("genres.outside", { name: r.value })}</option>}
+                {genres.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            ) : needsValue ? (
               <input
                 className="text-input"
                 aria-label={t("playlists.value")}
@@ -100,7 +122,7 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
           </div>
         );
       })}
-      <button className="btn btn-small" onClick={() => onChange({ ...value, rules: [...value.rules, { field: "genre", op: "contains", value: "" }] })}>
+      <button className="btn btn-small" onClick={() => onChange({ ...value, rules: [...value.rules, { field: "genre", op: "is", value: "" }] })}>
         <Plus size={14} aria-hidden /> {t("playlists.addRule")}
       </button>
     </div>
@@ -128,7 +150,7 @@ function SmartDialog({
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial?.name ?? "");
-  const [rules, setRules] = useState<Rules>(initial?.rules ?? { matchAll: true, rules: [{ field: "genre", op: "contains", value: "" }] });
+  const [rules, setRules] = useState<Rules>(initial?.rules ?? { matchAll: true, rules: [{ field: "genre", op: "is", value: "" }] });
   const [error, setError] = useState<string | null>(null);
   // Nouvelle création : playlist sur mesure par défaut. Un filtre existant reste un filtre.
   const [mode, setMode] = useState<"playlist" | "filter">(initial ? "filter" : "playlist");

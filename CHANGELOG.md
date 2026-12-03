@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.33 — Genres choisis dans la liste (à valider)
+
+- Le **genre** d'un morceau (panneau de détail) se choisit maintenant dans une liste déroulante : la liste de **Réglages › Genres**. Plus de saisie libre.
+- Dans les règles des **playlists intelligentes**, le genre se choisit aussi dans cette liste (« Genre est … » par défaut).
+- La liste des genres s'ajoute, se renomme et se retire uniquement dans **Réglages › Genres**. Un genre déjà présent dans un fichier mais absent de la liste reste affiché, marqué « hors liste ».
+
 ## 0.9.32 — Playlist intelligente sur mesure, feuille de route plus lisible (à valider)
 
 - **Nouvelle playlist intelligente** cherche les titres pendant que vous tapez les règles et les montre (nombre, durée totale, liste avec BPM et tonalité).

@@ -1206,13 +1206,15 @@ button {
 }
 
 .edit-field > input,
+.edit-field > select,
 .edit-field > .artist-tags,
 .edit-field > .rating-input {
   grid-area: input;
   min-width: 0;
 }
 
-.edit-field input {
+.edit-field input,
+.edit-field select {
   height: 30px;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border);
@@ -1222,11 +1224,13 @@ button {
   font: inherit;
 }
 
-.edit-field input:hover {
+.edit-field input:hover,
+.edit-field select:hover {
   border-color: var(--color-text-secondary);
 }
 
-.edit-field input:focus {
+.edit-field input:focus,
+.edit-field select:focus {
   outline: none;
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent-soft);

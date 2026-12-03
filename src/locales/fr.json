@@ -2639,8 +2639,14 @@
     "renamedApplied": "Genre renommé ; {{count}} morceau(x) corrigé(s) (Ctrl+Z annule).",
     "deleted": "Genre « {{name}} » retiré de la liste.",
     "empty": "Aucun genre dans la liste.",
-    "unknown": "« {{name}} » n'est pas dans la liste des genres (Réglages › Genres) : rien n'a été écrit.",
-    "addAndApply": "L'ajouter et l'appliquer"
+    "unknown": "« {{name}} » n'est pas dans la liste des genres : rien n'a été écrit. La liste se modifie dans Réglages › Genres.",
+    "addAndApply": "L'ajouter et l'appliquer",
+    "none": "(aucun genre)",
+    "pick": "Choisir un genre…",
+    "outside": "{{name}} (hors liste)",
+    "pickHint": "Choix dans la liste des genres. La liste se modifie dans Réglages › Genres.",
+    "emptyCatalog": "La liste des genres est vide : ajoutez vos genres dans Réglages › Genres.",
+    "emptyCatalogShort": "Liste vide (Réglages › Genres)"
   },
   "mix": {
     "title": "Enchaînement",

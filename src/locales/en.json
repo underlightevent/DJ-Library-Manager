@@ -2639,8 +2639,14 @@
     "renamedApplied": "Genre renamed; {{count}} track(s) fixed (Ctrl+Z undoes).",
     "deleted": "Genre “{{name}}” removed from the list.",
     "empty": "No genre in the list.",
-    "unknown": "“{{name}}” is not in the genre list (Settings › Genres): nothing was written.",
-    "addAndApply": "Add and apply it"
+    "unknown": "“{{name}}” is not in the genre list: nothing was written. The list is edited in Settings › Genres.",
+    "addAndApply": "Add and apply it",
+    "none": "(no genre)",
+    "pick": "Pick a genre…",
+    "outside": "{{name}} (not in list)",
+    "pickHint": "Pick from the genre list. The list is edited in Settings › Genres.",
+    "emptyCatalog": "The genre list is empty: add your genres in Settings › Genres.",
+    "emptyCatalogShort": "Empty list (Settings › Genres)"
   },
   "mix": {
     "title": "Transition",

@@ -79,7 +79,7 @@ import { ACTIONS } from "./core/actions";
 /** Actions des menus « … » inscrites au registre. */
 const MENU_ACTIONS = ACTIONS.filter((a) => a.menu);
 import { ExportDialog } from "./components/ExportDialog";
-import { catalogGenre, genreAdd, genreProposals, genresList } from "./core/genres";
+import { catalogGenre, genreProposals, genresList } from "./core/genres";
 import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
 import { HelpView } from "./components/HelpView";
@@ -1469,16 +1469,8 @@ export default function App() {
               if (typeof c.genre === "string") {
                 const known = catalogGenre(c.genre, genres);
                 if (!known) {
-                  const name = c.genre.trim();
-                  const ids = [...selection];
-                  toast.show(t("genres.unknown", { name }), {
-                    label: t("genres.addAndApply"),
-                    run: () =>
-                      void genreAdd(name).then((kept) => {
-                        void genresList().then((l) => setGenres(l.map((g) => g.name)));
-                        void applyEdit(ids, { ...c, genre: kept });
-                      }),
-                  });
+                  // La liste des genres se modifie uniquement dans Réglages › Genres.
+                  toast.show(t("genres.unknown", { name: c.genre.trim() }), undefined, "error");
                   return;
                 }
                 c = { ...c, genre: known };
