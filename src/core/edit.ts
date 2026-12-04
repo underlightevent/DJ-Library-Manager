@@ -1,5 +1,5 @@
 /** Modification des tags, historique (annuler / rétablir) et pochettes. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 
 export interface CoverData {

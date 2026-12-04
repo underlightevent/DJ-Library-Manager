@@ -35,6 +35,7 @@ import { FolderTree, type FolderTarget } from "./components/FolderTree";
 import { MoveDialog, NameDialog } from "./components/FolderDialogs";
 import { Onboarding } from "./components/Onboarding";
 import { ReviewView, ManualSearchPanel } from "./components/ReviewView";
+import { BusyIndicator } from "./components/BusyIndicator";
 import { InboxView } from "./components/InboxView";
 import { CropEditor } from "./components/CropEditor";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
@@ -1730,6 +1731,7 @@ export default function App() {
         />
       )}
       {settingsValues.task_overlay !== "false" && <TaskOverlay running={tasks.running} />}
+      <BusyIndicator />
       {updateOpen && <UpdateDialog initial={updateFound} onClose={() => setUpdateOpen(false)} />}
       <Toast toast={toast.toast} onHide={toast.hide} />
     </div>

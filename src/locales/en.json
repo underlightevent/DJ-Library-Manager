@@ -705,7 +705,8 @@
     "nothingFound": "No results. Check the spelling or try fewer words.",
     "offline": "No internet connection: try again when the network is back.",
     "searchFailed": "The search failed. Try again in a moment.",
-    "errorDetail": "The search failed: {{detail}}"
+    "errorDetail": "The search failed: {{detail}}",
+    "coverFailed": "The chosen cover could not be retrieved ({{detail}}). Nothing was changed: try again or pick another cover."
   },
   "crop": {
     "title": "Crop artwork",
@@ -3563,5 +3564,9 @@
     "forgetButton_other": "Remove {{count}} tracks",
     "forgotten_one": "{{count}} missing track removed from the library.",
     "forgotten_other": "{{count}} missing tracks removed from the library."
+  },
+  "busy": {
+    "working": "Working…",
+    "elapsed": "{{seconds}} s"
   }
 }

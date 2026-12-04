@@ -2,7 +2,7 @@
  * Appels du cœur pour la bibliothèque, les disques et les tâches de fond.
  * Hors de Tauri (aperçu navigateur), un faux jeu de données permet de voir l'interface.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { inTauri } from "./api";
 

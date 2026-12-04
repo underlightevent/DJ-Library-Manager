@@ -7022,3 +7022,62 @@ section > .folder-actions > .text-input {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* Indicateur « Travail en cours » (opération longue sans fenêtre de progression). */
+.busy-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 2000;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+.busy-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  background: var(--color-accent);
+  animation: busy-slide 1.2s ease-in-out infinite;
+}
+@keyframes busy-slide {
+  from { left: -35%; }
+  to { left: 100%; }
+}
+.busy-badge {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-panel);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.busy-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-bar::after {
+    animation-duration: 3s;
+  }
+}
+@media print {
+  .busy-bar,
+  .busy-badge {
+    display: none;
+  }
+}

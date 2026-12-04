@@ -1,6 +1,6 @@
 /** Phase 8 : structure des morceaux, similaires, générateur de set, essai d'enchaînement,
  * DJ edit, séparation des pistes, détection des voix, contrôle de clé USB. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 
 export interface Section {

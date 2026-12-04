@@ -1,6 +1,6 @@
 /** Outils du DJ (phase 6) : étiquettes, statistiques, sets, historique, sauvegarde, copie USB,
  * volume perçu, analyse BPM / tonalité / énergie, réparation des dates. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 import type { EditReport } from "./edit";
 

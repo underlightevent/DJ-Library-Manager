@@ -1,5 +1,5 @@
 /** Lecteur audio : ordres envoyés au cœur, état reçu par l'événement « player:state ». */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 
 export interface PlayerState {

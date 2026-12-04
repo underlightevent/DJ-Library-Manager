@@ -1,5 +1,5 @@
 /** Recherche en ligne : file de recherche, résultats à valider, recherche manuelle, clés. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 import type { CoverData, EditReport } from "./edit";
 import type { TagValues } from "./rename";

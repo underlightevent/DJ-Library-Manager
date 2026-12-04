@@ -1,5 +1,5 @@
 /** Veille musicale (phase 5) : classements, nouvelles sorties, liste d'envies, compte Spotify. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 
 export interface WatchItem {

@@ -1,5 +1,5 @@
 /** Doublons, quarantaine, contrôle qualité et santé de la bibliothèque (phase 3). */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import type { TFunction } from "i18next";
 import { inTauri } from "./api";
 import type { EditReport } from "./edit";

@@ -1,5 +1,5 @@
 /** Renommage par modèle, nettoyage et tags depuis le nom de fichier. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 import type { EditReport } from "./edit";
 

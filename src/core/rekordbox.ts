@@ -1,5 +1,5 @@
 /** Rekordbox, playlists et filtres intelligents, conversion WAV → AIFF, mises à jour (phase 4). */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 import type { EditReport } from "./edit";
 

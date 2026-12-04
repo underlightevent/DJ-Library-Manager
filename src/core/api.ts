@@ -5,7 +5,7 @@
  * Hors de Tauri (aperçu dans un navigateur pendant le développement),
  * un faux cœur minimal garde les réglages en mémoire.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 
 export type Settings = Record<string, string>;
 

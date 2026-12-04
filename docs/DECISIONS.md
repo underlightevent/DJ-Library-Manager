@@ -766,3 +766,9 @@ Demande : les fichiers introuvables doivent passer en quarantaine automatiquemen
 
 ### D-900 · Tâche réduite réaffichable
 « Réduire » range la carte de progression dans une pastille en bas à droite (nom de la tâche, pourcentage, nombre d'autres tâches) ; un clic la réaffiche au centre. Le bouton « Réafficher la progression » de la liste des tâches fait de même (événement `tasks:overlay-show`).
+
+### D-901 · Indicateur « Travail en cours »
+Tous les appels au moteur passent par `src/core/invoke.ts`, qui compte les appels en cours. Si le plus ancien dure plus d'une seconde, `BusyIndicator` affiche une barre animée en haut et une étiquette avec le temps écoulé (mis à jour 4 fois par seconde). Raison : couvrir d'un coup toutes les opérations longues qui n'ont pas de carte de progression, sans toucher chaque écran. L'indicateur laisse passer les clics et ne s'imprime pas.
+
+### D-902 · Pochette en ligne transmise prête à écrire
+Les vignettes proposées viennent des 5 premiers résultats, mais le moteur ne cherchait la pochette choisie que dans le résultat retenu pour les textes : choisie ailleurs, elle était ignorée sans message. L'interface télécharge maintenant la pochette choisie, la prépare (`cover_prepare`) et l'envoie prête à écrire ; un échec de téléchargement affiche une erreur et n'applique rien.

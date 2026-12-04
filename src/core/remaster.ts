@@ -1,5 +1,5 @@
 /** Remaster (phase 7) : réglages, écoute en direct avant / après, spectre, export WAV. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 
 export type BandKind = "lowShelf" | "peak" | "highShelf";

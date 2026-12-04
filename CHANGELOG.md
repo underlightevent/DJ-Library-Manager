@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.9.35 — Indicateur « Travail en cours », pochettes en ligne toujours appliquées (à valider)
+
+- **Travail en cours** : quand une opération dure plus d'une seconde sans fenêtre de progression (export, remaster, recherche, conversion…), une fine barre animée apparaît en haut de la fenêtre et une étiquette « Travail en cours… » au centre en haut, avec les secondes qui défilent. Le compteur qui avance montre que le logiciel travaille et n'a pas planté. Elle ne bloque rien et disparaît d'elle-même à la fin.
+- **Pochette trouvée en ligne** (À valider, recherche manuelle) : la pochette choisie est maintenant toujours appliquée, même si elle vient d'un autre résultat que celui choisi pour les textes (avant, elle était alors ignorée sans prévenir, quel que soit le format : AIFF, MP3, WAV…). Si elle ne peut pas être téléchargée, un message le dit et rien n'est modifié.
+
 ## 0.9.34 — Remaster en AIFF ou FLAC, fichiers introuvables, tâche réduite réaffichable (à valider)
 
 - **Remaster** : choix du format d'export : **WAV**, **AIFF** ou **FLAC** (24 bits, sans perte). AIFF et FLAC sont vérifiés : leur son est identique au WAV au bit près. Le choix sert aussi au remaster en lot. MP3 : pas encore (voir le journal des décisions).

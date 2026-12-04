@@ -136,6 +136,8 @@ Un double-clic sur un fichier l'écoute dans le lecteur du bas (si l'application
 
 Quand l'application travaille (indexation, analyse, écriture des tags, doublons, conversion…), la progression s'affiche **au milieu de l'écran** : nom de la tâche, fichier en cours, pourcentage, nombre traité et temps restant. Les tâches très courtes (moins d'une seconde) ne s'affichent pas. **Annuler** arrête la tâche ; **Réduire** range la carte dans une **pastille en bas à droite** (nom de la tâche et pourcentage) : un clic sur la pastille réaffiche la progression au milieu de l'écran. **Réafficher la progression**, dans la liste des tâches (en haut à droite), fait de même. Vous pouvez continuer à utiliser l'application pendant ce temps. Pour ne plus afficher cette carte : Réglages › Aide.
 
+Pour les opérations sans carte de progression (export, remaster, conversion, recherche…), une **fine barre animée** en haut de la fenêtre et une étiquette **Travail en cours… N s** apparaissent si l'opération dure plus d'une seconde : les secondes qui défilent montrent que le logiciel travaille et n'a pas planté.
+
 ## Dossiers cloud et bibliothèque partagée
 
 Pour travailler depuis plusieurs ordinateurs sans avoir la musique sur chacun :
@@ -178,7 +180,7 @@ Un petit dossier caché **.djlm** est créé dans le dossier de musique : il con
 ![À valider](images/a-valider.png)
 
 - À gauche les morceaux, à droite les propositions numérotées (score, source, détail : « empreinte 0,96 · titre identique · durée +1 s »).
-- Pour chaque champ : valeur actuelle, valeur proposée, case à cocher. Choisissez la pochette dans la grille (dimensions et source affichées). Une pochette pas carrée ouvre l'éditeur de recadrage.
+- Pour chaque champ : valeur actuelle, valeur proposée, case à cocher. Choisissez la pochette dans la grille (dimensions et source affichées). Une pochette pas carrée ouvre l'éditeur de recadrage. La pochette choisie est appliquée même si elle vient d'un autre résultat que celui choisi pour les textes ; si elle ne peut pas être téléchargée, un message le dit et rien n'est modifié.
 - Clavier : **Entrée** accepte, **Échap** rejette, **↑ ↓** changent de morceau, **1 à 9** choisissent une proposition.
 - « Accepter tout l'album » accepte d'un coup tous les morceaux de la même sortie.
 - En haut : le **taux d'identification** de tout ce qui a été recherché.

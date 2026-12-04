@@ -705,7 +705,8 @@
     "nothingFound": "Aucun résultat. Vérifiez l'orthographe ou essayez avec moins de mots.",
     "offline": "Pas de connexion internet : réessayez quand le réseau sera revenu.",
     "searchFailed": "La recherche a échoué. Réessayez dans un instant.",
-    "errorDetail": "La recherche a échoué : {{detail}}"
+    "errorDetail": "La recherche a échoué : {{detail}}",
+    "coverFailed": "La pochette choisie n'a pas pu être récupérée ({{detail}}). Rien n'a été modifié : réessayez ou choisissez une autre pochette."
   },
   "crop": {
     "title": "Recadrer la pochette",
@@ -3563,5 +3564,9 @@
     "forgetButton_other": "Retirer {{count}} morceaux",
     "forgotten_one": "{{count}} morceau introuvable retiré de la bibliothèque.",
     "forgotten_other": "{{count}} morceaux introuvables retirés de la bibliothèque."
+  },
+  "busy": {
+    "working": "Travail en cours…",
+    "elapsed": "{{seconds}} s"
   }
 }

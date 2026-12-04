@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListPlus, Play, WifiOff } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../core/invoke";
 import { inTauri } from "../core/api";
 import { libraryRows, type TrackRow } from "../core/library";
 import { watchOpenUrl, watchPreview, wishlistAdd, type WatchItem, type WishItem } from "../core/watch";

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./api";
 
 /** Fichier texte choisi par l'utilisateur (import d'un profil, d'un arbre…). */

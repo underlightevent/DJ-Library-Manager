@@ -179,15 +179,33 @@ function useCompareState(current: Current | null, candidates: Candidate[], hasCo
   return { chosen, setChosen, fields, setFields, previews, loadingCovers, cover, setCover };
 }
 
-/** Pochette choisie : écrite telle quelle si elle est (presque) carrée, sinon passage par l'éditeur. */
+/** Pochette choisie : téléchargée et préparée ici, avant l'application (directement si elle est
+ * (presque) carrée, sinon passage par l'éditeur). Elle peut venir d'un autre résultat que celui
+ * choisi pour les textes : elle est donc toujours transmise prête à écrire, jamais par son adresse
+ * seule (le moteur ne la retrouvait pas et l'ignorait sans prévenir). Échec : erreur explicite. */
 async function resolveCover(cover: CoverPreview | "none" | null, openCrop: (src: string) => Promise<CoverData | null>): Promise<{ url: string | null; data: CoverData | null } | null> {
   if (!cover || cover === "none") return { url: null, data: null };
+  let src: string;
+  try {
+    src = await onlineCoverFetch(cover.url, cover.source);
+  } catch (e) {
+    throw new CoverError(String(e));
+  }
   const ratio = Math.min(cover.width, cover.height) / Math.max(cover.width, cover.height, 1);
-  if (ratio >= 0.9) return { url: cover.url, data: null };
-  const src = await onlineCoverFetch(cover.url, cover.source);
+  if (ratio >= 0.9) {
+    try {
+      const p = await coverPrepare({ data: src.split(",")[1] });
+      return { url: null, data: p.cover };
+    } catch (e) {
+      throw new CoverError(String(e));
+    }
+  }
   const data = await openCrop(src);
   return data ? { url: null, data } : null;
 }
+
+/** Pochette impossible à télécharger ou à lire : rien n'est appliqué, le message est affiché. */
+class CoverError extends Error {}
 
 export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
   const { t, i18n } = useTranslation();
@@ -196,6 +214,7 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
   const [all, setAll] = useState<ResultRow[]>([]);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
   const [manual, setManual] = useState<{ artist: string; title: string } | null>(null);
   const [extra, setExtra] = useState<Record<number, Candidate[]>>({});
   const [crop, setCrop] = useState<{ src: string; resolve: (c: CoverData | null) => void } | null>(null);
@@ -224,11 +243,14 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
     const c = candidates[st.chosen];
     if (!c) return;
     setBusy(true);
+    setCoverError(null);
     try {
       const cv = await resolveCover(st.cover, openCrop);
       if (!cv) return;
       onDone(await onlineAccept(row.trackId, c, st.fields, cv.url, cv.data));
       await load();
+    } catch (e) {
+      setCoverError(e instanceof CoverError ? t("review.coverFailed", { detail: e.message }) : String(e));
     } finally {
       setBusy(false);
     }
@@ -354,6 +376,7 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
               ) : (
                 <CandidateCompare current={row.current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={row.coverCount > 0} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
               )}
+              {coverError && <p className="text-error small" role="alert">{coverError}</p>}
               <div className="review-actions">
                 <button className="btn" onClick={() => setManual({ artist: row.current.artists[0] ?? "", title: row.current.title ?? "" })}>
                   <Search size={16} aria-hidden /> {t("review.manual")}
@@ -460,6 +483,7 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
   const [crop, setCrop] = useState<{ src: string; resolve: (c: CoverData | null) => void } | null>(null);
   const st = useCompareState(current, candidates ?? [], hasCover, `${trackId}-${candidates?.length ?? 0}`);
   const [busy, setBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
   if (!candidates) {
     return <ManualSearchDialog trackId={trackId} initial={{ artist: current.artists[0] ?? "", title: current.title ?? "" }} onClose={onClose} onResults={setCandidates} />;
   }
@@ -479,11 +503,14 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
+                setCoverError(null);
                 try {
                   const cv = await resolveCover(st.cover, (src) => new Promise((resolve) => setCrop({ src, resolve })));
                   if (!cv) return;
                   onDone(await onlineAccept(trackId, candidates[st.chosen], st.fields, cv.url, cv.data));
                   onClose();
+                } catch (e) {
+                  setCoverError(e instanceof CoverError ? t("review.coverFailed", { detail: e.message }) : String(e));
                 } finally {
                   setBusy(false);
                 }
@@ -495,6 +522,7 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
         }
       >
         <CandidateCompare current={current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={hasCover} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
+        {coverError && <p className="text-error small" role="alert">{coverError}</p>}
       </Modal>
       {crop && (
         <CropEditor
