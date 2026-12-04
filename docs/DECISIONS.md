@@ -772,3 +772,22 @@ Tous les appels au moteur passent par `src/core/invoke.ts`, qui compte les appel
 
 ### D-902 · Pochette en ligne transmise prête à écrire
 Les vignettes proposées viennent des 5 premiers résultats, mais le moteur ne cherchait la pochette choisie que dans le résultat retenu pour les textes : choisie ailleurs, elle était ignorée sans message. L'interface télécharge maintenant la pochette choisie, la prépare (`cover_prepare`) et l'envoie prête à écrire ; un échec de téléchargement affiche une erreur et n'applique rien.
+
+
+### D-903 · Genre en ligne ramené au catalogue
+Un genre trouvé en ligne n'est écrit que s'il correspond à un genre de Réglages › Genres : même nom (sans majuscules, accents ni ponctuation), sinon un parent (arborescence de l'utilisateur, puis taxonomie de départ), sinon le plus long genre du catalogue contenu dans le nom, sinon au moins la moitié des mots en commun. Rien de proche : le genre n'est pas écrit (`library::genres::nearest`). Raison : la règle de la 0.9.33 (aucun genre hors liste écrit) valait aussi pour la recherche en ligne.
+
+### D-904 · Application automatique élargie
+Demande de l'utilisateur : appliquer tout seul ce qui peut l'être. Un résultat au score « à valider » (60 à 89) est appliqué automatiquement si le fichier porte déjà le même titre, le même artiste (et la même version) que le résultat et que celui-ci ne fait que remplir des champs vides (aucune valeur existante différente). L'identité étant sûre, il n'y a rien à décider. Le reste ne change pas : une valeur existante différente part toujours dans À valider. Annulable comme toute application automatique.
+
+### D-905 · Suppression du silence : son identique, ancien fichier en quarantaine
+Exception au principe 1 (l'audio n'est jamais modifié), demandée explicitement par l'utilisateur et lancée à la main, morceau par morceau. Le son gardé n'est jamais recalculé : WAV et AIFF sont coupés octet par octet dans le bloc audio (les autres blocs, donc tous les tags, sont recopiés) ; FLAC est recompressé sans perte (codeur flacenc, même profondeur) avec ses blocs de métadonnées recopiés ; MP3 est coupé trame par trame (tag ID3 recopié, trame Xing/Info mise à jour : nombre de trames et d'octets, table de saut, CRC LAME), en gardant 3 trames d'amorce avant le premier son (réservoir de bits du décodeur). Chaque fichier produit est décodé et comparé à l'original échantillon par échantillon (MP3 : après les trames d'amorce) ; au moindre écart, rien n'est remplacé. Seuil par défaut −50 dBFS mesuré par fenêtres de 10 ms, marge de 10 ms gardée. Remplacement : l'original est renommé dans la quarantaine, le nouveau fichier prend son nom et sa fiche (playlists, notes, historique gardés) ; l'original obtient une fiche en quarantaine, restaurable à côté sous « … (Avec silence) ». L'annulation passe par la Quarantaine (pas par Ctrl+Z). Une structure modifiée à la main est recalée, une structure automatique est oubliée. M4A, OGG et OPUS ne sont pas pris en charge (pas de coupe sans réencodage ni d'encodeur libre).
+
+### D-906 · Structure modifiée à la main
+Champ `edited` dans la structure enregistrée (JSON). Une structure modifiée n'est plus jamais refaite par l'analyse (ni en lot ni sur demande) : seul « Revenir à l'analyse automatique » l'efface. À l'enregistrement, les sections sont recalées sur la grille et ne se chevauchent plus ; les repères sont triés. Raison : sinon toute modification de tag (qui change la date du fichier) aurait fait relancer l'analyse et perdre le travail.
+
+### D-907 · Outils DJ Edit, Silence et Structure dans la barre de gauche
+Les trois outils travaillent sur un morceau : le premier morceau sélectionné dans la bibliothèque, sinon une recherche dans l'outil (`ToolTrackPicker`). DJ Edit garde sa fenêtre existante, ouverte depuis l'outil.
+
+### D-908 · Analyse « qualité et structure » regroupée
+Le panneau de détail montre une seule ligne pour le contrôle qualité et la structure ; le bouton **Analyser** lance seulement les analyses qui manquent. Le menu clic droit lance les deux pour la sélection (`analyzeQualityAndStructure`).

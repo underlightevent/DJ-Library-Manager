@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
-import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, structureRun, type Lyrics, type Structure } from "../core/prep";
+import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
 import { LanguagesLine } from "./LanguagesEdit";
 import { HelpTip } from "./HelpUi";
@@ -12,13 +12,15 @@ import { trackCover } from "../core/edit";
 import { formatBpm, formatDuration, formatKey, formatQuality, formatSize } from "../core/format";
 import { startDrag, useDropTarget } from "../core/dnd";
 import { TagChips } from "./table/columns";
-import { qualityAnalyze, qualityInfo, qualitySpectrogram, qualityText, type QualityInfo } from "../core/quality";
+import { analyzeQualityAndStructure, channelsLabel, qualityInfo, qualitySpectrogram, qualityText, type QualityInfo } from "../core/quality";
 import { Modal } from "./Modal";
 
-/** Contrôle qualité d'un morceau : verdict, explication, spectrogramme à la demande. */
-function QualityLine({ row, revision }: { row: TrackRow; revision: number }) {
-  const { t } = useTranslation();
+/** Analyse d'un morceau, en une seule ligne : contrôle qualité (verdict, spectrogramme) et
+ * structure (tempo, grille, silences, sections). Un seul bouton lance les deux. */
+function AnalysisLine({ row, revision }: { row: TrackRow; revision: number }) {
+  const { t, i18n } = useTranslation();
   const [q, setQ] = useState<QualityInfo | null | undefined>(undefined);
+  const [st, setSt] = useState<Structure | null | undefined>(undefined);
   const [image, setImage] = useState<string | null | "loading">(null);
   const [analyzing, setAnalyzing] = useState(false);
   // Relu quand la bibliothèque change (fin de l'analyse lancée ici ou ailleurs), sans clignoter.
@@ -26,17 +28,17 @@ function QualityLine({ row, revision }: { row: TrackRow; revision: number }) {
   useEffect(() => onEvent("library:changed", () => setTick((n) => n + 1)), []);
   useEffect(() => {
     setQ(undefined);
+    setSt(undefined);
     setAnalyzing(false);
   }, [row.id]);
   useEffect(() => {
     let alive = true;
-    void qualityInfo(row.id)
-      .then((r) => {
-        if (!alive) return;
-        setQ(r);
-        if (r) setAnalyzing(false);
-      })
-      .catch(() => alive && setQ(null));
+    void Promise.all([qualityInfo(row.id).catch(() => null), structureGet(row.id).catch(() => null)]).then(([qi, si]) => {
+      if (!alive) return;
+      setQ(qi);
+      setSt(si);
+      if (qi && si) setAnalyzing(false);
+    });
     return () => {
       alive = false;
     };
@@ -44,9 +46,9 @@ function QualityLine({ row, revision }: { row: TrackRow; revision: number }) {
   const analyze = async () => {
     setAnalyzing(true);
     try {
-      await qualityAnalyze([row.id]);
+      await analyzeQualityAndStructure([row.id], { quality: !q, structure: !st });
       // Filet de sécurité : si l'analyse échoue, le bouton redevient utilisable.
-      window.setTimeout(() => setAnalyzing(false), 60_000);
+      window.setTimeout(() => setAnalyzing(false), 90_000);
     } catch {
       setAnalyzing(false);
     }
@@ -59,19 +61,29 @@ function QualityLine({ row, revision }: { row: TrackRow; revision: number }) {
       setImage(null);
     }
   };
-  if (q === undefined) return null;
+  if (q === undefined || st === undefined) return null;
+  const sec = (ms: number) => (ms / 1000).toLocaleString(i18n.language, { maximumFractionDigits: 1 });
   return (
-    <div className="quality-line">
+    <div className="quality-line analysis-line">
       {q ? (
         <span className={q.verdict === "ok" ? "" : q.verdict === "suspect" ? "text-warning" : "text-error"}>
           {t(`quality.verdict.${q.verdict}`)} — {qualityText(q, t)}
         </span>
-      ) : (
-        <span className="muted">{analyzing ? t("quality.analyzingOne") : t("quality.notAnalyzed")}</span>
-      )}
+      ) : null}
+      {st ? (
+        <div className="structure-line">
+          <span className="small">
+            {st.bpm.toLocaleString(i18n.language, { maximumFractionDigits: 2 })} BPM · {st.confidence < 0.15 ? <span className="text-warning">{t("prep.gridUncertainShort")}</span> : t("prep.gridOk")}
+            {" · "}
+            {t("prep.silences", { lead: sec(st.leadSilenceMs), tail: sec(st.tailSilenceMs) })}
+          </span>
+          <SectionsBar st={st} />
+        </div>
+      ) : null}
+      {(!q || !st) && <span className="muted small">{analyzing ? t("analysis.running") : !q && !st ? t("analysis.never") : t("analysis.partial")}</span>}
       <span className="quality-actions">
-        {!q && row.online && (
-          <button className="btn btn-small" disabled={analyzing} onClick={() => void analyze()}>{t("quality.analyzeOne")}</button>
+        {(!q || !st) && row.online && (
+          <button className="btn btn-small" disabled={analyzing} onClick={() => void analyze()}>{t("analysis.run")}</button>
         )}
         {row.online && (
           <button className="btn btn-small" onClick={() => void open()}>{t("quality.spectrogram")}</button>
@@ -120,55 +132,6 @@ interface Props {
   onPrepTool: (kind: "similar" | "djedit" | "stems") => void;
   /** Conversion du WAV sélectionné en AIFF (pochette lisible par Rekordbox). */
   onConvert: () => void;
-}
-
-/** Structure du morceau (phase 8) : tempo, netteté de la grille, sections, silences. */
-function StructureLine({ row }: { row: TrackRow }) {
-  const { t, i18n } = useTranslation();
-  const [st, setSt] = useState<Structure | null | undefined>(undefined);
-  const [tick, setTick] = useState(0);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => onEvent("library:changed", () => setTick((n) => n + 1)), []);
-  useEffect(() => {
-    setSt(undefined);
-    setBusy(false);
-  }, [row.id]);
-  useEffect(() => {
-    let alive = true;
-    void structureGet(row.id)
-      .then((s) => {
-        if (!alive) return;
-        setSt(s);
-        if (s) setBusy(false);
-      })
-      .catch(() => alive && setSt(null));
-    return () => {
-      alive = false;
-    };
-  }, [row.id, tick]);
-  if (st === undefined) return null;
-  const sec = (ms: number) => (ms / 1000).toLocaleString(i18n.language, { maximumFractionDigits: 1 });
-  if (!st)
-    return (
-      <span className="quality-line">
-        <span className="muted">{busy ? t("prep.analyzing") : t("prep.notAnalyzed")}</span>
-        {row.online && (
-          <button className="btn btn-small" disabled={busy} onClick={() => { setBusy(true); void structureRun([row.id]); }}>
-            {t("prep.analyze")}
-          </button>
-        )}
-      </span>
-    );
-  return (
-    <div className="structure-line">
-      <span className="small">
-        {st.bpm.toLocaleString(i18n.language, { maximumFractionDigits: 2 })} BPM · {st.confidence < 0.15 ? <span className="text-warning">{t("prep.gridUncertainShort")}</span> : t("prep.gridOk")}
-        {" · "}
-        {t("prep.silences", { lead: sec(st.leadSilenceMs), tail: sec(st.tailSilenceMs) })}
-      </span>
-      <SectionsBar st={st} />
-    </div>
-  );
 }
 
 /** Paroles du morceau (recherche en ligne) : langue, texte à déplier, ou bouton pour chercher. */
@@ -661,8 +624,7 @@ export function DetailPanel(p: Props) {
           <h3 className="detail-section">{t("detail.technical")}</h3>
           <dl className="fields tabular">
             {info(t("detail.quality"), formatQuality(single, locale))}
-            {single.status === "ok" && info(t("quality.title"), <QualityLine row={single} revision={p.revision} />)}
-            {single.status === "ok" && info(t("prep.structure"), <StructureLine row={single} />)}
+            {single.status === "ok" && info(t("analysis.title"), <AnalysisLine row={single} revision={p.revision} />)}
             {single.status === "ok" && <LyricsInfo row={single} label={t("prep.lyricsLabel")} />}
             <TransitionsLine row={single} />
             {info(t("detail.duration"), formatDuration(single.durationMs))}
@@ -671,7 +633,7 @@ export function DetailPanel(p: Props) {
             {single.energy != null && info(t("columns.energy"), `${single.energy} / 10`)}
             {single.playCount > 0 && info(t("columns.plays"), `${single.playCount}${single.lastPlayed ? ` · ${new Date(single.lastPlayed).toLocaleDateString(locale)}` : ""}`)}
             {info(t("detail.size"), formatSize(single.size, locale))}
-            {info(t("detail.channels"), single.channels)}
+            {info(t("detail.channels"), channelsLabel(single.channels, t))}
             {info(t("detail.cover"), single.coverCount > 0 ? `${single.coverWidth ?? "?"} px${single.coverCount > 1 ? ` · ${t("detail.coverCount", { count: single.coverCount })}` : ""}` : t("badges.noCover"))}
             {info(t("detail.file"), <span className="path">{single.path ?? `${single.volumeLabel}/${single.relPath}`}</span>)}
             {p.futureName && p.futureName !== single.fileName && info(t("detail.futureName"), <span className="path">{p.futureName}</span>)}

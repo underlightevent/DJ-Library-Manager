@@ -592,8 +592,21 @@ impl Online {
             return Err(IdError::Other("disque déconnecté".into()));
         }
         let cands = self.candidates(&conn, id, &t, &s)?;
-        let best = cands.first().cloned();
-        let decision = best.as_ref().map(|b| decide(b.score, s.auto_threshold, s.review_threshold)).unwrap_or(Decision::Unidentified);
+        // Genre ramené au plus proche du catalogue (Réglages › Genres) ; aucun : jamais écrit.
+        let best = cands.first().map(|b| self.with_catalog_genre(&conn, b));
+        let mut decision = best.as_ref().map(|b| decide(b.score, s.auto_threshold, s.review_threshold)).unwrap_or(Decision::Unidentified);
+        // Score moyen, mais le fichier porte déjà ce titre et cet artiste, et le résultat ne fait que
+        // remplir des champs vides (aucune valeur à remplacer) : appliqué automatiquement.
+        if decision == Decision::Review {
+            if let Some(b) = &best {
+                if same_identity(&t, b) {
+                    let (ch, pending) = self.changes_for(&t, b, &s, None, true);
+                    if !pending && (!ch.is_empty() || t.cover_count == 0) {
+                        decision = Decision::Auto;
+                    }
+                }
+            }
+        }
         let mut status = match decision {
             Decision::Auto => "auto",
             Decision::Review => "review",
@@ -701,6 +714,15 @@ impl Online {
         (ch, pending)
     }
 
+    /// Candidat dont le genre est remplacé par le plus proche du catalogue (Réglages › Genres),
+    /// ou retiré s'il n'y en a pas : un genre hors liste n'est jamais écrit.
+    fn with_catalog_genre(&self, conn: &Connection, c: &Candidate) -> Candidate {
+        let mut c = c.clone();
+        let dir = self.lib.db_path().parent().map(|p| p.to_path_buf());
+        c.genre = c.genre.as_deref().and_then(|g| crate::library::genres::nearest(conn, dir.as_deref(), g));
+        c
+    }
+
     /// Télécharge la première pochette disponible d'un candidat et la prépare.
     pub fn fetch_cover(&self, conn: &Connection, c: &Candidate, only_url: Option<&str>) -> Option<crate::tags::write::CoverData> {
         let s = load_settings(conn);
@@ -745,6 +767,7 @@ impl Online {
         let conn = self.conn()?;
         let s = load_settings(&conn);
         let Some(t) = load_track(&conn, id)? else { return Err(AppError::InvalidSetting("morceau introuvable".into())) };
+        let candidate = &self.with_catalog_genre(&conn, candidate);
         let (mut changes, _) = self.changes_for(&t, candidate, &s, Some(fields), false);
         if let Some(c) = cover {
             // Pochette déjà préparée (recadrée dans l'éditeur).
@@ -928,6 +951,23 @@ pub fn register_inbox(conn: &Connection, track_id: i64) -> Result<(), AppError> 
     Ok(())
 }
 
+/// Le fichier porte déjà le titre, l'artiste (et la version) du résultat : l'identité est sûre,
+/// même si le score est moyen (pas d'empreinte, par exemple).
+fn same_identity(t: &TrackInfo, c: &Candidate) -> bool {
+    let eq = |a: &str, b: &str| {
+        let (a, b) = (crate::tags::text::comparable(a), crate::tags::text::comparable(b));
+        !a.is_empty() && a == b
+    };
+    let title = matches!((&t.tags.title, &c.title), (Some(a), Some(b)) if eq(a, b));
+    let artists = !t.tags.artists.is_empty() && t.tags.artists.len() == c.artists.len() && t.tags.artists.iter().zip(&c.artists).all(|(a, b)| eq(a, b));
+    let version = match (&t.tags.version, &c.version) {
+        (Some(a), Some(b)) => score::same_version(a, b),
+        (None, _) => true,
+        (Some(_), None) => false,
+    };
+    title && artists && version
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -985,6 +1025,41 @@ mod tests {
         assert_eq!(ch.year, Some(Some(2020)));
         assert!(pending, "l'album différent doit partir dans la file À valider");
         assert_eq!(ch.title, None, "titre identique : rien à écrire");
+    }
+
+    #[test]
+    fn genre_ramene_au_catalogue_et_identite_sure() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("m");
+        std::fs::create_dir_all(&music).unwrap();
+        crate::testdata::write(&music, "a.mp3", &crate::testdata::mp3_bytes());
+        let (lib, _) = crate::library::edit::tests_support::library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        conn.execute("INSERT INTO genres (name) VALUES ('House'), ('Techno')", []).unwrap();
+        let online = Online::new(lib, dir.path().to_path_buf(), None);
+        let mut c = cand("deezer", "Titre", "Artiste", None);
+        c.genre = Some("Afro House".into());
+        assert_eq!(online.with_catalog_genre(&conn, &c).genre.as_deref(), Some("House"));
+        c.genre = Some("Classical".into());
+        assert_eq!(online.with_catalog_genre(&conn, &c).genre, None, "genre hors liste jamais écrit");
+
+        let mut t = TrackInfo {
+            tags: TrackTags { title: Some("Titre".into()), artists: vec!["Artiste".into()], ..Default::default() },
+            locked: vec![],
+            file_name: "a.mp3".into(),
+            duration_ms: Some(1000),
+            cover_count: 0,
+            inbox: false,
+        };
+        assert!(same_identity(&t, &c));
+        t.tags.title = Some("Autre".into());
+        assert!(!same_identity(&t, &c), "titre différent : à valider");
+        t.tags.title = Some("titre".into());
+        t.tags.version = Some("Extended Mix".into());
+        assert!(!same_identity(&t, &c), "version absente du résultat : à valider");
+        t.tags.artists = vec![];
+        t.tags.version = None;
+        assert!(!same_identity(&t, &c), "fichier sans artiste : à valider");
     }
 
     /// Essai réel du chemin « bouton Rechercher en ligne » (file + identification), à la main seulement.

@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.9.36 — Suppression du silence, outil Structure, À valider enrichi (à valider)
+
+- **À valider** : bouton **Écouter** sur chaque morceau ; les valeurs proposées se **corrigent à la main** avant d'accepter ; le **genre** se choisit dans la liste de Réglages › Genres, avec le plus proche déjà présélectionné (« Afro House » trouvé en ligne → « House » si c'est ce que contient votre liste). Un genre sans équivalent n'est jamais écrit.
+- **Application automatique** élargie : en plus des résultats très sûrs (score de 90 ou plus), un résultat est appliqué tout seul quand le fichier porte déjà le même titre et le même artiste et qu'il ne fait que remplir des champs vides. La règle est expliquée en haut de l'écran À valider.
+- **Nouvel outil « Suppression du silence »** (barre de gauche) : silence ou son très faible au début et à la fin, forme d'onde avec les zones retirées, écoute de l'original ou du résultat à n'importe quel moment. À la validation, le nouveau fichier remplace l'ancien (même nom, mêmes playlists) et l'ancien part dans la Quarantaine ; case « Garder aussi l'ancien fichier » pour garder les deux. Son gardé identique au bit près (WAV, AIFF, FLAC ; MP3 coupé sans réencodage), tags et pochette gardés.
+- **Nouvel outil « Structure »** : corriger à la main le tempo, le premier temps, les sections et les repères (A à H, mémoire), avec écoute. Une structure modifiée n'est jamais remplacée par une nouvelle analyse.
+- **DJ Edit** accessible directement depuis la barre de gauche.
+- **Panneau de détail** : « Contrôle qualité » et « Structure » regroupés en une ligne **Analyse (qualité et structure)** avec un seul bouton **Analyser** ; aussi dans le menu clic droit de la bibliothèque. **Canaux** affiche « Mono » ou « Stéréo ».
+
 ## 0.9.35 — Indicateur « Travail en cours », pochettes en ligne toujours appliquées (à valider)
 
 - **Travail en cours** : quand une opération dure plus d'une seconde sans fenêtre de progression (export, remaster, recherche, conversion…), une fine barre animée apparaît en haut de la fenêtre et une étiquette « Travail en cours… » au centre en haut, avec les secondes qui défilent. Le compteur qui avance montre que le logiciel travaille et n'a pas planté. Elle ne bloque rien et disparaît d'elle-même à la fin.

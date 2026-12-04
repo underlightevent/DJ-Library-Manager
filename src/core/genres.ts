@@ -49,6 +49,15 @@ export function catalogGenre(input: string, catalog: string[]): string | null {
   return catalog.find((g) => fold(g) === f) ?? null;
 }
 
+/** Genre de la liste (Réglages › Genres) le plus proche d'un genre venu d'ailleurs, sinon null. */
+export async function genreNearest(input: string): Promise<string | null> {
+  if (!inTauri) {
+    const names = demo.map((g) => g.name);
+    return catalogGenre(input, names) ?? names.filter((g) => input.toLowerCase().includes(g.toLowerCase())).sort((x, y) => y.length - x.length)[0] ?? null;
+  }
+  return invoke<string | null>("genre_nearest", { input });
+}
+
 // ---------- Arborescence (lot A3) ----------
 
 export interface GenreNode {

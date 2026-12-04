@@ -13,3 +13,4 @@ pub mod stems;
 pub mod downloads;
 pub mod arrange;
 pub mod lyrics;
+pub mod silence;

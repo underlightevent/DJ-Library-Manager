@@ -2,6 +2,7 @@
 import { invoke } from "./invoke";
 import type { TFunction } from "i18next";
 import { inTauri } from "./api";
+import { structureRun } from "./prep";
 import type { EditReport } from "./edit";
 import { libraryRows, type TrackRow } from "./library";
 
@@ -382,4 +383,19 @@ export async function duplicatesCount(): Promise<number> {
 export async function tracksSyncWav(ids: number[]): Promise<EditReport> {
   if (!inTauri) return { batchId: null, ok: ids.length, failures: [] };
   return invoke<EditReport>("tracks_sync_wav", { ids });
+}
+
+/** Analyse « qualité et structure » d'une sélection (panneau de détail, clic droit). Renvoie
+ * vrai si au moins une des deux a démarré (faux : une analyse du même genre tourne déjà). */
+export async function analyzeQualityAndStructure(ids: number[], which: { quality: boolean; structure: boolean } = { quality: true, structure: true }): Promise<boolean> {
+  const [a, b] = await Promise.all([which.quality ? qualityAnalyze(ids) : false, which.structure ? structureRun(ids) : false]);
+  return a || b;
+}
+
+/** 1 → « Mono », 2 → « Stéréo », au-delà « N voies ». */
+export function channelsLabel(n: number | null | undefined, t: TFunction): string {
+  if (n == null) return "—";
+  if (n === 1) return t("detail.mono");
+  if (n === 2) return t("detail.stereo");
+  return t("detail.multichannel", { count: n });
 }

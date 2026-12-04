@@ -74,7 +74,7 @@ fn fail(id: i64, name: &str, code: &str, msg: impl Into<String>) -> EditFailure 
 
 /// Chemin libre dans la quarantaine : « <dossier de bibliothèque>/_Quarantaine/<chemin d'origine> »,
 /// avec « (2) », « (3) »… si un fichier du même nom y est déjà.
-fn free_target(mount: &Path, root_rel: &str, orig_rel: &str) -> String {
+pub(crate) fn free_target(mount: &Path, root_rel: &str, orig_rel: &str) -> String {
     let inner = if root_rel.is_empty() { orig_rel } else { orig_rel.strip_prefix(&format!("{root_rel}/")).unwrap_or(orig_rel) };
     let base = if root_rel.is_empty() || inner == orig_rel {
         format!("{QUARANTINE_DIR}/{orig_rel}")

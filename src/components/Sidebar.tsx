@@ -20,6 +20,9 @@ import {
   ShieldAlert,
   Radio,
   SlidersHorizontal,
+  Scissors,
+  VolumeX,
+  Layers,
   type LucideIcon,
 } from "lucide-react";
 
@@ -40,6 +43,9 @@ export type ViewId =
   | "continuous"
   | "studio"
   | "setlist"
+  | "djedit"
+  | "silence"
+  | "structure"
   | "settings";
 
 interface NavEntry {
@@ -62,6 +68,9 @@ const TOOLS: NavEntry[] = [
   { id: "continuous", icon: Radio },
   { id: "studio", icon: SlidersHorizontal },
   { id: "remaster", icon: WandSparkles },
+  { id: "djedit", icon: Scissors },
+  { id: "silence", icon: VolumeX },
+  { id: "structure", icon: Layers },
   { id: "watch", icon: Radar },
   { id: "stats", icon: BarChart3 },
   { id: "folders", icon: Folder },

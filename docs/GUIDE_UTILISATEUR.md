@@ -181,6 +181,9 @@ Un petit dossier caché **.djlm** est créé dans le dossier de musique : il con
 
 - À gauche les morceaux, à droite les propositions numérotées (score, source, détail : « empreinte 0,96 · titre identique · durée +1 s »).
 - Pour chaque champ : valeur actuelle, valeur proposée, case à cocher. Choisissez la pochette dans la grille (dimensions et source affichées). Une pochette pas carrée ouvre l'éditeur de recadrage. La pochette choisie est appliquée même si elle vient d'un autre résultat que celui choisi pour les textes ; si elle ne peut pas être téléchargée, un message le dit et rien n'est modifié.
+- **Écouter** (à côté du nom du fichier) lance le morceau dans le lecteur du bas ; un second clic le met en pause.
+- **Corriger à la main** : la colonne « Proposé » se modifie directement (titre, version, artistes séparés par des virgules, album, année, BPM). Le **genre** se choisit dans la liste de Réglages › Genres ; le plus proche du genre trouvé en ligne est déjà choisi (ce dernier reste affiché en petit). Une valeur corrigée est cochée d'office.
+- **Quand un titre est-il appliqué automatiquement ?** Quand le score atteint le seuil des réglages (90 par défaut), ou quand le fichier porte déjà le même titre et le même artiste et que le résultat ne fait que remplir des champs vides. Une valeur existante différente part toujours dans À valider.
 - Clavier : **Entrée** accepte, **Échap** rejette, **↑ ↓** changent de morceau, **1 à 9** choisissent une proposition.
 - « Accepter tout l'album » accepte d'un coup tous les morceaux de la même sortie.
 - En haut : le **taux d'identification** de tout ce qui a été recherché.
@@ -336,6 +339,14 @@ L'écran **Sets** prépare l'ordre d'une soirée. Il a deux onglets : **Mes sets
 7. **Générer un set…** : choisissez une durée, une courbe d'énergie (montée, plateau, vagues, descente) et un tempo ; l'application propose un ordre de morceaux compatibles, pris parmi ceux **affichés dans la bibliothèque** (filtrez d'abord par genre, étiquette ou playlist). Le set est ensuite modifiable.
 
 ## Préparation avancée
+
+**Analyse (qualité et structure).** Dans le panneau de détail, une seule ligne réunit le contrôle qualité (verdict, spectrogramme) et la structure (tempo, grille, silences, sections). **Analyser** lance ce qui manque. Pour plusieurs morceaux : clic droit dans la bibliothèque › **Analyser la qualité et la structure**. La ligne **Canaux** indique « Mono » ou « Stéréo ».
+
+**Outil Structure** (barre de gauche). Choisissez un morceau (sélection de la bibliothèque ou recherche). Corrigez le tempo, le premier temps (« Premier temps à la position d'écoute »), les sections (type, mesure de début, nombre de mesures) et les repères (direct A à H ou mémoire, nom, moment ; « Ici » prend la position d'écoute). Cliquez sur la forme d'onde ou sur ▶ pour écouter. **Enregistrer** : la structure est marquée « Modifiée à la main » et aucune analyse ne la remplacera. **Revenir à l'analyse automatique** efface vos modifications.
+
+**Suppression du silence** (barre de gauche). Choisissez un morceau : l'outil mesure le silence (ou le son très faible, réglable) au début et à la fin et grise sur la forme d'onde ce qui sera retiré. Cliquez sur la forme d'onde (ou glissez le curseur) puis **Écouter l'original** ou **Écouter le résultat** à ce moment-là. **Valider et remplacer** : le nouveau fichier prend la place de l'ancien (même nom, mêmes playlists, mêmes tags et pochette) et l'ancien part dans la **Quarantaine**, d'où vous pouvez le restaurer (il revient à côté sous « … (Avec silence) »). Cochez **Garder aussi l'ancien fichier** pour créer plutôt « … (Sans silence) » à côté de l'original. Le son gardé est identique au bit près (rien n'est réencodé). Formats : WAV, AIFF, FLAC et MP3. Un morceau présent dans Rekordbox aura ses repères décalés : réanalysez-le dans Rekordbox.
+
+**DJ Edit** est aussi accessible depuis la barre de gauche : choisissez le morceau, puis **Ouvrir le DJ Edit**.
 
 **Structure et repères.** Le panneau de détail montre, pour chaque morceau analysé, son tempo, la netteté de la grille (« grille incertaine » quand le rythme est peu régulier ou que le tag n'a pas de BPM), les silences au début et à la fin, et une bande colorée des sections : intro (gris), montée (orange), drop (violet), break (turquoise), outro. La même bande et les repères A à D s'affichent sur la forme d'onde du lecteur. Pour analyser : **… › Analyser…** (case « Structure »), ou **Réglages › Préparation avancée › Analyser toute la bibliothèque** (environ une demi-seconde par morceau, rien n'est écrit dans les fichiers).
 

@@ -314,6 +314,9 @@ struct DecodedSource {
     queue: std::collections::VecDeque<i32>,
     done: bool,
     error: Option<String>,
+    /// Échantillons (entrelacés) à écarter au début, puis nombre maximal à garder.
+    skip: u64,
+    left: u64,
 }
 
 impl flacenc::source::Source for DecodedSource {
@@ -332,7 +335,16 @@ impl flacenc::source::Source for DecodedSource {
         let scale = (1i64 << (self.bits - 1)) as f64;
         while self.queue.len() < want && !self.done {
             match self.dec.next_block(&mut self.buf) {
-                Ok(true) => self.queue.extend(self.buf.iter().map(|x| (*x as f64 * scale).round().clamp(-scale, scale - 1.0) as i32)),
+                Ok(true) => {
+                    let drop = (self.skip.min(self.buf.len() as u64)) as usize;
+                    self.skip -= drop as u64;
+                    let keep = ((self.buf.len() - drop) as u64).min(self.left) as usize;
+                    self.left -= keep as u64;
+                    if self.left == 0 {
+                        self.done = true;
+                    }
+                    self.queue.extend(self.buf[drop..drop + keep].iter().map(|x| (*x as f64 * scale).round().clamp(-scale, scale - 1.0) as i32))
+                }
                 Ok(false) => self.done = true,
                 Err(e) => {
                     self.error = Some(e);
@@ -351,10 +363,20 @@ impl flacenc::source::Source for DecodedSource {
 /// Écrit l'audio décodé de `src` en FLAC (`bits` : 16 ou 24), sans tags (écrits ensuite).
 /// Le FLAC est sans perte : le son décodé est identique au bit près à celui de `src`.
 pub(crate) fn write_flac(src: &Path, dst: &Path, bits: u16) -> Result<(), String> {
+    write_flac_range(src, dst, bits, None)
+}
+
+/// Comme [`write_flac`], seulement les trames `[début, fin)` de `src` (si `range`).
+pub(crate) fn write_flac_range(src: &Path, dst: &Path, bits: u16, range: Option<(u64, u64)>) -> Result<(), String> {
     use flacenc::component::BitRepr;
     use flacenc::error::Verify;
     let dec = crate::audio::decode::Decoder::open(src)?;
-    let mut source = DecodedSource { dec, bits, buf: Vec::new(), queue: Default::default(), done: false, error: None };
+    let ch = dec.channels.max(1) as u64;
+    let (skip, left) = match range {
+        Some((a, b)) => (a * ch, b.saturating_sub(a) * ch),
+        None => (0, u64::MAX),
+    };
+    let mut source = DecodedSource { dec, bits, buf: Vec::new(), queue: Default::default(), done: false, error: None, skip, left };
     let config = flacenc::config::Encoder::default().into_verified().map_err(|e| format!("{e:?}"))?;
     let stream = flacenc::encode_with_fixed_block_size(&config, &mut source, config.block_size).map_err(|e| format!("{e:?}"))?;
     if let Some(e) = source.error {

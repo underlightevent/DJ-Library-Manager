@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "../core/keys";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, ImageOff, Search, X } from "lucide-react";
+import { Check, CheckCheck, ImageOff, Pause, Play, Search, X } from "lucide-react";
+import { genreNearest, genresList } from "../core/genres";
 import {
   ONLINE_FIELDS,
   onlineAccept,
@@ -40,8 +41,41 @@ export function defaultFields(current: Current, c: Candidate): string[] {
   });
 }
 
+/** Valeur proposée affichée / modifiable d'un champ (texte). */
+function proposedText(c: Candidate, f: string, edits: Record<string, string>): string {
+  return f in edits ? edits[f] : show(value(c, f));
+}
+
+/** Candidat avec les corrections faites à la main (ce qui sera écrit). */
+export function editedCandidate(c: Candidate, edits: Record<string, string>): Candidate {
+  const out: Candidate = { ...c };
+  const rec = out as unknown as Record<string, unknown>;
+  for (const [f, raw] of Object.entries(edits)) {
+    const v = raw.trim();
+    if (f === "artists") rec[f] = v ? v.split(/\s*[,;]\s*/).filter(Boolean) : [];
+    else if (f === "year") rec[f] = /^\d{4}$/.test(v) ? Number(v) : null;
+    else if (f === "bpm") rec[f] = Number.isFinite(Number(v.replace(",", "."))) && v ? Number(v.replace(",", ".")) : null;
+    else rec[f] = v || null;
+  }
+  return out;
+}
+
+/** Liste des genres (Réglages › Genres), rechargée quand elle change. */
+function useGenreCatalog(): string[] {
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => {
+    const load = () => void genresList().then((g) => setList(g.map((x) => x.name))).catch(() => {});
+    load();
+    window.addEventListener("genres:changed", load);
+    return () => window.removeEventListener("genres:changed", load);
+  }, []);
+  return list;
+}
+
 /** Comparaison champ par champ, choix du candidat et de la pochette. */
 export function CandidateCompare(p: {
+  edits: Record<string, string>;
+  onEdit: (f: string, v: string) => void;
   current: Current;
   candidates: Candidate[];
   chosen: number;
@@ -56,6 +90,7 @@ export function CandidateCompare(p: {
 }) {
   const { t } = useTranslation();
   const c = p.candidates[p.chosen];
+  const catalog = useGenreCatalog();
   return (
     <div className="compare">
       <div className="candidates" role="listbox" aria-label={t("review.candidates")}>
@@ -87,7 +122,8 @@ export function CandidateCompare(p: {
           <tbody>
             {ONLINE_FIELDS.map((f) => {
               const cur = show(value(p.current, f));
-              const prop = show(value(c, f));
+              const prop = proposedText(c, f, p.edits);
+              const original = show(value(c, f));
               const differs = prop !== "" && prop !== cur;
               const checked = p.fields.includes(f);
               return (
@@ -96,14 +132,40 @@ export function CandidateCompare(p: {
                     <input
                       type="checkbox"
                       checked={checked}
-                      disabled={prop === ""}
+                      disabled={prop.trim() === ""}
                       aria-label={t(`fields.${f}`)}
                       onChange={(e) => p.onFields(e.target.checked ? [...p.fields, f] : p.fields.filter((x) => x !== f))}
                     />
                   </td>
                   <td className="muted">{t(`fields.${f}`)}</td>
                   <td className={checked && differs ? "struck" : ""}>{cur || "—"}</td>
-                  <td className={differs ? "proposed" : "muted"}>{prop || "—"}</td>
+                  <td className={differs ? "proposed" : "muted"}>
+                    {f === "genre" ? (
+                      <select
+                        className="review-edit"
+                        aria-label={t("review.editField", { field: t(`fields.${f}`) })}
+                        value={catalog.includes(prop) ? prop : ""}
+                        onChange={(e) => p.onEdit(f, e.target.value)}
+                      >
+                        <option value="">{catalog.length ? t("genres.none") : t("genres.emptyCatalogShort")}</option>
+                        {catalog.map((g) => (
+                          <option key={g} value={g}>{g}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        className="review-edit"
+                        aria-label={t("review.editField", { field: t(`fields.${f}`) })}
+                        value={prop}
+                        placeholder="—"
+                        inputMode={f === "year" || f === "bpm" ? "decimal" : undefined}
+                        onChange={(e) => p.onEdit(f, e.target.value)}
+                      />
+                    )}
+                    {f === "genre" && original && original !== prop && (
+                      <span className="muted small review-orig">{t("review.genreFrom", { genre: original })}</span>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -141,12 +203,31 @@ function useCompareState(current: Current | null, candidates: Candidate[], hasCo
   const [previews, setPreviews] = useState<CoverPreview[]>([]);
   const [loadingCovers, setLoadingCovers] = useState(false);
   const [cover, setCover] = useState<CoverPreview | "none" | null>(null);
+  const [edits, setEdits] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setChosen(0);
     setPreviews([]);
     setCover(null);
   }, [key]);
+
+  // Corrections à la main : propres au résultat choisi. Le genre proposé est ramené au plus
+  // proche de la liste des genres (Réglages › Genres) ; aucun proche : vide.
+  useEffect(() => {
+    setEdits({});
+    const g = candidates[chosen]?.genre;
+    if (!g) return;
+    let stale = false;
+    void genreNearest(g).then((n) => !stale && setEdits((e) => ("genre" in e ? e : { ...e, genre: n ?? "" }))).catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [key, candidates, chosen]);
+  const edit = (f: string, v: string) => {
+    setEdits((e) => ({ ...e, [f]: v }));
+    // Une correction coche le champ ; un champ vidé est décoché.
+    setFields((fs) => (v.trim() ? (fs.includes(f) ? fs : [...fs, f]) : fs.filter((x) => x !== f)));
+  };
 
   // Champs cochés par défaut : recalculés au changement de proposition seulement (pas à chaque
   // rafraîchissement de l'écran, qui effaçait les choix de l'utilisateur).
@@ -155,8 +236,15 @@ function useCompareState(current: Current | null, candidates: Candidate[], hasCo
   useEffect(() => {
     const c = candidates[chosen];
     const cur = currentRef.current;
-    if (cur && c) setFields(defaultFields(cur, c));
+    if (cur && c) setFields(defaultFields(cur, c).filter((f) => f !== "genre"));
   }, [key, candidates, chosen]);
+  // Genre coché seulement s'il a un équivalent dans la liste et qu'il change quelque chose.
+  useEffect(() => {
+    const cur = currentRef.current;
+    if (!("genre" in edits) || !cur) return;
+    const g = edits.genre.trim();
+    setFields((fs) => (g && g !== show(cur.genre) ? (fs.includes("genre") ? fs : [...fs, "genre"]) : fs.filter((x) => x !== "genre")));
+  }, [edits]);
 
   useEffect(() => {
     if (candidates.length === 0) return;
@@ -176,7 +264,7 @@ function useCompareState(current: Current | null, candidates: Candidate[], hasCo
     };
   }, [candidates, hasCover]);
 
-  return { chosen, setChosen, fields, setFields, previews, loadingCovers, cover, setCover };
+  return { chosen, setChosen, fields, setFields, previews, loadingCovers, cover, setCover, edits, edit };
 }
 
 /** Pochette choisie : téléchargée et préparée ici, avant l'application (directement si elle est
@@ -207,7 +295,7 @@ async function resolveCover(cover: CoverPreview | "none" | null, openCrop: (src:
 /** Pochette impossible à télécharger ou à lire : rien n'est appliqué, le message est affiché. */
 class CoverError extends Error {}
 
-export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
+export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { onDone: (r: EditReport) => void; playingId: number | null; playing: boolean; onPlay: (id: number) => void; onToggle: () => void }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<"review" | "unidentified" | "auto">("review");
   const [rows, setRows] = useState<ResultRow[]>([]);
@@ -247,7 +335,7 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
     try {
       const cv = await resolveCover(st.cover, openCrop);
       if (!cv) return;
-      onDone(await onlineAccept(row.trackId, c, st.fields, cv.url, cv.data));
+      onDone(await onlineAccept(row.trackId, editedCandidate(c, st.edits), st.fields, cv.url, cv.data));
       await load();
     } catch (e) {
       setCoverError(e instanceof CoverError ? t("review.coverFailed", { detail: e.message }) : String(e));
@@ -343,6 +431,10 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
           </span>
         )}
       </div>
+      <details className="review-rule small">
+        <summary>{t("review.autoRuleTitle")}</summary>
+        <p className="muted">{t("review.autoRule")}</p>
+      </details>
 
       {rows.length === 0 ? (
         <div className="empty">
@@ -365,6 +457,15 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
           {row && (
             <div className="review-detail">
               <div className="review-title">
+                <button
+                  className="btn btn-small review-play"
+                  onClick={() => (playingId === row.trackId ? onToggle() : onPlay(row.trackId))}
+                  aria-label={playingId === row.trackId && playing ? t("review.pause") : t("review.listen")}
+                  title={playingId === row.trackId && playing ? t("review.pause") : t("review.listen")}
+                >
+                  {playingId === row.trackId && playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+                  {playingId === row.trackId && playing ? t("review.pause") : t("review.listen")}
+                </button>
                 <strong>{row.fileName}</strong>
                 {row.applied.length > 0 && <span className="muted small"> · {t("review.applied", { fields: row.applied.map((f) => t(`fields.${f}`)).join(", ") })}</span>}
               </div>
@@ -374,7 +475,7 @@ export function ReviewView({ onDone }: { onDone: (r: EditReport) => void }) {
               {candidates.length === 0 ? (
                 <p className="muted">{t("review.noCandidate")}</p>
               ) : (
-                <CandidateCompare current={row.current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={row.coverCount > 0} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
+                <CandidateCompare edits={st.edits} onEdit={st.edit} current={row.current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={row.coverCount > 0} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
               )}
               {coverError && <p className="text-error small" role="alert">{coverError}</p>}
               <div className="review-actions">
@@ -507,7 +608,7 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
                 try {
                   const cv = await resolveCover(st.cover, (src) => new Promise((resolve) => setCrop({ src, resolve })));
                   if (!cv) return;
-                  onDone(await onlineAccept(trackId, candidates[st.chosen], st.fields, cv.url, cv.data));
+                  onDone(await onlineAccept(trackId, editedCandidate(candidates[st.chosen], st.edits), st.fields, cv.url, cv.data));
                   onClose();
                 } catch (e) {
                   setCoverError(e instanceof CoverError ? t("review.coverFailed", { detail: e.message }) : String(e));
@@ -521,7 +622,7 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
           </>
         }
       >
-        <CandidateCompare current={current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={hasCover} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
+        <CandidateCompare edits={st.edits} onEdit={st.edit} current={current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={hasCover} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
         {coverError && <p className="text-error small" role="alert">{coverError}</p>}
       </Modal>
       {crop && (

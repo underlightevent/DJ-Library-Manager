@@ -66,6 +66,9 @@ pub struct Structure {
     pub timbre: Vec<f32>,
     /// Netteté de la grille (0 à 1) : faible = morceau sans rythme régulier.
     pub confidence: f64,
+    /// Modifiée à la main (outil Structure) : jamais remplacée par une nouvelle analyse.
+    #[serde(default)]
+    pub edited: bool,
 }
 
 impl Structure {
@@ -277,6 +280,7 @@ pub fn analyze(path: &Path, tag_bpm: Option<f64>) -> Result<Structure, String> {
         duration_ms: f.duration_ms,
         timbre: f.timbre,
         confidence,
+        edited: false,
     })
 }
 
@@ -391,6 +395,85 @@ fn save(conn: &Connection, id: i64, size: i64, mtime: i64, s: &Structure) -> Res
     Ok(())
 }
 
+/// Enregistre une structure modifiée à la main (outil Structure). Les sections sont recalées
+/// sur la grille (tempo, premier temps) et les unes à la suite des autres ; les repères sont
+/// triés. Elle est marquée « modifiée » : aucune analyse ne la remplacera.
+pub fn save_edited(conn: &Connection, id: i64, mut s: Structure) -> Result<Structure, AppError> {
+    let bad = |m: &str| AppError::InvalidSetting(m.into());
+    if !(40.0..=250.0).contains(&s.bpm) {
+        return Err(bad("tempo hors limites (40 à 250 BPM)"));
+    }
+    let (size, mtime, dur): (i64, i64, Option<i64>) =
+        conn.query_row("SELECT size, mtime, duration_ms FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    if s.duration_ms <= 0.0 {
+        s.duration_ms = dur.unwrap_or(0) as f64;
+    }
+    s.first_beat_ms = s.first_beat_ms.clamp(0.0, s.duration_ms.max(0.0));
+    let bar = s.bar_ms();
+    s.bars = (((s.duration_ms - s.first_beat_ms) / bar).floor().max(0.0)) as usize;
+    s.sections.retain(|x| x.bars > 0);
+    s.sections.sort_by_key(|x| x.start_bar);
+    for x in s.sections.iter_mut() {
+        x.start_ms = s.first_beat_ms + x.start_bar as f64 * bar;
+        x.end_ms = (s.first_beat_ms + (x.start_bar + x.bars) as f64 * bar).min(s.duration_ms.max(x.start_ms));
+    }
+    // Pas de chevauchement : une section s'arrête où commence la suivante.
+    for i in 1..s.sections.len() {
+        let next = s.sections[i].start_bar;
+        let prev = &mut s.sections[i - 1];
+        if prev.start_bar + prev.bars > next {
+            prev.bars = next - prev.start_bar;
+            prev.end_ms = s.first_beat_ms + next as f64 * bar;
+        }
+    }
+    s.sections.retain(|x| x.bars > 0);
+    s.cues.retain(|c| c.ms >= 0.0 && c.ms <= s.duration_ms.max(0.0) + 1.0);
+    s.cues.sort_by(|a, b| a.ms.total_cmp(&b.ms));
+    s.edited = true;
+    save(conn, id, size, mtime, &s)?;
+    Ok(s)
+}
+
+/// Oublie la structure d'un morceau (retour à l'analyse automatique).
+pub fn forget(conn: &Connection, id: i64) -> Result<(), AppError> {
+    conn.execute("DELETE FROM structure WHERE track_id = ?1", [id])?;
+    Ok(())
+}
+
+/// Après la suppression du silence (le son commence `cut_ms` plus tôt et dure `kept_ms`) :
+/// une structure modifiée à la main est recalée ; une structure automatique est oubliée
+/// (elle sera refaite).
+pub fn shift_after_cut(conn: &Connection, id: i64, cut_ms: f64, kept_ms: f64) -> Result<(), AppError> {
+    let Some(mut s) = get(conn, id)? else { return Ok(()) };
+    if !s.edited {
+        return forget(conn, id);
+    }
+    s.duration_ms = kept_ms;
+    s.first_beat_ms -= cut_ms;
+    let bar = s.bar_ms();
+    // Premier temps avant le début : on avance d'autant de mesures entières.
+    let mut shift_bars = 0usize;
+    while s.first_beat_ms < 0.0 {
+        s.first_beat_ms += bar;
+        shift_bars += 1;
+    }
+    for x in s.sections.iter_mut() {
+        if x.start_bar < shift_bars {
+            let lost = shift_bars - x.start_bar;
+            x.bars = x.bars.saturating_sub(lost);
+            x.start_bar = 0;
+        } else {
+            x.start_bar -= shift_bars;
+        }
+    }
+    for c in s.cues.iter_mut() {
+        c.ms -= cut_ms;
+    }
+    s.lead_silence_ms = 0.0;
+    s.tail_silence_ms = 0.0;
+    save_edited(conn, id, s).map(|_| ())
+}
+
 /// Structure d'un morceau, analysée sur-le-champ si elle manque ou n'est plus à jour.
 pub fn ensure(lib: &Library, conn: &Connection, id: i64) -> Result<Structure, AppError> {
     let row: Option<(i64, i64, Option<f64>, bool)> = conn
@@ -402,8 +485,9 @@ pub fn ensure(lib: &Library, conn: &Connection, id: i64) -> Result<Structure, Ap
         )
         .optional()?;
     let Some((size, mtime, bpm, fresh)) = row else { return Err(AppError::Database(rusqlite::Error::QueryReturnedNoRows)) };
-    if fresh {
-        if let Some(s) = get(conn, id)? {
+    if let Some(s) = get(conn, id)? {
+        // Une structure modifiée à la main reste la référence.
+        if fresh || s.edited {
             return Ok(s);
         }
     }
@@ -422,6 +506,7 @@ fn pending(conn: &Connection, ids: Option<&[i64]>) -> Result<Vec<(i64, i64, Stri
     )?;
     let rows: Vec<(i64, i64, String, i64, i64, Option<f64>)> =
         st.query_map([ids.is_some()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<Result<_, _>>()?;
+    let rows: Vec<_> = rows.into_iter().filter(|r| !matches!(get(conn, r.0), Ok(Some(s)) if s.edited)).collect();
     Ok(match ids {
         Some(ids) => rows.into_iter().filter(|r| ids.contains(&r.0)).collect(),
         None => rows,

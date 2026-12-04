@@ -18,6 +18,9 @@ const EMPTY: Record<Exclude<ViewId, "library" | "settings" | "folders">, { icon:
   continuous: { icon: Radio, phase: 9 },
   studio: { icon: SlidersHorizontal, phase: 9 },
   setlist: { icon: SlidersHorizontal, phase: 9 },
+  djedit: { icon: SlidersHorizontal, phase: 9 },
+  silence: { icon: SlidersHorizontal, phase: 9 },
+  structure: { icon: SlidersHorizontal, phase: 9 },
 };
 
 /** Écrans pas encore disponibles, et Réglages. */

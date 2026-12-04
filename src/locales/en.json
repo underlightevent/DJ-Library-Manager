@@ -33,7 +33,10 @@
     "help": "Manual",
     "continuous": "Continuous play",
     "studio": "Studio",
-    "setlist": "Set list"
+    "setlist": "Set list",
+    "djedit": "DJ Edit",
+    "silence": "Silence removal",
+    "structure": "Structure"
   },
   "topbar": {
     "searchPlaceholder": "Search the library",
@@ -248,7 +251,10 @@
     "manualSearch": "Search online…",
     "wavWhy": "This is a Rekordbox limitation of the WAV format: the cover is saved in the file (other software and this app see it), but Rekordbox does not read it. In AIFF, the sound stays bit-identical and Rekordbox reads the cover.",
     "wavConvert": "Convert to AIFF…",
-    "wavShort": "WAV file: cover not read by Rekordbox"
+    "wavShort": "WAV file: cover not read by Rekordbox",
+    "mono": "Mono",
+    "stereo": "Stereo",
+    "multichannel": "{{count}} channels"
   },
   "folders": {
     "title": "Library folders",
@@ -346,7 +352,9 @@
     "facts": "BPM and key of the playing track",
     "bpm": "Tempo of the playing track",
     "key": "Key of the playing track",
-    "keyShort": "Key"
+    "keyShort": "Key",
+    "silenceBefore": "Original (before silence removal)",
+    "silenceAfter": "Result (silence removed)"
   },
   "settings": {
     "title": "Settings",
@@ -446,7 +454,8 @@
     "convert": "the conversion",
     "bpmAuto": "the BPM found by analysis",
     "lyrics": "the lyrics added to the comment",
-    "genreRename": "the genre change"
+    "genreRename": "the genre change",
+    "silence": "Silence removal"
   },
   "edit": {
     "saved_one": "Track updated",
@@ -527,7 +536,8 @@
     "languages": "Languages…",
     "continuous": "Start continuous play",
     "importPlaylist": "Import a playlist…",
-    "update": "Check for updates…"
+    "update": "Check for updates…",
+    "analyzeQS": "Analyze quality and structure"
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -706,7 +716,13 @@
     "offline": "No internet connection: try again when the network is back.",
     "searchFailed": "The search failed. Try again in a moment.",
     "errorDetail": "The search failed: {{detail}}",
-    "coverFailed": "The chosen cover could not be retrieved ({{detail}}). Nothing was changed: try again or pick another cover."
+    "coverFailed": "The chosen cover could not be retrieved ({{detail}}). Nothing was changed: try again or pick another cover.",
+    "editField": "Value to write: {{field}}",
+    "genreFrom": "found online: “{{genre}}”",
+    "listen": "Listen",
+    "pause": "Pause",
+    "autoRule": "Applied automatically when: the score reaches the threshold in settings (90 by default), or when the file already has the same title and artist and the result only fills empty fields. A different existing value always comes here for your approval.",
+    "autoRuleTitle": "When is a track applied automatically?"
   },
   "crop": {
     "title": "Crop artwork",
@@ -871,7 +887,8 @@
       "convert": "Converted (lossless)",
       "remaster": "Remaster undone",
       "djedit": "DJ edit undone",
-      "stems": "Separation undone"
+      "stems": "Separation undone",
+      "silence": "Before silence removal"
     },
     "confirmTitle": "Move to the trash?",
     "confirmText_one": "{{count}} file ({{size}}) will be moved to the system trash.",
@@ -1489,7 +1506,14 @@
   },
   "tools": {
     "title": "DJ tools",
-    "hint": "Play history, backup, perceived loudness, analysis and repair. None of these tools changes the audio of your files."
+    "hint": "Play history, backup, perceived loudness, analysis and repair. None of these tools changes the audio of your files.",
+    "track": "Track:",
+    "pickHint": "Pick a track: select it in the library, or search for it below.",
+    "searchPlaceholder": "Search a track (artist, title…)",
+    "results": "Results",
+    "offline": "This track's drive is disconnected.",
+    "djeditHint": "Extend a track's intro or outro by repeating bars, locked to the grid. The result is a new “… (DJ Edit)” file; the original is not touched.",
+    "djeditOpen": "Open DJ Edit"
   },
   "plays": {
     "title": "Play history",
@@ -1528,14 +1552,14 @@
     "already": "Loudness measurement is already running."
   },
   "analysis": {
-    "title": "BPM, key and energy analysis",
+    "title": "Analysis (quality and structure)",
     "hint": "For tracks without BPM or key. Values found are written automatically (Ctrl+Z undoes) and a report lists those not found; an existing value is never replaced (Rekordbox remains the reference). Reliability measured on your library: BPM right 33 times out of 34, key exact about 6 times out of 10 and mix-compatible 3 times out of 4. Energy (1 to 10) is an estimate.",
-    "run": "Analyze tracks without BPM or key",
+    "run": "Analyze",
     "review": "See results and write them…",
-    "started": "Analysis started in the background.",
+    "started": "Quality and structure analysis started ({{count}} track(s)).",
     "startedSelection": "Analysis of the selection started. Results will be reviewed in Settings › DJ tools.",
     "startedHealth": "Analysis started. Results will be reviewed in Settings › DJ tools.",
-    "already": "Analysis is already running.",
+    "already": "An analysis is already running: try again when it ends.",
     "openReview": "Open settings",
     "reviewTitle": "Analysis results",
     "reviewHint": "Only missing values will be written (greyed values already exist and do not change). Locked fields are never touched. Ctrl+Z undoes.",
@@ -1549,7 +1573,10 @@
     "reportMissing": "Not found: {{bpm}} BPM and {{key}} keys. Set them by hand (BPM tool in the player, Key field of the detail panel).",
     "reportUnsure_one": "{{count}} track has an uncertain BPM, not written: use the BPM tool (BPM button of the player).",
     "reportUnsure_other": "{{count}} tracks have an uncertain BPM, not written: use the BPM tool (BPM button of the player).",
-    "reportShow": "Show these tracks"
+    "reportShow": "Show these tracks",
+    "running": "Analyzing…",
+    "never": "Not analyzed yet.",
+    "partial": "Analysis incomplete."
   },
   "dates": {
     "title": "Broken dates",
@@ -3568,5 +3595,83 @@
   "busy": {
     "working": "Working…",
     "elapsed": "{{seconds}} s"
+  },
+  "silence": {
+    "hint": "Removes silence (or very quiet sound) at the start and end of a track. Compare before and after by listening to any moment, then confirm. The kept sound is bit-identical: nothing is re-encoded, tags and cover are kept.",
+    "threshold": "What counts as silence",
+    "thresholds": {
+      "40": "Quiet sound (−40 dB)",
+      "50": "Very quiet sound (−50 dB, recommended)",
+      "60": "Near-total silence (−60 dB)"
+    },
+    "measuring": "Measuring silence…",
+    "summary": "Silence at start: {{lead}} s · at end: {{tail}} s",
+    "durations": "duration {{before}} → {{after}}",
+    "cursor": "Listening position",
+    "at": "Position: {{time}}",
+    "listenBefore": "Listen to original",
+    "listenAfter": "Listen to result",
+    "stop": "Stop",
+    "legend": "Greyed areas will be removed. Click the waveform (or use the slider) to choose the moment to listen to.",
+    "unsupported": "{{format}} format: silence removal only works for WAV, AIFF, FLAC and MP3 (no re-encoding).",
+    "nothing": "Nothing to remove: under 0.1 s of silence at start and end.",
+    "rekordbox": "This track is in Rekordbox: its cues and grid will be shifted. Re-analyze it in Rekordbox afterwards.",
+    "keepOriginal": "Also keep the old file (the new one will be named “… (Sans silence)”)",
+    "applyReplace": "Confirm and replace",
+    "applyKeep": "Confirm and create the new file",
+    "working": "Writing and checking…",
+    "label": "Sans silence",
+    "confirmTitle": "Remove silence?",
+    "confirmText": "{{lead}} s will be removed at the start and {{tail}} s at the end of “{{name}}”.",
+    "confirmReplace": "The new file takes the old one's place (same name, same playlists). The old one goes to Quarantine, where you can restore it.",
+    "confirmKeep": "The old file stays in place; the new one is created next to it.",
+    "doneReplaced": "Silence removed ({{seconds}} s): “{{name}}” replaced. The old file is in Quarantine.",
+    "doneKept": "Silence removed ({{seconds}} s): “{{name}}” created next to the original.",
+    "show": "Show",
+    "failed": "Nothing was changed: {{detail}}"
+  },
+  "structureTool": {
+    "hint": "Fix a track's grid (tempo, first beat), sections and cues by hand. An edited structure is never replaced by a new analysis. Nothing is written to the audio file.",
+    "none": "This track has no structure yet.",
+    "analyze": "Analyze now",
+    "analyzing": "Analyzing…",
+    "editedBadge": "Edited by hand",
+    "autoBadge": "Structure found by analysis",
+    "reset": "Back to automatic analysis",
+    "resetHint": "Forgets your edits and analyzes the track again.",
+    "undo": "Undo changes",
+    "save": "Save",
+    "saved": "Structure saved.",
+    "listen": "Listen",
+    "barAt": "bar {{bar}}",
+    "grid": "Grid",
+    "bpm": "Tempo (BPM)",
+    "firstBeat": "First beat (s)",
+    "firstBeatHere": "First beat at listening position",
+    "sections": "Sections",
+    "kind": "Type",
+    "startBar": "Start (bar)",
+    "bars": "Bars",
+    "time": "Time",
+    "remove": "Remove",
+    "addSection": "Add a section at the listening position",
+    "cues": "Cues",
+    "cueType": "Type",
+    "cueName": "Name",
+    "memory": "Memory cue",
+    "hot": "Hot cue {{letter}}",
+    "here": "Here",
+    "newCue": "Cue",
+    "addCue": "Add a cue at the listening position",
+    "rekordboxHint": "These cues go to Rekordbox with the XML export (Settings › Rekordbox).",
+    "cueNames": {
+      "start": "Start",
+      "drop": "Drop",
+      "break": "Break",
+      "outro": "Outro",
+      "intro": "Intro",
+      "build": "Build-up",
+      "main": "Main"
+    }
   }
 }

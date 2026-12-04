@@ -743,3 +743,95 @@ pub async fn djedit_stems_release(state: State<'_, AppState>, id: i64) -> Result
     })
     .await
 }
+
+// ---------- Suppression du silence ----------
+
+/// Silences du morceau et coupe prévue (seuil en dBFS).
+#[tauri::command]
+pub async fn silence_detect(state: State<'_, AppState>, id: i64, threshold_db: Option<f64>) -> Result<super::silence::Detection, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || super::silence::detect(&lib, &db::open_worker(lib.db_path())?, id, threshold_db.unwrap_or(super::silence::DEFAULT_THRESHOLD_DB))).await
+}
+
+/// Dernier aperçu « après » fabriqué : (morceau, seuil) → fichier.
+static SILENCE_PREVIEW: std::sync::Mutex<Option<(i64, i64, std::path::PathBuf)>> = std::sync::Mutex::new(None);
+
+/// Écoute « avant » (l'original) ou « après » (aperçu coupé) à partir de `from_ms`.
+#[tauri::command]
+pub async fn silence_listen(state: State<'_, AppState>, id: i64, threshold_db: Option<f64>, after: bool, from_ms: f64) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    let player = state.player.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let thr = threshold_db.unwrap_or(super::silence::DEFAULT_THRESHOLD_DB);
+        let path = if after {
+            let key = (id, (thr * 10.0).round() as i64);
+            let cached = SILENCE_PREVIEW.lock().ok().and_then(|g| g.clone()).filter(|(i, t, p)| (*i, *t) == key && p.exists()).map(|(_, _, p)| p);
+            match cached {
+                Some(p) => p,
+                None => {
+                    let p = super::silence::preview(&lib, &conn, id, thr, &data_dir(&lib).join("silence-apercu"))?;
+                    if let Ok(mut g) = SILENCE_PREVIEW.lock() {
+                        *g = Some((key.0, key.1, p.clone()));
+                    }
+                    p
+                }
+            }
+        } else {
+            lib.track_path(&conn, id)?.ok_or(AppError::Offline)?
+        };
+        let ms = crate::tags::read::read_file(&path, &[]).map(|i| i.duration_ms).unwrap_or(0);
+        player.load_external_file(path, ms, edit_label(&conn, id, if after { "silenceAfter" } else { "silenceBefore" }));
+        if from_ms > 0.0 {
+            player.seek(from_ms.min(ms as f64) as u64);
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Retire le silence (voir `silence::apply`).
+#[tauri::command]
+pub async fn silence_apply(state: State<'_, AppState>, id: i64, threshold_db: Option<f64>, keep_original: bool, label: String) -> Result<super::silence::Applied, AppError> {
+    let lib = state.library()?.clone();
+    let player = state.player.clone();
+    blocking(move || {
+        // Le fichier ne doit pas être en lecture pendant qu'il est remplacé.
+        player.stop();
+        let conn = db::open_worker(lib.db_path())?;
+        let r = super::silence::apply(&lib, &conn, id, threshold_db.unwrap_or(super::silence::DEFAULT_THRESHOLD_DB), keep_original, &label)?;
+        if let Ok(mut g) = SILENCE_PREVIEW.lock() {
+            *g = None;
+        }
+        Ok(r)
+    })
+    .await
+}
+
+// ---------- Structure modifiée à la main ----------
+
+#[tauri::command]
+pub async fn structure_save(state: State<'_, AppState>, id: i64, structure: structure::Structure) -> Result<structure::Structure, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let s = structure::save_edited(&db::open_worker(lib.db_path())?, id, structure)?;
+        lib.notify_changed(false);
+        Ok(s)
+    })
+    .await
+}
+
+/// Retour à l'analyse automatique : la structure modifiée est oubliée, puis le morceau est
+/// analysé de nouveau.
+#[tauri::command]
+pub async fn structure_reset(state: State<'_, AppState>, id: i64) -> Result<structure::Structure, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        structure::forget(&conn, id)?;
+        let s = structure::ensure(&lib, &conn, id)?;
+        lib.notify_changed(false);
+        Ok(s)
+    })
+    .await
+}

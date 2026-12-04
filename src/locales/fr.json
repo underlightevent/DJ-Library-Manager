@@ -33,7 +33,10 @@
     "help": "Notice",
     "continuous": "Lecture continue",
     "studio": "Studio",
-    "setlist": "Set list"
+    "setlist": "Set list",
+    "djedit": "DJ Edit",
+    "silence": "Suppression du silence",
+    "structure": "Structure"
   },
   "topbar": {
     "searchPlaceholder": "Rechercher dans la bibliothèque",
@@ -248,7 +251,10 @@
     "manualSearch": "Rechercher en ligne…",
     "wavWhy": "C'est une limite de Rekordbox pour le format WAV : la pochette est bien enregistrée dans le fichier (les autres logiciels et l'application la voient), mais Rekordbox ne la lit pas. En AIFF, le son reste identique au bit près et Rekordbox lit la pochette.",
     "wavConvert": "Convertir en AIFF…",
-    "wavShort": "Fichier WAV : pochette non lue par Rekordbox"
+    "wavShort": "Fichier WAV : pochette non lue par Rekordbox",
+    "mono": "Mono",
+    "stereo": "Stéréo",
+    "multichannel": "{{count}} voies"
   },
   "folders": {
     "title": "Dossiers de la bibliothèque",
@@ -346,7 +352,9 @@
     "facts": "BPM et tonalité du morceau en lecture",
     "bpm": "Tempo du morceau en lecture",
     "key": "Tonalité du morceau en lecture",
-    "keyShort": "Clé"
+    "keyShort": "Clé",
+    "silenceBefore": "Original (avant suppression du silence)",
+    "silenceAfter": "Résultat (sans silence)"
   },
   "settings": {
     "title": "Réglages",
@@ -446,7 +454,8 @@
     "convert": "la conversion",
     "bpmAuto": "le BPM trouvé par l'analyse",
     "lyrics": "les paroles ajoutées au commentaire",
-    "genreRename": "le changement de genre"
+    "genreRename": "le changement de genre",
+    "silence": "Suppression du silence"
   },
   "edit": {
     "saved_one": "Morceau modifié",
@@ -527,7 +536,8 @@
     "languages": "Langues…",
     "continuous": "Lancer en lecture continue",
     "importPlaylist": "Importer une playlist…",
-    "update": "Rechercher une mise à jour…"
+    "update": "Rechercher une mise à jour…",
+    "analyzeQS": "Analyser la qualité et la structure"
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -706,7 +716,13 @@
     "offline": "Pas de connexion internet : réessayez quand le réseau sera revenu.",
     "searchFailed": "La recherche a échoué. Réessayez dans un instant.",
     "errorDetail": "La recherche a échoué : {{detail}}",
-    "coverFailed": "La pochette choisie n'a pas pu être récupérée ({{detail}}). Rien n'a été modifié : réessayez ou choisissez une autre pochette."
+    "coverFailed": "La pochette choisie n'a pas pu être récupérée ({{detail}}). Rien n'a été modifié : réessayez ou choisissez une autre pochette.",
+    "editField": "Valeur à écrire : {{field}}",
+    "genreFrom": "trouvé en ligne : « {{genre}} »",
+    "listen": "Écouter",
+    "pause": "Pause",
+    "autoRule": "Appliqué automatiquement quand : le score atteint le seuil des réglages (90 par défaut), ou quand le fichier porte déjà le même titre et le même artiste et que le résultat ne fait que remplir des champs vides. Une valeur existante différente part toujours ici, pour votre accord.",
+    "autoRuleTitle": "Quand un titre est-il appliqué automatiquement ?"
   },
   "crop": {
     "title": "Recadrer la pochette",
@@ -871,7 +887,8 @@
       "convert": "Converti (format sans perte)",
       "remaster": "Remaster annulé",
       "djedit": "DJ edit annulé",
-      "stems": "Séparation annulée"
+      "stems": "Séparation annulée",
+      "silence": "Avant suppression du silence"
     },
     "confirmTitle": "Envoyer à la corbeille ?",
     "confirmText_one": "{{count}} fichier ({{size}}) va partir dans la corbeille du système.",
@@ -1489,7 +1506,14 @@
   },
   "tools": {
     "title": "Outils du DJ",
-    "hint": "Historique de jeu, sauvegarde, volume perçu, analyse et réparation. Aucun de ces outils ne modifie le son de vos fichiers."
+    "hint": "Historique de jeu, sauvegarde, volume perçu, analyse et réparation. Aucun de ces outils ne modifie le son de vos fichiers.",
+    "track": "Morceau :",
+    "pickHint": "Choisissez un morceau : sélectionnez-le dans la bibliothèque, ou cherchez-le ci-dessous.",
+    "searchPlaceholder": "Chercher un morceau (artiste, titre…)",
+    "results": "Résultats",
+    "offline": "Le disque de ce morceau est déconnecté.",
+    "djeditHint": "Allongez l'intro ou l'outro d'un morceau en répétant des mesures, calées sur la grille. Le résultat est un nouveau fichier « … (DJ Edit) » ; l'original n'est pas touché.",
+    "djeditOpen": "Ouvrir le DJ Edit"
   },
   "plays": {
     "title": "Historique de jeu",
@@ -1528,14 +1552,14 @@
     "already": "La mesure du volume est déjà en cours."
   },
   "analysis": {
-    "title": "Analyse BPM, tonalité et énergie",
+    "title": "Analyse (qualité et structure)",
     "hint": "Pour les morceaux sans BPM ou sans tonalité. Les valeurs trouvées sont écrites automatiquement (Ctrl+Z annule) et un bilan signale celles introuvables ; une valeur existante n'est jamais remplacée (Rekordbox reste la référence). Fiabilité mesurée sur votre bibliothèque : BPM juste 33 fois sur 34, tonalité exacte environ 6 fois sur 10 et compatible pour le mixage 3 fois sur 4. L'énergie (1 à 10) est une estimation.",
-    "run": "Analyser les morceaux sans BPM ou sans tonalité",
+    "run": "Analyser",
     "review": "Voir les résultats et les écrire…",
-    "started": "Analyse lancée en tâche de fond.",
+    "started": "Analyse de la qualité et de la structure lancée ({{count}} morceau(x)).",
     "startedSelection": "Analyse de la sélection lancée. Les résultats seront à valider dans Réglages › Outils du DJ.",
     "startedHealth": "Analyse lancée. Les résultats seront à valider dans Réglages › Outils du DJ.",
-    "already": "L'analyse est déjà en cours.",
+    "already": "Une analyse est déjà en cours : réessayez à la fin.",
     "openReview": "Ouvrir les réglages",
     "reviewTitle": "Résultats de l'analyse",
     "reviewHint": "Seules les valeurs manquantes seront écrites (les valeurs grisées existent déjà et ne changent pas). Les champs verrouillés ne sont jamais touchés. Ctrl+Z annule.",
@@ -1549,7 +1573,10 @@
     "reportMissing": "Introuvables : {{bpm}} BPM et {{key}} tonalités. Réglez-les à la main (outil BPM dans le lecteur, champ Tonalité du panneau de détail).",
     "reportUnsure_one": "{{count}} morceau a un BPM incertain, non écrit : utilisez l'outil BPM (bouton BPM du lecteur).",
     "reportUnsure_other": "{{count}} morceaux ont un BPM incertain, non écrit : utilisez l'outil BPM (bouton BPM du lecteur).",
-    "reportShow": "Voir ces morceaux"
+    "reportShow": "Voir ces morceaux",
+    "running": "Analyse en cours…",
+    "never": "Pas encore analysé.",
+    "partial": "Analyse incomplète."
   },
   "dates": {
     "title": "Dates abîmées",
@@ -3568,5 +3595,83 @@
   "busy": {
     "working": "Travail en cours…",
     "elapsed": "{{seconds}} s"
+  },
+  "silence": {
+    "hint": "Retire le silence (ou le son très faible) au début et à la fin d'un morceau. Comparez avant et après en écoutant n'importe quel moment, puis validez. Le son gardé est identique au bit près : rien n'est réencodé, les tags et la pochette sont gardés.",
+    "threshold": "Ce qui compte comme silence",
+    "thresholds": {
+      "40": "Son faible (−40 dB)",
+      "50": "Son très faible (−50 dB, conseillé)",
+      "60": "Silence presque total (−60 dB)"
+    },
+    "measuring": "Mesure du silence…",
+    "summary": "Silence au début : {{lead}} s · à la fin : {{tail}} s",
+    "durations": "durée {{before}} → {{after}}",
+    "cursor": "Position d'écoute",
+    "at": "Position : {{time}}",
+    "listenBefore": "Écouter l'original",
+    "listenAfter": "Écouter le résultat",
+    "stop": "Arrêter",
+    "legend": "Les zones grisées seront retirées. Cliquez sur la forme d'onde (ou utilisez le curseur) pour choisir le moment à écouter.",
+    "unsupported": "Format {{format}} : la suppression du silence n'est possible qu'en WAV, AIFF, FLAC et MP3 (sans réencodage).",
+    "nothing": "Rien à retirer : moins de 0,1 s de silence au début et à la fin.",
+    "rekordbox": "Ce morceau est dans Rekordbox : ses repères et sa grille seront décalés. Réanalysez-le dans Rekordbox après la validation.",
+    "keepOriginal": "Garder aussi l'ancien fichier (le nouveau s'appellera « … (Sans silence) »)",
+    "applyReplace": "Valider et remplacer",
+    "applyKeep": "Valider et créer le nouveau fichier",
+    "working": "Écriture et vérification…",
+    "label": "Sans silence",
+    "confirmTitle": "Retirer le silence ?",
+    "confirmText": "{{lead}} s seront retirées au début et {{tail}} s à la fin de « {{name}} ».",
+    "confirmReplace": "Le nouveau fichier prend la place de l'ancien (même nom, mêmes playlists). L'ancien part dans la Quarantaine : vous pouvez l'y restaurer.",
+    "confirmKeep": "L'ancien fichier reste à sa place ; le nouveau est créé à côté.",
+    "doneReplaced": "Silence retiré ({{seconds}} s) : « {{name}} » remplacé. L'ancien fichier est dans la Quarantaine.",
+    "doneKept": "Silence retiré ({{seconds}} s) : « {{name}} » créé à côté de l'original.",
+    "show": "Voir",
+    "failed": "Rien n'a été modifié : {{detail}}"
+  },
+  "structureTool": {
+    "hint": "Corrigez à la main la grille (tempo, premier temps), les sections et les repères d'un morceau. Une structure modifiée n'est jamais remplacée par une nouvelle analyse. Rien n'est écrit dans le fichier audio.",
+    "none": "Ce morceau n'a pas encore de structure.",
+    "analyze": "Analyser maintenant",
+    "analyzing": "Analyse…",
+    "editedBadge": "Modifiée à la main",
+    "autoBadge": "Structure trouvée par l'analyse",
+    "reset": "Revenir à l'analyse automatique",
+    "resetHint": "Oublie vos modifications et analyse de nouveau le morceau.",
+    "undo": "Annuler les changements",
+    "save": "Enregistrer",
+    "saved": "Structure enregistrée.",
+    "listen": "Écouter",
+    "barAt": "mesure {{bar}}",
+    "grid": "Grille",
+    "bpm": "Tempo (BPM)",
+    "firstBeat": "Premier temps (s)",
+    "firstBeatHere": "Premier temps à la position d'écoute",
+    "sections": "Sections",
+    "kind": "Type",
+    "startBar": "Début (mesure)",
+    "bars": "Mesures",
+    "time": "Moment",
+    "remove": "Retirer",
+    "addSection": "Ajouter une section à la position d'écoute",
+    "cues": "Repères",
+    "cueType": "Type",
+    "cueName": "Nom",
+    "memory": "Repère mémoire",
+    "hot": "Repère direct {{letter}}",
+    "here": "Ici",
+    "newCue": "Repère",
+    "addCue": "Ajouter un repère à la position d'écoute",
+    "rekordboxHint": "Ces repères partent vers Rekordbox avec l'export XML (Réglages › Rekordbox).",
+    "cueNames": {
+      "start": "Début",
+      "drop": "Drop",
+      "break": "Break",
+      "outro": "Outro",
+      "intro": "Intro",
+      "build": "Montée",
+      "main": "Corps"
+    }
   }
 }

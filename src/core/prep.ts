@@ -29,6 +29,8 @@ export interface Structure {
   durationMs: number;
   timbre: number[];
   confidence: number;
+  /** Modifiée à la main (outil Structure) : jamais remplacée par une analyse. */
+  edited?: boolean;
 }
 
 export interface Similar {
@@ -361,3 +363,58 @@ export const SECTION_COLORS: Record<Section["kind"], string> = {
   outro: "var(--section-outro)",
   main: "var(--section-intro)",
 };
+
+// ---------- Suppression du silence ----------
+
+export interface SilenceDetection {
+  durationMs: number;
+  leadMs: number;
+  tailMs: number;
+  keepStartMs: number;
+  keepEndMs: number;
+  peaks: number[];
+  format: string;
+  unsupported: string | null;
+  nothing: boolean;
+  inRekordbox: boolean;
+}
+
+export interface SilenceApplied {
+  trackId: number;
+  fileName: string;
+  removedMs: number;
+  quarantined: boolean;
+}
+
+export const SILENCE_DEFAULT_DB = -50;
+
+export async function silenceDetect(id: number, thresholdDb: number): Promise<SilenceDetection> {
+  if (!inTauri) {
+    const peaks = Array.from({ length: 600 }, (_, i) => (i < 30 || i > 570 ? 0.002 : 0.3 + 0.5 * Math.abs(Math.sin(i / 17))));
+    return { durationMs: 240000, leadMs: 12000, tailMs: 11000, keepStartMs: 11990, keepEndMs: 229010, peaks, format: "mp3", unsupported: null, nothing: false, inRekordbox: false };
+  }
+  return invoke<SilenceDetection>("silence_detect", { id, thresholdDb });
+}
+
+/** Écoute l'original (`after` faux) ou le résultat (`after` vrai) à partir de `fromMs`. */
+export async function silenceListen(id: number, thresholdDb: number, after: boolean, fromMs: number): Promise<void> {
+  if (!inTauri) return;
+  return invoke("silence_listen", { id, thresholdDb, after, fromMs });
+}
+
+export async function silenceApply(id: number, thresholdDb: number, keepOriginal: boolean, label: string): Promise<SilenceApplied> {
+  if (!inTauri) return { trackId: id, fileName: "demo.mp3", removedMs: 23000, quarantined: !keepOriginal };
+  return invoke<SilenceApplied>("silence_apply", { id, thresholdDb, keepOriginal, label });
+}
+
+// ---------- Structure modifiée à la main ----------
+
+export async function structureSave(id: number, structure: Structure): Promise<Structure> {
+  if (!inTauri) return { ...structure, edited: true };
+  return invoke<Structure>("structure_save", { id, structure });
+}
+
+export async function structureReset(id: number): Promise<Structure> {
+  if (!inTauri) throw new Error("demo");
+  return invoke<Structure>("structure_reset", { id });
+}

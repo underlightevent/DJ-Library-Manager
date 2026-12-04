@@ -36,6 +36,7 @@ import { MoveDialog, NameDialog } from "./components/FolderDialogs";
 import { Onboarding } from "./components/Onboarding";
 import { ReviewView, ManualSearchPanel } from "./components/ReviewView";
 import { BusyIndicator } from "./components/BusyIndicator";
+import { DjEditView, SilenceView, StructureView } from "./components/ToolViews";
 import { InboxView } from "./components/InboxView";
 import { CropEditor } from "./components/CropEditor";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
@@ -65,7 +66,7 @@ import { Toast, useToast } from "./components/Toast";
 import { DuplicatesView } from "./components/DuplicatesView";
 import { QuarantineView } from "./components/QuarantineView";
 import { HealthView } from "./components/HealthView";
-import { duplicatesCount, quarantineTracks } from "./core/quality";
+import { analyzeQualityAndStructure, duplicatesCount, quarantineTracks } from "./core/quality";
 import { watchPreview, wishlistCount, type WatchItem } from "./core/watch";
 import { WatchView } from "./components/WatchView";
 import { PlaylistsView } from "./components/PlaylistsView";
@@ -665,6 +666,17 @@ export default function App() {
     { id: "tags", label: t("actions.tags"), disabled: selection.size === 0, run: () => setTagsRows(selectedRows) },
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
+    {
+      id: "analyze-qs",
+      label: t("actions.analyzeQS"),
+      disabled: selection.size === 0,
+      run: () => {
+        const ids = [...selection];
+        void analyzeQualityAndStructure(ids)
+          .then((started) => toast.show(started ? t("analysis.started", { count: ids.length }) : t("analysis.already")))
+          .catch((e) => toast.show(String(e), undefined, "error"));
+      },
+    },
     { id: "languages", label: t("actions.languages"), disabled: selection.size === 0, run: () => setLanguagesIds([...selection]) },
     { id: "import-playlist", label: t("actions.importPlaylist"), run: () => setImportUrl("") },
     { id: "tour", label: t("help.tour.again"), run: () => setTour(splitOn && view === "library" ? "split" : view) },
@@ -1304,7 +1316,7 @@ export default function App() {
           ) : view === "folders" ? (
             <FoldersView roots={lib.roots} onAddFolder={() => void addFolder()} onChanged={() => void lib.refresh()} onToast={toast.show} />
           ) : view === "review" ? (
-            <ReviewView onDone={(r) => reportDone(r, "edit.saved")} />
+            <ReviewView onDone={(r) => reportDone(r, "edit.saved")} playingId={player.trackId} playing={player.playing} onPlay={(id) => void playTrack(id)} onToggle={togglePlay} />
           ) : view === "duplicates" ? (
             <DuplicatesView
               playingId={player.trackId}
@@ -1364,6 +1376,12 @@ export default function App() {
               onSettingChange={changeSetting}
               keyNotation={keyNotation}
             />
+          ) : view === "djedit" ? (
+            <DjEditView selection={selectedIdList} onToast={toast.show} onCreated={(tid) => selectCreated([tid])} />
+          ) : view === "silence" ? (
+            <SilenceView selection={selectedIdList} player={player} onToast={toast.show} onOpenTrack={(id) => { setView("library"); selectCreated([id]); }} />
+          ) : view === "structure" ? (
+            <StructureView selection={selectedIdList} player={player} onToast={toast.show} />
           ) : view === "remaster" ? (
             <RemasterView
               selection={selectedIdList}
@@ -1606,6 +1624,7 @@ export default function App() {
             "sep",
             ...["playlist-add", "tags", "usb", "reveal"].map((id) => moreActions.find((a) => a.id === id)!),
             "sep",
+            moreActions.find((a) => a.id === "analyze-qs")!,
             ...["similar", "transition", "remaster", "djedit", "stems"].map((id) => moreActions.find((a) => a.id === id)!),
             "sep",
             { ...moreActions.find((a) => a.id === "quarantine")!, danger: true },

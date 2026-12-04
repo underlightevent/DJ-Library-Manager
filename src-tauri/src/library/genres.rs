@@ -569,3 +569,97 @@ mod tree_tests {
         assert_eq!(t.get("Goa Trance").map(String::as_str), Some("Psytrance"));
     }
 }
+
+// ---------- Genre le plus proche du catalogue ----------
+
+/// Genre du catalogue le plus proche d'un genre venu d'ailleurs (recherche en ligne, saisie) :
+/// 1. même nom (sans majuscules, accents ni ponctuation : « Drum & Bass » = « drum and bass ») ;
+/// 2. un parent dans l'arborescence du catalogue ou dans la taxonomie de départ
+///    (« Afro House » → « House ») ;
+/// 3. un genre du catalogue contenu dans le nom, mot entier, le plus long (« Melodic Techno
+///    Peak » → « Melodic Techno ») ;
+/// 4. sinon des mots en commun (au moins la moitié).
+/// `None` si rien n'est assez proche : le genre n'est alors jamais écrit.
+pub fn nearest_in(catalog: &[String], tree: &BTreeMap<String, String>, tax: &HashMap<String, String>, input: &str) -> Option<String> {
+    let key = |s: &str| fold(&s.replace('&', " and ").replace(['\'', '’'], " ")).replace(" n ", " and ");
+    let k = key(input);
+    if k.is_empty() || catalog.is_empty() {
+        return None;
+    }
+    let in_cat = |name: &str| {
+        let kn = key(name);
+        catalog.iter().find(|c| key(c) == kn).cloned()
+    };
+    if let Some(c) = in_cat(input) {
+        return Some(c);
+    }
+    // Parents : d'abord l'arborescence de l'utilisateur, puis la taxonomie de départ.
+    let tax_k: HashMap<String, &String> = tax.iter().map(|(g, p)| (key(g), p)).collect();
+    let tree_k: HashMap<String, &String> = tree.iter().map(|(g, p)| (key(g), p)).collect();
+    let mut cur = k.clone();
+    for _ in 0..6 {
+        let Some(p) = tree_k.get(&cur).or_else(|| tax_k.get(&cur)) else { break };
+        if let Some(c) = in_cat(p) {
+            return Some(c);
+        }
+        cur = key(p);
+    }
+    // Genre du catalogue contenu dans le nom (mots entiers), le plus long.
+    let padded = format!(" {k} ");
+    if let Some(c) = catalog.iter().filter(|c| padded.contains(&format!(" {} ", key(c)))).max_by_key(|c| key(c).len()) {
+        return Some(c.clone());
+    }
+    // Mots en commun.
+    let words: HashSet<&str> = k.split(' ').filter(|w| w.len() > 2 && *w != "and" && *w != "music").collect();
+    if words.is_empty() {
+        return None;
+    }
+    catalog
+        .iter()
+        .filter_map(|c| {
+            let kc = key(c);
+            let cw: HashSet<&str> = kc.split(' ').filter(|w| w.len() > 2 && *w != "and" && *w != "music").collect();
+            let common = words.intersection(&cw).count();
+            let union = words.union(&cw).count().max(1);
+            (common * 2 >= union && common > 0).then_some((common * 1000 / union, std::cmp::Reverse(kc.len()), c.clone()))
+        })
+        .max()
+        .map(|(_, _, c)| c)
+}
+
+/// Genre le plus proche dans le catalogue de la base (voir `nearest_in`).
+pub fn nearest(conn: &Connection, data_dir: Option<&Path>, input: &str) -> Option<String> {
+    let catalog: Vec<String> = list(conn).ok()?.into_iter().map(|g| g.name).collect();
+    nearest_in(&catalog, &tree(conn), &taxonomy(data_dir), input)
+}
+
+#[tauri::command]
+pub async fn genre_nearest(state: State<'_, AppState>, input: String) -> Result<Option<String>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || Ok(nearest(&db::open_worker(lib.db_path())?, data_dir_of(&lib).as_deref(), &input))).await
+}
+
+#[cfg(test)]
+mod nearest_tests {
+    use super::*;
+
+    #[test]
+    fn genre_le_plus_proche_du_catalogue() {
+        let cat: Vec<String> = ["House", "Melodic Techno", "Techno", "Drum & Bass", "Hip-Hop", "Trance"].iter().map(|s| s.to_string()).collect();
+        let tax = taxonomy(None);
+        let tree = BTreeMap::new();
+        let n = |s: &str| nearest_in(&cat, &tree, &tax, s);
+        assert_eq!(n("house").as_deref(), Some("House"));
+        assert_eq!(n("Drum and Bass").as_deref(), Some("Drum & Bass"));
+        assert_eq!(n("Drum'n'Bass").as_deref(), Some("Drum & Bass"));
+        assert_eq!(n("Hip Hop").as_deref(), Some("Hip-Hop"));
+        assert_eq!(n("Afro House").as_deref(), Some("House"), "parent de la taxonomie");
+        assert_eq!(n("Melodic Techno Peak Time").as_deref(), Some("Melodic Techno"), "le plus long contenu");
+        assert_eq!(n("Classical"), None, "rien de proche : jamais écrit");
+        assert_eq!(nearest_in(&[], &tree, &tax, "House"), None, "catalogue vide");
+        // L'arborescence de l'utilisateur passe avant la taxonomie.
+        let mut t = BTreeMap::new();
+        t.insert("Afro House".to_string(), "Trance".to_string());
+        assert_eq!(nearest_in(&cat, &t, &tax, "Afro House").as_deref(), Some("Trance"));
+    }
+}
