@@ -1390,7 +1390,7 @@ export default function App() {
               onTogglePlay={togglePlay}
             />
           ) : view === "quarantine" ? (
-            <QuarantineView onDone={reportDone} />
+            <QuarantineView onDone={reportDone} onToast={toast.show} />
           ) : view === "health" ? (
             <HealthView
               onOpen={(key) => {

@@ -308,10 +308,11 @@
     "working": "Working…",
     "cancelShort": "Cancel",
     "more": "and {{count}} more task(s)",
-    "overlayHint": "You can keep using the app.",
+    "overlayHint": "You can keep using the app. “Minimize” moves it to the bottom right: one click shows it again.",
     "minimize": "Minimize",
     "overlaySetting": "Show task progress in the middle of the screen",
-    "update": "Downloading the update"
+    "update": "Downloading the update",
+    "showOverlay": "Show progress again"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -1625,7 +1626,7 @@
     "batchStarted_one": "Remaster of {{count}} track started in the background.",
     "batchStarted_other": "Remaster of {{count}} tracks started in the background.",
     "batchRunning": "A batch remaster is already running.",
-    "exportHint": "The original is never modified: a new “… (Remaster).wav” file (24-bit) is created next to it, with tags and cover, the version extended with “Remaster”, and added to the library.",
+    "exportHint": "The original is never changed: a new “… (Remaster)” file is created next to it in the chosen format (WAV, AIFF or FLAC, 24-bit, lossless), with tags and artwork, the version completed with “Remaster”, and added to the library. AIFF and FLAC are checked: their sound is bit-identical to the WAV.",
     "limits": "What Remaster can do: loudness, low / high balance, density, stereo image. What it cannot do: bring back the highs lost in a low-quality MP3. Always compare before / after.",
     "builtinPresets": "Built-in presets (track analysis)",
     "myPresets": "My presets",
@@ -1699,7 +1700,15 @@
       "peak": "Bell",
       "highShelf": "High shelf"
     },
-    "detailsTitle": "Detailed comparison (difference, stereo, table)"
+    "detailsTitle": "Detailed comparison (difference, stereo, table)",
+    "format": "Format",
+    "formats": {
+      "wav": "WAV 24-bit",
+      "aiff": "AIFF 24-bit (artwork read by Rekordbox)",
+      "flac": "FLAC 24-bit (lossless, smaller)",
+      "mp3": "MP3 (not available yet)"
+    },
+    "exportAs": "Export as {{format}}"
   },
   "prep": {
     "structure": "Structure",
@@ -3538,5 +3547,21 @@
     "onlyFirst": "{{count}} files opened: only the first one plays.",
     "error": "This file could not be played.",
     "fileLabel": "file outside the library"
+  },
+  "missing": {
+    "title_one": "Missing file ({{count}})",
+    "title_other": "Missing files ({{count}})",
+    "intro": "These files were deleted or moved outside the app: they are no longer shown in the library. “Find in a folder…” reattaches them if they were moved; “Remove from library” deletes their entry (there is no file left to protect).",
+    "lastPlace": "Last known location",
+    "forgetAll": "Remove all from library",
+    "forgetSelected_one": "Remove {{count}} track from library",
+    "forgetSelected_other": "Remove {{count}} tracks from library",
+    "forgetTitle_one": "Remove {{count}} missing track?",
+    "forgetTitle_other": "Remove {{count}} missing tracks?",
+    "forgetText": "Their entry leaves the library (rating, locks, playlists and sets). No file is touched: they are already missing. If a file shows up again in a library folder, it will be added as a new track.",
+    "forgetButton_one": "Remove {{count}} track",
+    "forgetButton_other": "Remove {{count}} tracks",
+    "forgotten_one": "{{count}} missing track removed from the library.",
+    "forgotten_other": "{{count}} missing tracks removed from the library."
   }
 }

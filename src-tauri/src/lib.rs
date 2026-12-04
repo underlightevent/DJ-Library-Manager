@@ -1273,6 +1273,18 @@ async fn quarantine_list(state: State<'_, AppState>) -> Result<Vec<library::quar
 }
 
 #[tauri::command]
+async fn missing_list(state: State<'_, AppState>) -> Result<Vec<library::quarantine::MissingItem>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || lib.missing_list()).await
+}
+
+#[tauri::command]
+async fn missing_forget(state: State<'_, AppState>, ids: Vec<i64>) -> Result<usize, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || lib.missing_forget(&ids)).await
+}
+
+#[tauri::command]
 async fn quarantine_restore(state: State<'_, AppState>, ids: Vec<i64>) -> Result<EditReport, AppError> {
     let lib = state.library()?.clone();
     blocking(move || lib.quarantine_restore(&ids)).await
@@ -2175,13 +2187,14 @@ fn remaster_ab(bypass: bool) {
 
 /// Export du morceau traité dans un nouveau WAV (tâche suivie, annulable par Ctrl+Z).
 #[tauri::command]
-async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster::dsp::Settings) -> Result<remaster::engine::ExportResult, AppError> {
+async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster::dsp::Settings, format: Option<String>) -> Result<remaster::engine::ExportResult, AppError> {
     let lib = state.library()?.clone();
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
         let task = lib.tasks.start("tasks.remaster", None);
         let batch = history::begin_batch(&conn, "history.remaster", None)?;
-        let r = remaster::engine::export(&lib, &conn, id, &settings, batch, Some(&task));
+        let format = format.unwrap_or_else(|| "wav".into());
+        let r = remaster::engine::export_as(&lib, &conn, id, &settings, &format, batch, Some(&task));
         match &r {
             Ok(_) => task.finish(),
             Err(e) => task.fail(e.to_string()),
@@ -2198,7 +2211,8 @@ async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster
 
 /// Remaster en lot (préréglage appliqué à chaque morceau), en tâche de fond.
 #[tauri::command]
-async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: String, settings: Option<remaster::dsp::Settings>) -> Result<bool, AppError> {
+async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: String, settings: Option<remaster::dsp::Settings>, format: Option<String>) -> Result<bool, AppError> {
+    let format = format.unwrap_or_else(|| "wav".into());
     use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
     if REMASTER_RUNNING.swap(true, Ordering::SeqCst) {
@@ -2224,7 +2238,7 @@ async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: Strin
                             remaster::engine::auto_settings(&m, &preset)
                         }
                     };
-                    remaster::engine::export(&lib, &conn, *id, &s, batch, Some(&task))?;
+                    remaster::engine::export_as(&lib, &conn, *id, &s, &format, batch, Some(&task))?;
                     Ok(())
                 })();
                 if let Err(e) = one {
@@ -2516,6 +2530,8 @@ pub fn run() {
             quarantine_tracks,
             quarantine_list,
             quarantine_restore,
+            missing_list,
+            missing_forget,
             quarantine_summary,
             quarantine_empty,
             quality_analyze,

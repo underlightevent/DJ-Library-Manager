@@ -170,13 +170,17 @@ export function remasterAb(bypass: boolean) {
   void invoke("remaster_ab", { bypass });
 }
 
-export async function remasterExport(id: number, settings: RemasterSettings): Promise<ExportResult> {
-  if (!inTauri) return { trackId: 999, fileName: "Morceau (Remaster).wav", lufs: settings.targetLufs ?? -12, peakDb: settings.ceilingDb };
-  return invoke<ExportResult>("remaster_export", { id, settings });
+/** Formats d'export du Remaster (MP3 : pas d'encodeur à licence permissive pour l'instant). */
+export type ExportFormat = "wav" | "aiff" | "flac";
+export const EXPORT_FORMATS: ExportFormat[] = ["wav", "aiff", "flac"];
+
+export async function remasterExport(id: number, settings: RemasterSettings, format: ExportFormat = "wav"): Promise<ExportResult> {
+  if (!inTauri) return { trackId: 999, fileName: `Morceau (Remaster).${format}`, lufs: settings.targetLufs ?? -12, peakDb: settings.ceilingDb };
+  return invoke<ExportResult>("remaster_export", { id, settings, format });
 }
 
 /** `settings` : préréglage de l'utilisateur (appliqué tel quel, sans analyse). */
-export async function remasterBatch(ids: number[], preset: string, settings: RemasterSettings | null = null): Promise<boolean> {
+export async function remasterBatch(ids: number[], preset: string, settings: RemasterSettings | null = null, format: ExportFormat = "wav"): Promise<boolean> {
   if (!inTauri) return true;
-  return invoke<boolean>("remaster_batch", { ids, preset, settings });
+  return invoke<boolean>("remaster_batch", { ids, preset, settings, format });
 }

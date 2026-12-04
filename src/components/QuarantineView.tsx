@@ -1,18 +1,170 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Info, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
-import { onEvent } from "../core/library";
+import { FolderSearch, Info, RotateCcw, ShieldAlert, Trash2, Unlink } from "lucide-react";
+import { onEvent, pickFolder } from "../core/library";
 import type { EditReport } from "../core/edit";
-import { quarantineEmpty, quarantineList, quarantineRestore, quarantineSummary, type QuarantineItem, type QuarantineSummary } from "../core/quality";
+import {
+  missingForget,
+  missingList,
+  quarantineEmpty,
+  quarantineList,
+  quarantineRestore,
+  quarantineSummary,
+  relocateApply,
+  relocatePreview,
+  type MissingItem,
+  type QuarantineItem,
+  type QuarantineSummary,
+  type Relocation,
+} from "../core/quality";
 import { formatSize } from "../core/format";
 import { Modal } from "./Modal";
 
 interface Props {
   onDone: (r: EditReport, key: string) => void;
+  onToast: (text: string, action?: { label: string; run: () => void }, kind?: "error") => void;
+}
+
+/**
+ * Fichiers introuvables (supprimés ou déplacés hors de l'application) : ils ne sont plus montrés
+ * dans la bibliothèque. Ici : les retrouver dans un dossier, ou retirer leur fiche.
+ */
+function MissingSection({ onToast }: { onToast: Props["onToast"] }) {
+  const { t } = useTranslation();
+  const [items, setItems] = useState<MissingItem[]>([]);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [forget, setForget] = useState<number[] | null>(null);
+  const [relocate, setRelocate] = useState<Relocation[] | null>(null);
+  const load = useCallback(async () => {
+    const list = await missingList();
+    setItems(list);
+    setSelected((s) => new Set([...s].filter((id) => list.some((i) => i.id === id))));
+  }, []);
+  useEffect(() => {
+    void load();
+    return onEvent("library:changed", () => void load());
+  }, [load]);
+  if (!items.length) return null;
+  const ids = [...selected];
+  const find = async () => {
+    const dir = await pickFolder(t("health.relocatePick"));
+    if (!dir) return;
+    const found = await relocatePreview(dir);
+    if (found.length === 0) return onToast(t("health.relocateNone"));
+    setRelocate(found);
+  };
+  return (
+    <section className="missing-section">
+      <h2>{t("missing.title", { count: items.length })}</h2>
+      <p className="hint small">{t("missing.intro")}</p>
+      <div className="folder-actions">
+        <button className="btn" onClick={() => void find()}>
+          <FolderSearch size={16} aria-hidden /> {t("health.fix.relocate")}
+        </button>
+        <span className="spacer" />
+        <button className="btn btn-danger" onClick={() => setForget(ids.length ? ids : items.map((i) => i.id))}>
+          <Unlink size={16} aria-hidden /> {ids.length ? t("missing.forgetSelected", { count: ids.length }) : t("missing.forgetAll")}
+        </button>
+      </div>
+      <table className="plain-table">
+        <thead>
+          <tr>
+            <th>
+              <input
+                type="checkbox"
+                aria-label={t("common.selectAll")}
+                checked={selected.size === items.length}
+                onChange={(e) => setSelected(new Set(e.target.checked ? items.map((i) => i.id) : []))}
+              />
+            </th>
+            <th>{t("quarantine.file")}</th>
+            <th>{t("missing.lastPlace")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((it) => (
+            <tr key={it.id}>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={it.fileName}
+                  checked={selected.has(it.id)}
+                  onChange={(e) => {
+                    const s = new Set(selected);
+                    if (e.target.checked) s.add(it.id);
+                    else s.delete(it.id);
+                    setSelected(s);
+                  }}
+                />
+              </td>
+              <td>
+                <div>{it.title ? `${it.artists ?? ""} – ${it.title}` : it.fileName}</div>
+                <div className="muted small">{it.fileName}</div>
+              </td>
+              <td className="dup-path" title={it.relPath}>{it.volumeLabel} · {it.relPath}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {forget && (
+        <Modal
+          title={t("missing.forgetTitle", { count: forget.length })}
+          onClose={() => setForget(null)}
+          footer={
+            <>
+              <button className="btn" onClick={() => setForget(null)}>{t("common.cancel")}</button>
+              <button
+                className="btn btn-danger"
+                onClick={async () => {
+                  const n = await missingForget(forget);
+                  setForget(null);
+                  onToast(t("missing.forgotten", { count: n }));
+                  await load();
+                }}
+              >
+                <Unlink size={16} aria-hidden /> {t("missing.forgetButton", { count: forget.length })}
+              </button>
+            </>
+          }
+        >
+          <p>{t("missing.forgetText")}</p>
+        </Modal>
+      )}
+      {relocate && (
+        <Modal
+          title={t("health.relocateTitle", { count: relocate.length })}
+          onClose={() => setRelocate(null)}
+          footer={
+            <>
+              <button className="btn" onClick={() => setRelocate(null)}>{t("common.cancel")}</button>
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  const n = await relocateApply(relocate);
+                  setRelocate(null);
+                  onToast(t("health.relocated", { count: n }));
+                  await load();
+                }}
+              >
+                {t("health.relocateConfirm", { count: relocate.length })}
+              </button>
+            </>
+          }
+        >
+          <p className="hint small">{t("health.relocateHint")}</p>
+          <ul className="small">
+            {relocate.slice(0, 50).map((r) => (
+              <li key={r.trackId}>{r.newPath}</li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </section>
+  );
 }
 
 /** Écran Quarantaine : fichiers écartés, restauration en un clic, envoi à la corbeille après confirmation. */
-export function QuarantineView({ onDone }: Props) {
+export function QuarantineView({ onDone, onToast }: Props) {
   const { t, i18n } = useTranslation();
   const [items, setItems] = useState<QuarantineItem[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -130,6 +282,8 @@ export function QuarantineView({ onDone }: Props) {
           </tbody>
         </table>
       )}
+
+      <MissingSection onToast={onToast} />
 
       {confirm && (
         <Modal

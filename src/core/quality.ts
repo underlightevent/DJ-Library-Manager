@@ -265,6 +265,35 @@ export async function quarantineTracks(ids: number[]): Promise<EditReport> {
   return invoke<EditReport>("quarantine_tracks", { ids });
 }
 
+/** Morceau dont le fichier est introuvable (écran Quarantaine). */
+export interface MissingItem {
+  id: number;
+  fileName: string;
+  title: string | null;
+  artists: string | null;
+  relPath: string;
+  volumeLabel: string;
+}
+
+let previewMissing: MissingItem[] = [
+  { id: 8, fileName: "Artiste H - Disparu (Original Mix).mp3", title: "Disparu", artists: "Artiste H", relPath: "Musique/House/Artiste H - Disparu (Original Mix).mp3", volumeLabel: "MUSICS" },
+];
+
+export async function missingList(): Promise<MissingItem[]> {
+  if (!inTauri) return previewMissing;
+  return invoke<MissingItem[]>("missing_list");
+}
+
+/** Retire de la bibliothèque des morceaux introuvables (seule la fiche ; il n'y a plus de fichier). */
+export async function missingForget(ids: number[]): Promise<number> {
+  if (!inTauri) {
+    const before = previewMissing.length;
+    previewMissing = previewMissing.filter((m) => !ids.includes(m.id));
+    return before - previewMissing.length;
+  }
+  return invoke<number>("missing_forget", { ids });
+}
+
 export async function quarantineList(): Promise<QuarantineItem[]> {
   if (!inTauri) return previewQuarantine;
   return invoke<QuarantineItem[]>("quarantine_list");

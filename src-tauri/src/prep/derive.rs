@@ -22,22 +22,26 @@ pub struct Derived {
     pub path: PathBuf,
 }
 
-/// Nom libre « … (Libellé).wav » à côté de l'original.
-fn target_rel(mount: &Path, rel: &str, label: &str) -> String {
+/// Nom libre « … (Libellé).<ext> » à côté de l'original.
+fn target_rel(mount: &Path, rel: &str, label: &str, ext: &str) -> String {
     let (dir, file) = rel.rsplit_once('/').map(|(d, f)| (format!("{d}/"), f)).unwrap_or((String::new(), rel));
     let stem = Path::new(file).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let base = format!("{dir}{stem} ({label}).wav");
+    let base = format!("{dir}{stem} ({label}).{ext}");
     if !volumes::join_rel(mount, &base).exists() {
         return base;
     }
     for n in 2..1000 {
-        let c = format!("{dir}{stem} ({label} {n}).wav");
+        let c = format!("{dir}{stem} ({label} {n}).{ext}");
         if !volumes::join_rel(mount, &c).exists() {
             return c;
         }
     }
-    format!("{dir}{stem} ({label} {}).wav", std::process::id())
+    format!("{dir}{stem} ({label} {}).{ext}", std::process::id())
 }
+
+/// Formats du nouveau fichier : « wav » (rendu direct), « aiff » ou « flac » (recopie exacte
+/// du WAV rendu, vérifiée échantillon par échantillon).
+pub const FORMATS: [&str; 3] = ["wav", "aiff", "flac"];
 
 /// Version écrite dans le nouveau fichier : celle de l'original complétée de `word`.
 pub fn derived_version(orig: Option<&str>, word: &str) -> String {
@@ -61,19 +65,49 @@ pub fn derive<T>(
     bpm: Option<f64>,
     render: impl FnOnce(&Path, &Path) -> Result<T, String>,
 ) -> Result<(Derived, T), AppError> {
+    derive_as(lib, conn, id, label, reason, batch, bpm, "wav", render)
+}
+
+/// Comme [`derive`], dans le format `format` (voir [`FORMATS`]).
+#[allow(clippy::too_many_arguments)]
+pub fn derive_as<T>(
+    lib: &Library,
+    conn: &Connection,
+    id: i64,
+    label: &str,
+    reason: &str,
+    batch: i64,
+    bpm: Option<f64>,
+    format: &str,
+    render: impl FnOnce(&Path, &Path) -> Result<T, String>,
+) -> Result<(Derived, T), AppError> {
+    if !FORMATS.contains(&format) {
+        return Err(AppError::InvalidSetting(format!("format d'export inconnu : {format}")));
+    }
     let (vol, root_id, rel): (i64, Option<i64>, String) =
         conn.query_row("SELECT volume_id, root_id, rel_path FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
     let mount = lib.mounts().get(&vol).cloned().ok_or(AppError::Offline)?;
     let src = volumes::join_rel(&mount, &rel);
-    let new_rel = target_rel(&mount, &rel, label);
+    let new_rel = target_rel(&mount, &rel, label, format);
     let dst = volumes::join_rel(&mount, &new_rel);
-    let tmp: PathBuf = dst.with_file_name(format!(".djlm-{reason}-{id}-{}.wav", std::process::id()));
+    let tmp: PathBuf = dst.with_file_name(format!(".djlm-{reason}-{id}-{}.{format}", std::process::id()));
+    let tmp_wav: PathBuf = dst.with_file_name(format!(".djlm-{reason}-{id}-{}-rendu.wav", std::process::id()));
     let io = |e: String| AppError::Io(std::io::Error::other(e));
     let cleanup = |e: AppError| {
         let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(&tmp_wav);
         e
     };
-    let out = render(&src, &tmp).map_err(|e| cleanup(io(e)))?;
+    let out = if format == "wav" {
+        render(&src, &tmp).map_err(|e| cleanup(io(e)))?
+    } else {
+        // Rendu en WAV, puis recopie exacte dans le format voulu (vérifiée), puis le WAV
+        // intermédiaire est effacé (c'est un fichier temporaire de l'application).
+        let out = render(&src, &tmp_wav).map_err(|e| cleanup(io(e)))?;
+        crate::convert::transcode_exact(&tmp_wav, &tmp, format).map_err(|e| cleanup(io(e)))?;
+        let _ = std::fs::remove_file(&tmp_wav);
+        out
+    };
 
     // Tags et pochette de l'original ; version complétée.
     let exceptions = index::artist_exceptions(conn).unwrap_or_default();

@@ -217,7 +217,10 @@ pub fn conditions(conn: &Connection, q: &Query, skip: &str) -> Result<Cond, AppE
             args.push(s.to_string().into());
         }
         // Les morceaux en quarantaine n'apparaissent que dans l'écran Quarantaine.
-        None => wheres.push("t.status != 'quarantined'".into()),
+        // Les fichiers introuvables non plus (écran Quarantaine › Fichiers introuvables),
+        // sauf pour le compteur « fichiers manquants » de la Santé.
+        None if q.health.as_deref() == Some("missing") => wheres.push("t.status != 'quarantined'".into()),
+        None => wheres.push("t.status NOT IN ('quarantined', 'missing')".into()),
     }
     if let Some(root) = q.root_id {
         wheres.push("t.root_id = ?".into());

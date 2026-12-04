@@ -48,6 +48,18 @@ pub struct QuarantineItem {
     pub path: Option<String>,
 }
 
+/// Morceau dont le fichier est introuvable (supprimé ou déplacé hors de l'application).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissingItem {
+    pub id: i64,
+    pub file_name: String,
+    pub title: Option<String>,
+    pub artists: Option<String>,
+    pub rel_path: String,
+    pub volume_label: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuarantineSummary {
@@ -228,6 +240,37 @@ impl Library {
         self.apply_quarantine_state(conn, id, &state)
     }
 
+/// Fichiers introuvables : retirés de la bibliothèque à l'écran, montrés dans la Quarantaine.
+    pub fn missing_list(&self) -> Result<Vec<MissingItem>, AppError> {
+        let conn = crate::db::open_worker(self.db_path())?;
+        let mut st = conn.prepare(
+            "SELECT t.id, t.file_name, t.title, t.artists, t.rel_path, v.label
+             FROM tracks t JOIN volumes v ON v.id = t.volume_id
+             WHERE t.status = 'missing' ORDER BY t.rel_path COLLATE NOCASE, t.id",
+        )?;
+        let rows = st
+            .query_map([], |r| {
+                Ok(MissingItem { id: r.get(0)?, file_name: r.get(1)?, title: r.get(2)?, artists: r.get(3)?, rel_path: r.get(4)?, volume_label: r.get(5)? })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Retire de la bibliothèque des morceaux dont le fichier est introuvable : seule leur fiche
+    /// est effacée (il n'y a plus de fichier). Un morceau qui n'est pas « introuvable » n'est
+    /// jamais touché.
+    pub fn missing_forget(&self, ids: &[i64]) -> Result<usize, AppError> {
+        let conn = crate::db::open_worker(self.db_path())?;
+        let mut n = 0;
+        for id in ids {
+            n += conn.execute("DELETE FROM tracks WHERE id = ?1 AND status = 'missing'", [id])?;
+        }
+        if n > 0 {
+            self.notify_changed(true);
+        }
+        Ok(n)
+    }
+
     pub fn quarantine_list(&self) -> Result<Vec<QuarantineItem>, AppError> {
         let conn = crate::db::open_worker(self.db_path())?;
         let mounts = self.mounts();
@@ -363,6 +406,37 @@ impl Library {
 mod tests {
     use crate::library::edit::tests_support::library_on;
     use crate::testdata;
+
+    #[test]
+    fn fichiers_introuvables_caches_puis_retires() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(&music).unwrap();
+        let gone = testdata::write(&music, "a.wav", &testdata::wav_bytes(1));
+        let kept = testdata::write(&music, "b.flac", &testdata::flac_bytes(2));
+        let (lib, ids) = library_on(&dir, &music);
+        assert_eq!(ids.len(), 2);
+        // Le fichier disparaît hors de l'application, puis nouvelle indexation.
+        std::fs::remove_file(&gone).unwrap();
+        let root = crate::library::index::roots(&crate::db::open_worker(lib.db_path()).unwrap()).unwrap().remove(0);
+        let mut c = crate::db::open_worker(lib.db_path()).unwrap();
+        crate::library::index::scan_root(&mut c, &root, &lib.mounts()[&root.volume_id], &[], None, &|| {}).unwrap();
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        // Plus visible dans la bibliothèque, mais listé dans les introuvables.
+        let visible = crate::library::query::ids(&conn, &Default::default()).unwrap();
+        assert_eq!(visible.len(), 1);
+        let missing = lib.missing_list().unwrap();
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing[0].file_name, "a.wav");
+        // Toujours compté dans la Santé de la bibliothèque.
+        let q = crate::library::query::Query { health: Some("missing".into()), ..Default::default() };
+        assert_eq!(crate::library::query::ids(&conn, &q).unwrap().len(), 1);
+        // Retrait : seule la fiche introuvable part ; un morceau présent n'est jamais retiré.
+        assert_eq!(lib.missing_forget(&[missing[0].id, visible[0]]).unwrap(), 1);
+        assert!(lib.missing_list().unwrap().is_empty());
+        assert_eq!(crate::library::query::ids(&conn, &Default::default()).unwrap(), visible);
+        assert!(kept.exists());
+    }
 
     #[test]
     fn quarantaine_puis_restauration_identique() {

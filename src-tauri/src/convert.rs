@@ -235,7 +235,7 @@ fn lossless(format: &str, codec: Option<&str>) -> bool {
 
 /// Écrit l'audio décodé de `src` en PCM entier (`bits` : 16 ou 24) dans un AIFF ou un WAV
 /// sans tags (ils sont écrits ensuite). Renvoie le nombre de trames.
-fn write_decoded(src: &Path, dst: &Path, aiff: bool, bits: u16) -> Result<u64, String> {
+pub(crate) fn write_decoded(src: &Path, dst: &Path, aiff: bool, bits: u16) -> Result<u64, String> {
     let mut dec = crate::audio::decode::Decoder::open(src)?;
     let (ch, rate) = (dec.channels.max(1), dec.sample_rate);
     let bytes = (bits / 8) as usize;
@@ -304,6 +304,87 @@ fn write_decoded(src: &Path, dst: &Path, aiff: bool, bits: u16) -> Result<u64, S
     file.write_all(&h).map_err(io)?;
     file.sync_all().map_err(io)?;
     Ok(frames)
+}
+
+/// Source du codeur FLAC : l'audio décodé, lu au fil de l'eau (pas tout en mémoire).
+struct DecodedSource {
+    dec: crate::audio::decode::Decoder,
+    bits: u16,
+    buf: Vec<f32>,
+    queue: std::collections::VecDeque<i32>,
+    done: bool,
+    error: Option<String>,
+}
+
+impl flacenc::source::Source for DecodedSource {
+    fn channels(&self) -> usize {
+        self.dec.channels.max(1) as usize
+    }
+    fn bits_per_sample(&self) -> usize {
+        self.bits as usize
+    }
+    fn sample_rate(&self) -> usize {
+        self.dec.sample_rate as usize
+    }
+    fn read_samples<F: flacenc::source::Fill>(&mut self, block_size: usize, dest: &mut F) -> Result<usize, flacenc::error::SourceError> {
+        let ch = self.channels();
+        let want = block_size * ch;
+        let scale = (1i64 << (self.bits - 1)) as f64;
+        while self.queue.len() < want && !self.done {
+            match self.dec.next_block(&mut self.buf) {
+                Ok(true) => self.queue.extend(self.buf.iter().map(|x| (*x as f64 * scale).round().clamp(-scale, scale - 1.0) as i32)),
+                Ok(false) => self.done = true,
+                Err(e) => {
+                    self.error = Some(e);
+                    self.done = true;
+                }
+            }
+        }
+        let n = self.queue.len().min(want);
+        let n = n - n % ch;
+        let block: Vec<i32> = self.queue.drain(..n).collect();
+        dest.fill_interleaved(&block)?;
+        Ok(n / ch)
+    }
+}
+
+/// Écrit l'audio décodé de `src` en FLAC (`bits` : 16 ou 24), sans tags (écrits ensuite).
+/// Le FLAC est sans perte : le son décodé est identique au bit près à celui de `src`.
+pub(crate) fn write_flac(src: &Path, dst: &Path, bits: u16) -> Result<(), String> {
+    use flacenc::component::BitRepr;
+    use flacenc::error::Verify;
+    let dec = crate::audio::decode::Decoder::open(src)?;
+    let mut source = DecodedSource { dec, bits, buf: Vec::new(), queue: Default::default(), done: false, error: None };
+    let config = flacenc::config::Encoder::default().into_verified().map_err(|e| format!("{e:?}"))?;
+    let stream = flacenc::encode_with_fixed_block_size(&config, &mut source, config.block_size).map_err(|e| format!("{e:?}"))?;
+    if let Some(e) = source.error {
+        return Err(e);
+    }
+    let mut sink = flacenc::bitsink::ByteSink::new();
+    stream.write(&mut sink).map_err(|e| format!("{e:?}"))?;
+    let mut bytes = sink.as_slice().to_vec();
+    // STREAMINFO : la taille de bloc minimale ne compte pas le dernier bloc (plus court) ;
+    // flacenc l’y inclut, ce que le lecteur refuse. Taille minimale = taille maximale.
+    if bytes.len() > 12 && &bytes[0..4] == b"fLaC" {
+        let (lo, hi) = bytes.split_at_mut(10);
+        lo[8..10].copy_from_slice(&hi[0..2]);
+    }
+    let mut f = File::create(dst).map_err(|e| e.to_string())?;
+    f.write_all(&bytes).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())
+}
+
+/// Recopie un WAV entier 24 bits (export) dans le format voulu, sans perte : « aiff » ou
+/// « flac ». Le son des deux fichiers est ensuite comparé échantillon par échantillon.
+pub(crate) fn transcode_exact(wav: &Path, dst: &Path, format: &str) -> Result<(), String> {
+    match format {
+        "aiff" => {
+            write_decoded(wav, dst, true, 24)?;
+        }
+        "flac" => write_flac(wav, dst, 24)?,
+        other => return Err(format!("format d'export inconnu : {other}")),
+    }
+    same_decoded_audio(wav, dst).map(|_| ())
 }
 
 /// Compare l'audio décodé à un pas de quantification près (passage à une profondeur plus faible).
@@ -666,3 +747,4 @@ mod tests {
         assert_eq!(wav_pcm(&p).err().as_deref(), Some("float"));
     }
 }
+

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.34 — Remaster en AIFF ou FLAC, fichiers introuvables, tâche réduite réaffichable (à valider)
+
+- **Remaster** : choix du format d'export : **WAV**, **AIFF** ou **FLAC** (24 bits, sans perte). AIFF et FLAC sont vérifiés : leur son est identique au WAV au bit près. Le choix sert aussi au remaster en lot. MP3 : pas encore (voir le journal des décisions).
+- **Fichiers introuvables** (supprimés ou déplacés en dehors de l'application) : ils ne s'affichent plus dans la bibliothèque ni dans les playlists. Ils sont listés dans l'écran **Quarantaine › Fichiers introuvables**, avec **Retrouver dans un dossier…** et **Retirer de la bibliothèque** (après confirmation ; aucun fichier n'est touché).
+- **Tâche réduite** : une pastille en bas à droite montre la tâche et son pourcentage ; un clic réaffiche la progression au milieu de l'écran. Aussi : **Réafficher la progression** dans la liste des tâches (en haut).
+
 ## 0.9.33 — Genres choisis dans la liste (à valider)
 
 - Le **genre** d'un morceau (panneau de détail) se choisit maintenant dans une liste déroulante : la liste de **Réglages › Genres**. Plus de saisie libre.

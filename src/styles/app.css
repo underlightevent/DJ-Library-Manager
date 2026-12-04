@@ -6979,3 +6979,46 @@ section > .folder-actions > .text-input {
 .smart-track-name {
   margin-right: var(--space-3);
 }
+
+/* Tâche réduite : pastille pour la réafficher */
+.task-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 96px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+.task-pill:hover {
+  background: var(--color-surface);
+}
+.task-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasks-show {
+  margin-bottom: var(--space-2);
+}
+
+.missing-section {
+  margin-top: var(--space-6);
+}
+
+.rm-format {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

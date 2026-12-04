@@ -134,7 +134,7 @@ Un double-clic sur un fichier l'écoute dans le lecteur du bas (si l'application
 
 ## Progression des tâches
 
-Quand l'application travaille (indexation, analyse, écriture des tags, doublons, conversion…), la progression s'affiche **au milieu de l'écran** : nom de la tâche, fichier en cours, pourcentage, nombre traité et temps restant. Les tâches très courtes (moins d'une seconde) ne s'affichent pas. **Annuler** arrête la tâche ; **Réduire** range la carte : la tâche reste suivie dans la liste des tâches (en haut à droite). Vous pouvez continuer à utiliser l'application pendant ce temps. Pour ne plus afficher cette carte : Réglages › Aide.
+Quand l'application travaille (indexation, analyse, écriture des tags, doublons, conversion…), la progression s'affiche **au milieu de l'écran** : nom de la tâche, fichier en cours, pourcentage, nombre traité et temps restant. Les tâches très courtes (moins d'une seconde) ne s'affichent pas. **Annuler** arrête la tâche ; **Réduire** range la carte dans une **pastille en bas à droite** (nom de la tâche et pourcentage) : un clic sur la pastille réaffiche la progression au milieu de l'écran. **Réafficher la progression**, dans la liste des tâches (en haut à droite), fait de même. Vous pouvez continuer à utiliser l'application pendant ce temps. Pour ne plus afficher cette carte : Réglages › Aide.
 
 ## Dossiers cloud et bibliothèque partagée
 
@@ -226,6 +226,10 @@ Rien n'est effacé : les fichiers écartés vont en [quarantaine](#quarantaine).
 - **Restaurer** remet un fichier à sa place, identique. Cochez plusieurs fichiers pour les restaurer ensemble.
 - **Vider la quarantaine…** envoie les fichiers dans la **corbeille** de Windows ou du Mac, après une confirmation qui indique leur nombre et leur taille. Vous pouvez encore les récupérer depuis la corbeille.
 - Si un fichier est dans Rekordbox, une alerte s'affiche avant de le déplacer.
+- **Fichiers introuvables** : un fichier supprimé ou déplacé en dehors de l'application (constaté lors de l'indexation) n'est plus montré dans la bibliothèque ni dans les playlists. Il apparaît ici, sous **Fichiers introuvables**, avec son dernier emplacement connu.
+  - **Retrouver dans un dossier…** : choisissez le dossier où il a été déplacé ; l'application le reconnaît (nom et taille, ou le son lui-même) et le rattache après confirmation. Il revient dans la bibliothèque avec sa note, ses verrous et ses playlists.
+  - **Retirer de la bibliothèque** (sélection, ou tout) : après confirmation, la fiche est effacée (note, verrous, présence dans les playlists et les sets). Aucun fichier n'est touché, puisqu'il est déjà introuvable. Si le fichier réapparaît plus tard dans un dossier de la bibliothèque, il est ajouté comme un nouveau morceau.
+  - Le compteur « fichiers manquants » de la Santé de la bibliothèque les compte toujours.
 
 ## Santé de la bibliothèque
 
@@ -404,7 +408,7 @@ L'écran **Remaster** améliore le son d'un morceau et l'exporte dans un **nouve
    - **Même volume** (conseillé) : compare l'équilibre, pas le volume ;
    - le tableau en dessous donne le volume, la crête, la dynamique, la largeur stéréo et l'écart par zone (infra-graves, graves, bas-médiums, médiums, aigus) ;
    - l'**épingle** garde le graphique visible en haut pendant que vous descendez dans les réglages. La mesure porte sur 45 secondes au milieu de la partie gardée du morceau.
-6. **Exporter en WAV** : « … (Remaster).wav » (24 bits) est créé à côté de l'original, avec les tags et la pochette, et ajouté à la bibliothèque. **Ctrl+Z** l'envoie en quarantaine.
+6. Choisissez le **format** (WAV, AIFF ou FLAC, 24 bits, sans perte ; l'application s'en souvient), puis **Exporter** : « … (Remaster).wav », « .aiff » ou « .flac » est créé à côté de l'original, avec les tags et la pochette, et ajouté à la bibliothèque. AIFF et FLAC sont vérifiés (son identique au WAV au bit près). L'AIFF est le meilleur choix pour Rekordbox (pochette lue) ; le FLAC est le plus léger. **Ctrl+Z** l'envoie en quarantaine. MP3 : pas encore disponible.
 
 Plusieurs morceaux sélectionnés : **Remaster automatique de N morceaux** applique le préréglage choisi à chacun, en tâche de fond.
 

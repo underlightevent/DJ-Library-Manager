@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Maximize2, X } from "lucide-react";
+
+/** Réaffiche au centre de l'écran les tâches réduites (bouton de la liste des tâches). */
+export const showTaskOverlay = () => window.dispatchEvent(new Event("tasks:overlay-show"));
 import { onEvent, taskCancel, tasksList, type TaskInfo } from "../core/library";
 
 /** Suit les tâches de fond envoyées par le cœur. */
@@ -34,6 +37,17 @@ export function TasksPanel({ list, onClose }: { list: TaskInfo[]; onClose: () =>
       <div className="menu-backdrop" onClick={onClose} />
       <div className="popover tasks-panel" role="dialog" aria-label={t("tasks.title")}>
         <div className="popover-title">{t("tasks.title")}</div>
+        {list.some((x) => x.state === "running") && (
+          <button
+            className="btn btn-small tasks-show"
+            onClick={() => {
+              showTaskOverlay();
+              onClose();
+            }}
+          >
+            <Maximize2 size={14} aria-hidden /> {t("tasks.showOverlay")}
+          </button>
+        )}
         {list.length === 0 && <p className="muted">{t("tasks.none")}</p>}
         {list.slice(0, 8).map((task) => {
           const pct = task.total > 0 ? Math.min(100, (task.done / task.total) * 100) : null;
@@ -87,9 +101,29 @@ export function TaskOverlay({ running }: { running: TaskInfo[] }) {
     const h = setInterval(() => tick((x) => x + 1), 500);
     return () => clearInterval(h);
   }, [running.length]);
+  useEffect(() => {
+    const show = () => setHidden(new Set());
+    window.addEventListener("tasks:overlay-show", show);
+    return () => window.removeEventListener("tasks:overlay-show", show);
+  }, []);
   const now = Date.now();
   const shown = running.filter((task) => !hidden.has(task.id) && now - task.started_ms >= OVERLAY_DELAY_MS);
-  if (!shown.length) return null;
+  const reduced = running.filter((task) => hidden.has(task.id));
+  if (!shown.length) {
+    if (!reduced.length) return null;
+    // Tâches réduites : une pastille en bas à droite les réaffiche d'un clic.
+    const first = reduced[0];
+    const pct = first.total > 0 ? Math.floor(Math.min(100, (first.done / first.total) * 100)) : null;
+    return (
+      <button className="task-pill" onClick={() => setHidden(new Set())} title={t("tasks.showOverlay")} aria-label={t("tasks.showOverlay")}>
+        <Loader2 size={14} className="spin" aria-hidden />
+        <span className="task-pill-label">{t(first.label)}</span>
+        {pct != null && <span className="tabular">{pct} %</span>}
+        {reduced.length > 1 && <span className="muted">+{reduced.length - 1}</span>}
+        <Maximize2 size={14} aria-hidden />
+      </button>
+    );
+  }
   const hide = () => setHidden((h) => new Set([...h, ...shown.map((x) => x.id)]));
   return (
     <div className="task-overlay" role="status" aria-live="polite">

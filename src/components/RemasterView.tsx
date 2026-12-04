@@ -16,6 +16,8 @@ import {
   remasterAuto,
   remasterBatch,
   remasterExport,
+  EXPORT_FORMATS,
+  type ExportFormat,
   remasterGet,
   remasterLevel,
   remasterListen,
@@ -193,11 +195,29 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
     remasterAb(v);
   };
 
+  // Format d'export, gardé d'une session à l'autre (préférence d'affichage seulement).
+  const [format, setFormatState] = useState<ExportFormat>(() => {
+    try {
+      const f = localStorage.getItem("remaster.format") as ExportFormat | null;
+      return f && EXPORT_FORMATS.includes(f) ? f : "wav";
+    } catch {
+      return "wav";
+    }
+  });
+  const setFormat = (f: ExportFormat) => {
+    setFormatState(f);
+    try {
+      localStorage.setItem("remaster.format", f);
+    } catch {
+      /* sans importance */
+    }
+  };
+
   const exportWav = async () => {
     if (id == null) return;
     setBusy("export");
     try {
-      const r = await remasterExport(id, s);
+      const r = await remasterExport(id, s, format);
       onToast(t("remaster.exported", { name: r.fileName, lufs: nf(r.lufs), peak: nf(r.peakDb) }), { label: t("remaster.open"), run: () => onOpenTrack(r.trackId) });
     } catch (e) {
       onToast(errText(e), undefined, "error");
@@ -225,7 +245,7 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
   };
 
   const batch = async () => {
-    const ok = await remasterBatch(selection, preset, userPreset ? userPreset.settings : null);
+    const ok = await remasterBatch(selection, preset, userPreset ? userPreset.settings : null, format);
     onToast(ok ? t("remaster.batchStarted", { count: selection.length }) : t("remaster.batchRunning"));
   };
 
@@ -452,8 +472,17 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
       </details>
 
       <div className="folder-actions rm-export">
+        <label className="rm-format">
+          {t("remaster.format")}
+          <select className="text-input" value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} disabled={busy != null}>
+            {EXPORT_FORMATS.map((f) => (
+              <option key={f} value={f}>{t(`remaster.formats.${f}`)}</option>
+            ))}
+            <option value="mp3" disabled>{t("remaster.formats.mp3")}</option>
+          </select>
+        </label>
         <button className="btn btn-primary" disabled={busy != null} onClick={() => void exportWav()}>
-          <FileDown size={16} aria-hidden /> {busy === "export" ? t("remaster.exporting") : t("remaster.export")}
+          <FileDown size={16} aria-hidden /> {busy === "export" ? t("remaster.exporting") : t("remaster.exportAs", { format: format.toUpperCase() })}
         </button>
         {selection.length > 1 && (
           <button className="btn" disabled={busy != null} onClick={() => void batch()}>

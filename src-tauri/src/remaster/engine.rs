@@ -574,8 +574,13 @@ pub fn load_settings(conn: &Connection, id: i64) -> Result<Option<Settings>, App
 
 /// Exporte le morceau traité avec les réglages donnés dans un nouveau WAV, ajouté à la bibliothèque.
 pub fn export(lib: &Library, conn: &Connection, id: i64, s: &Settings, batch: i64, task: Option<&TaskHandle>) -> Result<ExportResult, AppError> {
+    export_as(lib, conn, id, s, "wav", batch, task)
+}
+
+/// Exporte dans le format choisi : « wav », « aiff » ou « flac » (24 bits, sans perte).
+pub fn export_as(lib: &Library, conn: &Connection, id: i64, s: &Settings, format: &str, batch: i64, task: Option<&TaskHandle>) -> Result<ExportResult, AppError> {
     let s = s.clamped();
-    let (d, result) = crate::prep::derive::derive(lib, conn, id, "Remaster", "remaster", batch, None, |src, tmp| {
+    let (d, result) = crate::prep::derive::derive_as(lib, conn, id, "Remaster", "remaster", batch, None, format, |src, tmp| {
         let (rate, channels) = {
             let d = Decoder::open(src)?;
             (d.sample_rate, d.channels)
@@ -614,6 +619,39 @@ mod tests {
             s.push(r);
         }
         s
+    }
+
+    #[test]
+    fn export_aiff_et_flac_identiques_au_wav() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(&music).unwrap();
+        let src = crate::testdata::write(&music, "titre.wav", &crate::testdata::wav_from_samples(&track()));
+        let original = std::fs::read(&src).unwrap();
+        let (lib, ids) = library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let s = Settings::default();
+        let mut outs = Vec::new();
+        for fmt in ["wav", "aiff", "flac"] {
+            let batch = crate::history::begin_batch(&conn, "history.remaster", None).unwrap();
+            let r = export_as(&lib, &conn, ids[0], &s, fmt, batch, None).unwrap_or_else(|e| panic!("{fmt} : {e:?}"));
+            let name = if fmt == "wav" { "titre (Remaster).wav".to_string() } else { format!("titre (Remaster).{fmt}") };
+            assert_eq!(r.file_name, name);
+            let out = music.join(&name);
+            let info = crate::tags::read::read_file(&out, &[]).unwrap();
+            assert_eq!(info.bit_depth, Some(24), "{fmt}");
+            assert_eq!(info.tags.version.as_deref(), Some("Remaster"), "{fmt} : tags recopiés");
+            outs.push(out);
+        }
+        // Même son au bit près dans les trois formats ; aucun fichier temporaire laissé.
+        crate::convert::same_decoded_audio(&outs[0], &outs[1]).unwrap();
+        crate::convert::same_decoded_audio(&outs[0], &outs[2]).unwrap();
+        let leftovers: Vec<_> = std::fs::read_dir(&music).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with(".djlm")).collect();
+        assert!(leftovers.is_empty());
+        assert_eq!(std::fs::read(&src).unwrap(), original, "original intact");
+        // Format inconnu refusé, rien n'est écrit.
+        let batch = crate::history::begin_batch(&conn, "history.remaster", None).unwrap();
+        assert!(export_as(&lib, &conn, ids[0], &s, "mp3", batch, None).is_err());
     }
 
     #[test]

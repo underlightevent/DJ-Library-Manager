@@ -308,10 +308,11 @@
     "working": "Travail en cours…",
     "cancelShort": "Annuler",
     "more": "et {{count}} autre(s) tâche(s)",
-    "overlayHint": "Vous pouvez continuer à utiliser l'application.",
+    "overlayHint": "Vous pouvez continuer à utiliser l'application. « Réduire » la range en bas à droite : un clic la réaffiche.",
     "minimize": "Réduire",
     "overlaySetting": "Afficher la progression des tâches au milieu de l'écran",
-    "update": "Téléchargement de la mise à jour"
+    "update": "Téléchargement de la mise à jour",
+    "showOverlay": "Réafficher la progression"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -1625,7 +1626,7 @@
     "batchStarted_one": "Remaster de {{count}} morceau lancé en tâche de fond.",
     "batchStarted_other": "Remaster de {{count}} morceaux lancé en tâche de fond.",
     "batchRunning": "Un Remaster en lot est déjà en cours.",
-    "exportHint": "L'original n'est jamais modifié : un nouveau fichier « … (Remaster).wav » (24 bits) est créé à côté, avec les tags et la pochette, la version complétée de « Remaster », et ajouté à la bibliothèque.",
+    "exportHint": "L'original n'est jamais modifié : un nouveau fichier « … (Remaster) » est créé à côté dans le format choisi (WAV, AIFF ou FLAC, 24 bits, sans perte), avec les tags et la pochette, la version complétée de « Remaster », et ajouté à la bibliothèque. AIFF et FLAC sont vérifiés : leur son est identique au WAV au bit près.",
     "limits": "Ce que Remaster peut faire : volume, équilibre graves / aigus, densité, image stéréo. Ce qu'il ne peut pas faire : recréer les aigus perdus d'un MP3 basse qualité. Comparez toujours avant / après.",
     "builtinPresets": "Préréglages intégrés (analyse du morceau)",
     "myPresets": "Mes préréglages",
@@ -1699,7 +1700,15 @@
       "peak": "Cloche",
       "highShelf": "Plateau aigu"
     },
-    "detailsTitle": "Comparaison détaillée (écart, stéréo, tableau)"
+    "detailsTitle": "Comparaison détaillée (écart, stéréo, tableau)",
+    "format": "Format",
+    "formats": {
+      "wav": "WAV 24 bits",
+      "aiff": "AIFF 24 bits (pochette lue par Rekordbox)",
+      "flac": "FLAC 24 bits (sans perte, plus léger)",
+      "mp3": "MP3 (pas encore disponible)"
+    },
+    "exportAs": "Exporter en {{format}}"
   },
   "prep": {
     "structure": "Structure",
@@ -3538,5 +3547,21 @@
     "onlyFirst": "{{count}} fichiers ouverts : seul le premier est lu.",
     "error": "Ce fichier n'a pas pu être lu.",
     "fileLabel": "fichier hors bibliothèque"
+  },
+  "missing": {
+    "title_one": "Fichier introuvable ({{count}})",
+    "title_other": "Fichiers introuvables ({{count}})",
+    "intro": "Ces fichiers ont été supprimés ou déplacés en dehors de l'application : ils ne sont plus montrés dans la bibliothèque. « Retrouver dans un dossier… » les rattache s'ils ont été déplacés ; « Retirer de la bibliothèque » efface leur fiche (il n'y a plus de fichier à protéger).",
+    "lastPlace": "Dernier emplacement connu",
+    "forgetAll": "Tout retirer de la bibliothèque",
+    "forgetSelected_one": "Retirer {{count}} morceau de la bibliothèque",
+    "forgetSelected_other": "Retirer {{count}} morceaux de la bibliothèque",
+    "forgetTitle_one": "Retirer {{count}} morceau introuvable ?",
+    "forgetTitle_other": "Retirer {{count}} morceaux introuvables ?",
+    "forgetText": "Leur fiche disparaît de la bibliothèque (note, verrous, présence dans les playlists et les sets). Aucun fichier n'est touché : ils sont déjà introuvables. Si un fichier réapparaît plus tard dans un dossier de la bibliothèque, il sera ajouté comme un nouveau morceau.",
+    "forgetButton_one": "Retirer {{count}} morceau",
+    "forgetButton_other": "Retirer {{count}} morceaux",
+    "forgotten_one": "{{count}} morceau introuvable retiré de la bibliothèque.",
+    "forgotten_other": "{{count}} morceaux introuvables retirés de la bibliothèque."
   }
 }
