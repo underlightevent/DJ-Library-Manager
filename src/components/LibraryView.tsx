@@ -72,6 +72,8 @@ interface Props {
   splitOpen?: boolean;
   onToggleSplit?: () => void;
   onDropTracks?: (ids: number[], index: number, ev: MouseEvent, from?: string) => void;
+  onEditCell?: (id: number, column: string, value: string) => void;
+  genres?: string[];
 }
 
 export function LibraryView(p: Props) {
@@ -237,6 +239,8 @@ export function LibraryView(p: Props) {
           revealId={p.revealId}
           dragFrom="a"
           onDropTracks={p.onDropTracks}
+          onEditCell={p.onEditCell}
+          genres={p.genres}
           density={p.density}
           keyNotation={p.keyNotation}
         />

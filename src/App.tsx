@@ -91,7 +91,7 @@ import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
 import { Modal } from "./components/Modal";
-import { playlistInsert, playlistRemove, playlistTrackIds, playlistsList, rekordboxStatus, updateCheck, type Playlist, type UpdateInfo } from "./core/rekordbox";
+import { playlistAdd, playlistInsert, playlistRemove, playlistTrackIds, playlistsList, rekordboxStatus, updateCheck, type Playlist, type UpdateInfo } from "./core/rekordbox";
 
 function isLanguage(v: unknown): v is Language {
   return LANGUAGES.includes(v as Language);
@@ -336,8 +336,64 @@ export default function App() {
     [t, toast, runHistory, describeFailures],
   );
 
+  /** Modification directe d'une cellule du tableau : même chemin que le panneau de détail (verrous, historique). */
+  const editCell = useCallback(
+    (id: number, column: string, raw: string) => {
+      const value = raw.trim();
+      const row = lib.rows.get(id);
+      const changes: Changes = {};
+      const text = value === "" ? null : value;
+      const split = (v: string) => v.split(/s*[,;]s*/).map((x) => x.trim()).filter(Boolean);
+      switch (column) {
+        case "title": changes.title = text; break;
+        case "version": changes.version = text; break;
+        case "album": changes.album = text; break;
+        case "genre": changes.genre = text; break;
+        case "artists": changes.artists = split(value); break;
+        case "mainArtist": {
+          const others = (row?.artists ?? []).filter((a) => a !== row?.mainArtist);
+          changes.artists = text ? [text, ...others.filter((a) => a !== text)] : others;
+          break;
+        }
+        case "year": {
+          const y = Number.parseInt(value, 10);
+          if (value !== "" && (!Number.isFinite(y) || y < 1000 || y > 2999)) { toast.show(t("edit.badYear"), undefined, "error"); return; }
+          changes.year = value === "" ? null : y;
+          break;
+        }
+        case "bpm": {
+          const b = Number.parseFloat(value.replace(",", "."));
+          if (value !== "" && (!Number.isFinite(b) || b < 20 || b > 400)) { toast.show(t("edit.badBpm"), undefined, "error"); return; }
+          changes.bpm = value === "" ? null : Math.round(b * 100) / 100;
+          break;
+        }
+        default: return;
+      }
+      // Rien de changé : pas d'écriture inutile dans le fichier.
+      if (row) {
+        const same =
+          (column === "title" && (row.title ?? null) === changes.title) ||
+          (column === "version" && (row.version ?? null) === changes.version) ||
+          (column === "album" && (row.album ?? null) === changes.album) ||
+          (column === "genre" && (row.genre ?? null) === changes.genre) ||
+          (column === "year" && (row.year ?? null) === changes.year) ||
+          (column === "bpm" && (row.bpm ?? null) === changes.bpm) ||
+          ((column === "artists" || column === "mainArtist") && JSON.stringify(row.artists) === JSON.stringify(changes.artists));
+        if (same) return;
+      }
+      void applyEdit([id], changes);
+    },
+    [lib.rows, applyEdit, toast, t],
+  );
+
   const selectedIds = useCallback(() => [...selection], [selection]);
   const [cropRequest, setCropRequest] = useState<{ src: string; ids: number[] } | null>(null);
+
+  // Archive ZIP (Bandcamp…) ouverte automatiquement dans le dossier d'arrivée.
+  useEffect(
+    () => onEvent<[string, number]>("inbox:zip-opened", ([name, count]) => toast.show(t("inbox.zipOpened", { name, count }), { label: t("online.view"), run: () => setView("inbox") })),
+    [t, toast],
+  );
 
   // ---------- Recherche en ligne ----------
   const [online, setOnline] = useState<OnlineStatus>(emptyStatus);
@@ -480,6 +536,33 @@ export default function App() {
   const [datesIds, setDatesIds] = useState<number[] | null>(null);
   const [quarantineAsk, setQuarantineAsk] = useState<{ ids: number[]; inRekordbox: number } | null>(null);
   const [openPlaylist, setOpenPlaylist] = useState<Playlist | null>(null);
+  // Playlists montrées dans la barre latérale (glisser des morceaux dessus pour les ajouter).
+  const [sidePlaylists, setSidePlaylists] = useState<Playlist[]>([]);
+  useEffect(() => {
+    const load = () => void playlistsList().then(setSidePlaylists).catch(() => {});
+    load();
+    return onEvent("library:changed", load);
+  }, [view, revision]);
+  const openPlaylistById = (id: number) => {
+    const p = sidePlaylists.find((x) => x.id === id);
+    if (!p) return;
+    setOpenPlaylist(p);
+    setQuery({ ...emptyQuery, playlist: p.id });
+    setView("library");
+  };
+  const dropOnPlaylist = async (id: number, ids: number[]) => {
+    const p = sidePlaylists.find((x) => x.id === id);
+    if (!p || !ids.length) return;
+    try {
+      const n = await playlistAdd(id, ids);
+      toast.show(t("split.added", { count: n, name: p.name }));
+      setSidePlaylists(await playlistsList());
+      if (query.playlist === id) setRevision((r) => r + 1);
+    } catch (e) {
+      logMessage("error", `Playlist : ${JSON.stringify(e)}`);
+      toast.show(t("errors.internal"), undefined, "error");
+    }
+  };
   // Au démarrage : export Rekordbox trop ancien, nouvelle version disponible (si activé).
   useEffect(() => {
     if (!inTauri) return;
@@ -834,6 +917,10 @@ export default function App() {
         toast.show(t("split.dropSmart"), undefined, "error");
         return;
       }
+      if (same && target.sort.length > 0) {
+        toast.show(t("split.reorderSorted"), panel === "a" ? { label: t("split.clearSort"), run: () => setQuery((q) => ({ ...q, sort: [] })) } : undefined);
+        return;
+      }
       const order = await playlistTrackIds(pl.id);
       // Endroit visé : avant le morceau affiché à cette ligne (ordre de la playlist).
       const beforeId = shown[index];
@@ -1176,7 +1263,11 @@ export default function App() {
   return (
     <div className={`app ${platformClass} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <Sidebar current={view === "setlist" ? "sets" : view} onSelect={setView} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount, settings: genreProps }}
-        onDropTracks={(ids) => setPlaylistDialog(ids)} />
+        onDropTracks={(ids) => setPlaylistDialog(ids)}
+        playlists={sidePlaylists}
+        openPlaylistId={query.playlist ?? null}
+        onOpenPlaylist={openPlaylistById}
+        onDropOnPlaylist={(id, ids) => void dropOnPlaylist(id, ids)} />
       <TopBar
         onSearchOnline={() => void searchOnline()}
         onlineQueued={online.queued}
@@ -1246,6 +1337,8 @@ export default function App() {
               }}
               onActivate={(id) => void playTrack(id)}
               onRowContextMenu={(x, y) => setRowMenu({ x, y })}
+              onEditCell={editCell}
+              genres={genres}
               revealId={revealId}
               onAddFolder={() => void addFolder()}
               density={density}
@@ -1750,7 +1843,7 @@ export default function App() {
         />
       )}
       {settingsValues.task_overlay !== "false" && <TaskOverlay running={tasks.running} />}
-      <BusyIndicator />
+      <BusyIndicator beside={settingsValues.task_overlay !== "false" && tasks.running.length > 0} />
       {updateOpen && <UpdateDialog initial={updateFound} onClose={() => setUpdateOpen(false)} />}
       <Toast toast={toast.toast} onHide={toast.hide} />
     </div>

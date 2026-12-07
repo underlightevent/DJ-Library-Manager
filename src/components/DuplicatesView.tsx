@@ -53,9 +53,9 @@ export function DuplicatesView({ playingId, playing, onPlay, onToggle, onDone, o
     return onEvent("library:changed", () => void load());
   }, [load]);
 
-  const search = async () => {
-    const started = await duplicatesFind();
-    onToast(started ? t("duplicates.searching") : t("duplicates.alreadySearching"));
+  const search = async (deep = false) => {
+    const started = await duplicatesFind(deep);
+    onToast(started ? t(deep ? "duplicates.searchingDeep" : "duplicates.searching") : t("duplicates.alreadySearching"));
   };
 
   const keeperOf = (g: DuplicateGroup) => g.keeperId ?? g.members[0]?.track.id;
@@ -87,6 +87,9 @@ export function DuplicatesView({ playingId, playing, onPlay, onToggle, onDone, o
       <div className="folder-actions">
         <button className="btn" onClick={() => void search()}>
           <Search size={16} aria-hidden /> {t("duplicates.search")}
+        </button>
+        <button className="btn" onClick={() => void search(true)} title={t("duplicates.deepHint")}>
+          {t("duplicates.deep")}
         </button>
         <button className="btn btn-primary" disabled={!groups?.length} onClick={() => groups && void preview(groups)}>
           {t("duplicates.resolveAll", { count: groups?.length ?? 0 })}

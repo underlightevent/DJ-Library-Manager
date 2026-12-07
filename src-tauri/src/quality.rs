@@ -191,6 +191,28 @@ fn store(conn: &Connection, id: i64, size: i64, mtime: i64, a: &Analysis) -> Res
 
 /// Analyse en tâche de fond. Sans `ids` : tous les morceaux jamais analysés ou modifiés
 /// depuis. Un disque USB n'est lu que par un fichier à la fois.
+/// Contrôle d'un seul morceau s'il n'a pas encore été fait (ou si le fichier a changé) :
+/// utilisé à l'arrivée des nouveaux morceaux de l'Inbox. Renvoie le verdict.
+pub fn ensure_one(lib: &Library, conn: &Connection, id: i64) -> Result<Option<String>, AppError> {
+    let row: Option<(String, Option<String>, Option<i64>, i64, i64, Option<String>)> = conn
+        .query_row(
+            "SELECT t.format, t.codec, t.bitrate, t.size, t.mtime,
+                    (SELECT q.verdict FROM quality q WHERE q.track_id = t.id AND q.size = t.size AND q.mtime = t.mtime)
+             FROM tracks t WHERE t.id = ?1 AND t.status = 'ok'",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .optional()?;
+    let Some((format, codec, bitrate, size, mtime, done)) = row else { return Ok(None) };
+    if done.is_some() {
+        return Ok(done);
+    }
+    let Some(path) = lib.track_path(conn, id)? else { return Ok(None) };
+    let a = analyze(&path, &format, codec.as_deref(), bitrate, None)?;
+    store(conn, id, size, mtime, &a)?;
+    Ok(Some(a.verdict))
+}
+
 pub fn run(lib: &Arc<Library>, ids: Option<Vec<i64>>, task: &TaskHandle) -> Result<usize, AppError> {
     let conn = crate::db::open_worker(lib.db_path())?;
     let mounts = lib.mounts();

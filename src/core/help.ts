@@ -159,6 +159,7 @@ export const TIPS: { action?: string }[] = [
   {},
   {},
   {},
+  {},
 ];
 
 /** Texte d'une astuce, avec le raccourci réellement réglé. */

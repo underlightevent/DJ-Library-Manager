@@ -158,13 +158,15 @@ pub(crate) struct TrackInfo {
     duration_ms: Option<i64>,
     cover_count: i64,
     inbox: bool,
+    /// Code ISRC lu dans le fichier (identifie un enregistrement de façon sûre).
+    isrc: Option<String>,
 }
 
 fn load_track(conn: &Connection, id: i64) -> Result<Option<TrackInfo>, AppError> {
     let row = conn
         .query_row(
             "SELECT title, version, album, year, genre, bpm, musical_key, rating, remixer, label, file_name, duration_ms, cover_count,
-                    EXISTS(SELECT 1 FROM inbox_items i WHERE i.track_id = tracks.id)
+                    EXISTS(SELECT 1 FROM inbox_items i WHERE i.track_id = tracks.id), isrc
              FROM tracks WHERE id = ?1",
             [id],
             |r| {
@@ -187,6 +189,7 @@ fn load_track(conn: &Connection, id: i64) -> Result<Option<TrackInfo>, AppError>
                     duration_ms: r.get(11)?,
                     cover_count: r.get(12)?,
                     inbox: r.get(13)?,
+                    isrc: r.get::<_, Option<String>>(14)?.and_then(|i| score::normalize_isrc(&i)),
                 })
             },
         )
@@ -224,7 +227,7 @@ fn build_query(t: &TrackInfo, exceptions: &[String]) -> Query {
         artists: cleaned.artists,
         album: cleaned.album,
         duration_ms: t.duration_ms.map(|d| d.max(0) as u64),
-        isrc: None,
+        isrc: t.isrc.clone(),
     }
 }
 
@@ -532,6 +535,17 @@ impl Online {
             }
         }
 
+        // 1 bis. Le fichier porte un ISRC : l'enregistrement exact, sans deviner par le nom.
+        if let Some(isrc) = q.isrc.as_deref() {
+            if s.musicbrainz {
+                match musicbrainz::by_isrc(&self.http, isrc) {
+                    Ok(found) => found.into_iter().take(4).for_each(|c| merge(&mut cands, c)),
+                    Err(NetError::Offline) => return Err(IdError::Offline),
+                    Err(e) => log::warn!("MusicBrainz ISRC {isrc} : {e}"),
+                }
+            }
+        }
+
         // 2. Sinon, recherche par artiste et titre
         let artist = q.artists.first().cloned().unwrap_or_default();
         let title = q.title.clone().unwrap_or_default();
@@ -543,7 +557,7 @@ impl Online {
         // Une source en échec n'empêche pas d'utiliser les autres.
         if !title.is_empty() {
             if s.deezer {
-                let isrc = cands.iter().find_map(|c| c.isrc.clone());
+                let isrc = q.isrc.clone().or_else(|| cands.iter().find_map(|c| c.isrc.clone()));
                 let found: Result<Vec<Candidate>, NetError> = match isrc {
                     Some(i) => deezer::by_isrc(&self.http, &i).map(|c| c.into_iter().collect()),
                     None => deezer::search(&self.http, &artist, &title).map(|c| c.into_iter().take(3).collect()),
@@ -590,6 +604,15 @@ impl Online {
         let Some(t) = load_track(&conn, id)? else { return Ok("missing") };
         if self.lib.track_path(&conn, id)?.is_none() {
             return Err(IdError::Other("disque déconnecté".into()));
+        }
+        // Nouveau morceau de l'Inbox : contrôle qualité automatique (faux haute qualité, fichier abîmé),
+        // fait une seule fois, même sans connexion. Un échec n'empêche pas la recherche.
+        if t.inbox {
+            match crate::quality::ensure_one(&self.lib, &conn, id) {
+                Ok(Some(v)) if v != "ok" => log::info!("Inbox : morceau {id} au contrôle qualité « {v} »"),
+                Ok(_) => {}
+                Err(e) => log::warn!("Contrôle qualité du morceau {id} (Inbox) impossible : {e}"),
+            }
         }
         let cands = self.candidates(&conn, id, &t, &s)?;
         // Genre ramené au plus proche du catalogue (Réglages › Genres) ; aucun : jamais écrit.
@@ -856,7 +879,7 @@ impl Online {
             artists: if artist.is_empty() { vec![] } else { vec![artist.to_string()] },
             album: None,
             duration_ms: t.duration_ms.map(|d| d.max(0) as u64),
-            isrc: None,
+            isrc: t.isrc.clone(),
         };
         let map = |e: NetError| match e {
             NetError::Offline => AppError::Offline,
@@ -997,6 +1020,7 @@ mod tests {
             duration_ms: Some(1000),
             cover_count: 0,
             inbox: false,
+            isrc: None,
         };
         let mut c = cand("musicbrainz", "Titre", "Artiste", Some("Extended Mix"));
         c.genre = Some("Techno".into());
@@ -1050,6 +1074,7 @@ mod tests {
             duration_ms: Some(1000),
             cover_count: 0,
             inbox: false,
+            isrc: None,
         };
         assert!(same_identity(&t, &c));
         t.tags.title = Some("Autre".into());

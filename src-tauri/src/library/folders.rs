@@ -2,7 +2,9 @@
 //! et de morceaux. Tout est inscrit dans l'historique ; rien n'est déplacé
 //! automatiquement (principe 9), et aucun fichier n'est jamais écrasé.
 
-use rusqlite::{params, Connection};
+use std::path::Path;
+
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use super::edit::{EditFailure, EditReport};
@@ -203,7 +205,14 @@ impl Library {
             let dir = rel.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
             let new_rel = join(target, &fname);
             let status = if vol != volume_id {
-                "other_disk"
+                // Autre disque : copie vérifiée, puis l'original part en quarantaine sur son disque.
+                if mount.is_none() || !self.mounts().contains_key(&vol) {
+                    "offline"
+                } else if taken.iter().any(|t| t.eq_ignore_ascii_case(&new_rel)) || volumes::join_rel(mount.as_ref().unwrap(), &new_rel).exists() {
+                    "conflict"
+                } else {
+                    "copy"
+                }
             } else if mount.is_none() {
                 "offline"
             } else if dir == target {
@@ -215,7 +224,7 @@ impl Library {
             } else {
                 "ok"
             };
-            if status == "ok" {
+            if status == "ok" || status == "copy" {
                 taken.push(new_rel.clone());
             }
             out.push(crate::rename::PlanItem {
@@ -244,6 +253,14 @@ impl Library {
             if it.status == "same" {
                 continue;
             }
+            if it.status == "copy" {
+                let to_rel = it.new_name.clone().unwrap_or_default();
+                match self.move_across(&conn, it.id, volume_id, &mount, &to_rel) {
+                    Ok(()) => report.ok += 1,
+                    Err(e) => report.failures.push(EditFailure { track_id: it.id, file_name: it.old_name, code: "rename_io".into(), message: e.to_string() }),
+                }
+                continue;
+            }
             if it.status != "ok" {
                 report.failures.push(EditFailure { track_id: it.id, file_name: it.old_name, code: format!("move_{}", it.status), message: it.status });
                 continue;
@@ -268,6 +285,96 @@ impl Library {
         }
         self.notify_changed(true);
         Ok(report)
+    }
+
+    /// Déplacement vers un autre disque : copie, vérification octet par octet, puis l'original
+    /// part en quarantaine sur son disque (jamais effacé). La fiche du morceau (playlists, notes,
+    /// historique de jeu) suit le fichier. Pas d'annulation par Ctrl+Z : l'original reste
+    /// récupérable dans la Quarantaine.
+    fn move_across(&self, conn: &Connection, id: i64, to_vol: i64, to_mount: &Path, to_rel: &str) -> Result<(), AppError> {
+        let io = |m: String| AppError::Io(std::io::Error::other(m));
+        let (from_vol, from_rel, root_rel): (i64, String, Option<String>) = conn.query_row(
+            "SELECT t.volume_id, t.rel_path, r.rel_path FROM tracks t LEFT JOIN roots r ON r.id = t.root_id AND r.volume_id = t.volume_id WHERE t.id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        let from_mount = self.mounts().get(&from_vol).cloned().ok_or(AppError::Offline)?;
+        let from = volumes::join_rel(&from_mount, &from_rel);
+        let to = volumes::join_rel(to_mount, to_rel);
+        if to.exists() {
+            return Err(io(format!("« {} » existe déjà", to_rel)));
+        }
+        if let Some(p) = to.parent() {
+            std::fs::create_dir_all(p)?;
+        }
+        // 1. Copie sous un nom provisoire, écrite jusqu'au disque, puis comparée à l'original.
+        let ext = from.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+        let tmp = to.with_file_name(format!(".djlm-copie-{id}-{}.{ext}", std::process::id()));
+        let copied = (|| -> Result<(), AppError> {
+            std::fs::copy(&from, &tmp)?;
+            std::fs::File::open(&tmp)?.sync_all()?;
+            if !same_bytes(&from, &tmp)? {
+                return Err(io("la copie ne correspond pas à l'original".into()));
+            }
+            std::fs::rename(&tmp, &to)?;
+            Ok(())
+        })();
+        if let Err(e) = copied {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+        // 2. L'original part en quarantaine sur son disque.
+        let qrel = crate::library::quarantine::free_target(&from_mount, root_rel.as_deref().unwrap_or(""), &from_rel);
+        let qpath = volumes::join_rel(&from_mount, &qrel);
+        let moved = (|| -> Result<(), AppError> {
+            if let Some(p) = qpath.parent() {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::rename(&from, &qpath)?;
+            Ok(())
+        })();
+        if let Err(e) = moved {
+            // L'original n'a pas bougé : la copie est retirée (même contenu, rien n'est perdu).
+            let _ = std::fs::remove_file(&to);
+            return Err(e);
+        }
+        // 3. Base : la fiche suit la copie ; une fiche en quarantaine garde la trace de l'original.
+        let res = (|| -> Result<(), AppError> {
+            let to_root: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM roots WHERE volume_id = ?1 AND (rel_path = '' OR ?2 = rel_path OR ?2 LIKE rel_path || '/%') ORDER BY length(rel_path) DESC LIMIT 1",
+                    params![to_vol, to_rel],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let file_name = to_rel.rsplit('/').next().unwrap_or(to_rel).to_string();
+            conn.execute("DELETE FROM tracks WHERE volume_id = ?1 AND rel_path = ?2 AND id != ?3 AND status = 'missing'", params![to_vol, to_rel, id])?;
+            conn.execute(
+                "UPDATE tracks SET volume_id = ?2, rel_path = ?3, file_name = ?4, root_id = ?5, status = 'ok' WHERE id = ?1",
+                params![id, to_vol, to_rel, file_name, to_root],
+            )?;
+            let (qsize, qmtime) = file_stamp(&qpath);
+            let exceptions = crate::library::index::artist_exceptions(conn).unwrap_or_default();
+            let from_root: Option<i64> = conn.query_row("SELECT id FROM roots WHERE volume_id = ?1 AND rel_path = ?2", params![from_vol, root_rel.clone().unwrap_or_default()], |r| r.get(0)).optional()?;
+            let qid = crate::library::index::store(conn, from_vol, from_root, &qrel, qsize, qmtime, crate::tags::read::read_file(&qpath, &exceptions))?;
+            conn.execute("UPDATE tracks SET status = 'quarantined' WHERE id = ?1", [qid])?;
+            conn.execute(
+                "INSERT INTO quarantine (track_id, volume_id, orig_rel, quar_rel, size, reason) VALUES (?1, ?2, ?3, ?4, ?5, 'moved')
+                 ON CONFLICT(track_id) DO UPDATE SET orig_rel = excluded.orig_rel, quar_rel = excluded.quar_rel, reason = excluded.reason, added_at = unixepoch()",
+                params![qid, from_vol, from_rel, qrel, qsize],
+            )?;
+            conn.execute("DELETE FROM inbox_items WHERE track_id = ?1", [qid]).ok();
+            Ok(())
+        })();
+        if let Err(e) = res {
+            log::error!("Déplacement entre disques : base non mise à jour ({e}) ; retour en arrière");
+            let _ = std::fs::rename(&qpath, &from);
+            let _ = std::fs::remove_file(&to);
+            return Err(e);
+        }
+        crate::rekordbox::journal(conn, id, &from, &to);
+        log::info!("Déplacé vers un autre disque : {from_rel} → {to_rel} (original en quarantaine : {qrel})");
+        Ok(())
     }
 
     /// Annulation / rétablissement des opérations sur les dossiers.
@@ -344,4 +451,33 @@ mod tests {
         assert!(music.join("b.mp3").exists());
         let _ = ids;
     }
+}
+
+/// Deux fichiers ont-ils exactement le même contenu ?
+fn same_bytes(a: &Path, b: &Path) -> Result<bool, AppError> {
+    use std::io::Read;
+    let (ma, mb) = (std::fs::metadata(a)?, std::fs::metadata(b)?);
+    if ma.len() != mb.len() {
+        return Ok(false);
+    }
+    let (mut fa, mut fb) = (std::io::BufReader::with_capacity(1 << 20, std::fs::File::open(a)?), std::io::BufReader::with_capacity(1 << 20, std::fs::File::open(b)?));
+    let (mut ba, mut bb) = (vec![0u8; 1 << 16], vec![0u8; 1 << 16]);
+    loop {
+        let n = fa.read(&mut ba)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        fb.read_exact(&mut bb[..n])?;
+        if ba[..n] != bb[..n] {
+            return Ok(false);
+        }
+    }
+}
+
+/// Taille et date de modification (secondes) d'un fichier.
+fn file_stamp(p: &Path) -> (i64, i64) {
+    let m = std::fs::metadata(p).ok();
+    let size = m.as_ref().map(|m| m.len() as i64).unwrap_or(0);
+    let mtime = m.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    (size, mtime)
 }

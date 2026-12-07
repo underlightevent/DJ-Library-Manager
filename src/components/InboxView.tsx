@@ -17,7 +17,7 @@ interface Props {
 /** Inbox : nouveaux fichiers du dossier d'arrivée, traités automatiquement, puis rangés à la main. */
 export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
   const { t } = useTranslation();
-  const [items, setItems] = useState<{ row: TrackRow; state: string }[]>([]);
+  const [items, setItems] = useState<{ row: TrackRow; state: string; verdict: string | null }[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [picking, setPicking] = useState(false);
   const inboxRoots = roots.filter((r) => r.kind === "inbox");
@@ -25,8 +25,8 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
   const load = useCallback(async () => {
     const list = await inboxList();
     const rows = await libraryRows(list.map(([id]) => id));
-    const state = new Map(list);
-    setItems(rows.map((row) => ({ row, state: state.get(row.id) ?? "pending" })));
+    const state = new Map(list.map(([id, s, v]) => [id, { s, v }]));
+    setItems(rows.map((row) => ({ row, state: state.get(row.id)?.s ?? "pending", verdict: state.get(row.id)?.v ?? null })));
   }, []);
 
   useEffect(() => {
@@ -65,6 +65,7 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
     <div className="settings inbox">
       <h1>{t("nav.inbox")}</h1>
       <p className="note-info"><Info size={14} aria-hidden /> {t("inbox.rekordboxTip")}</p>
+      <p className="hint small">{t("inbox.qualityAuto")} {t("inbox.zipHint")}</p>
       <div className="folder-actions">
         <button className="btn" disabled={selected.size === 0} onClick={() => void onlineSearch([...selected])}>
           <RefreshCw size={16} aria-hidden /> {t("inbox.searchAgain")}
@@ -82,7 +83,7 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
         <p className="muted">{t("inbox.empty")}</p>
       ) : (
         <ul className="inbox-list">
-          {items.map(({ row, state }) => (
+          {items.map(({ row, state, verdict }) => (
             <li key={row.id} className="inbox-item">
               <input
                 type="checkbox"
@@ -99,6 +100,11 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
                 {row.title ? `${row.artists[0] ?? ""} – ${row.title}${row.version ? ` (${row.version})` : ""}` : row.fileName}
                 <span className="muted small"> · {row.fileName}</span>
               </span>
+              {verdict && verdict !== "ok" && (
+                <span className={`badge ${verdict === "corrupt" ? "badge-error" : "badge-warning"}`} title={t(`inbox.quality.${verdict}Hint`)}>
+                  {t(`inbox.quality.${verdict}`)}
+                </span>
+              )}
               <span className={`badge ${state === "done" ? "badge-info" : state === "review" ? "badge-warning" : state === "unidentified" ? "badge-error" : ""}`}>
                 {t(`inbox.state.${state}`, { defaultValue: state })}
               </span>

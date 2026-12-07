@@ -39,7 +39,7 @@ fn b64(bytes: &[u8]) -> String {
 }
 
 /// Chaîne aléatoire sûre (générateur du système).
-fn random_token(n: usize) -> Result<String, AppError> {
+pub(crate) fn random_token(n: usize) -> Result<String, AppError> {
     let mut buf = vec![0u8; n];
     getrandom::fill(&mut buf).map_err(|e| AppError::Network(e.to_string()))?;
     Ok(b64(&buf))
@@ -109,16 +109,19 @@ fn decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-const PAGE_OK: &str = "<!doctype html><meta charset=utf-8><title>DJ Library Manager</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Compte Spotify lié</h2><p>Vous pouvez fermer cette fenêtre et revenir dans DJ Library Manager.</p>";
+fn page_ok(service: &str) -> String {
+    format!("<!doctype html><meta charset=utf-8><title>DJ Library Manager</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Compte {service} lié</h2><p>Vous pouvez fermer cette fenêtre et revenir dans DJ Library Manager.</p>")
+}
 const PAGE_KO: &str = "<!doctype html><meta charset=utf-8><title>DJ Library Manager</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Connexion refusée ou interrompue</h2><p>Revenez dans DJ Library Manager pour réessayer.</p>";
 
 /// Attend le retour du navigateur sur 127.0.0.1 (3 minutes au plus). Renvoie le code.
-fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, AppError> {
+/// `service` : nom affiché (« Spotify », « Tidal »).
+pub(crate) fn wait_for_code(listener: TcpListener, state: &str, service: &str) -> Result<String, AppError> {
     listener.set_nonblocking(true)?;
     let deadline = Instant::now() + Duration::from_secs(180);
     loop {
         if Instant::now() > deadline {
-            return Err(AppError::Network("délai dépassé : la connexion à Spotify n'a pas été terminée dans le navigateur".into()));
+            return Err(AppError::Network(format!("délai dépassé : la connexion à {service} n'a pas été terminée dans le navigateur")));
         }
         let (mut stream, _) = match listener.accept() {
             Ok(s) => s,
@@ -140,13 +143,13 @@ fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, AppError>
         };
         let get = |k: &str| params.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone());
         let ok = get("state").as_deref() == Some(state) && get("code").is_some();
-        let page = if ok { PAGE_OK } else { PAGE_KO };
+        let page = if ok { page_ok(service) } else { PAGE_KO.to_string() };
         let _ = stream.write_all(
             format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len()).as_bytes(),
         );
         if !ok {
             return Err(AppError::Network(match get("error") {
-                Some(e) => format!("Spotify a refusé la connexion ({e})"),
+                Some(e) => format!("{service} a refusé la connexion ({e})"),
                 None => "réponse de connexion invalide".into(),
             }));
         }
@@ -175,7 +178,7 @@ pub fn connect(http: &Http, conn: &Connection, open: impl Fn(&str) -> Result<(),
     let verifier = random_token(64)?;
     let state = random_token(16)?;
     open(&authorize_url(&id, &challenge(&verifier), &state)).map_err(AppError::Network)?;
-    let code = wait_for_code(listener, &state)?;
+    let code = wait_for_code(listener, &state, "Spotify")?;
     let v = http.post_form_json(
         SOURCE,
         TOKEN_URL,

@@ -36,7 +36,8 @@
     "setlist": "Set list",
     "djedit": "DJ Edit",
     "silence": "Suppression du silence",
-    "structure": "Structure"
+    "structure": "Structure",
+    "playlistDrop": "Cliquez pour ouvrir, ou déposez des morceaux ici pour les ajouter."
   },
   "topbar": {
     "searchPlaceholder": "Rechercher dans la bibliothèque",
@@ -318,7 +319,8 @@
     "minimize": "Réduire",
     "overlaySetting": "Afficher la progression des tâches au milieu de l'écran",
     "update": "Téléchargement de la mise à jour",
-    "showOverlay": "Réafficher la progression"
+    "showOverlay": "Réafficher la progression",
+    "duplicatesDeep": "Recherche approfondie des doublons"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -472,7 +474,9 @@
     "noImageInClipboard": "Le presse-papiers ne contient pas d'image.",
     "locked": "Champ « {{field}} » verrouillé : aucune automatisation ne le modifiera",
     "unlocked": "Champ « {{field}} » déverrouillé",
-    "tagsCopied": "Tags copiés : sélectionnez d'autres morceaux puis « Coller les tags »"
+    "tagsCopied": "Tags copiés : sélectionnez d'autres morceaux puis « Coller les tags »",
+    "badYear": "Année non valable (exemple : 2024).",
+    "badBpm": "BPM non valable (entre 20 et 400)."
   },
   "writeErrors": {
     "read_only": "le fichier ou le disque est en lecture seule. Vérifiez qu'il n'est pas protégé en écriture.",
@@ -494,7 +498,7 @@
     "rename_io": "le fichier n'a pas pu être renommé ; il est resté à sa place.",
     "move_conflict": "un fichier du même nom existe déjà dans ce dossier.",
     "move_offline": "le disque est déconnecté.",
-    "move_other_disk": "le déplacement entre deux disques n'est pas encore possible.",
+    "move_other_disk": "le disque d'origine ou de destination est déconnecté.",
     "exists": "un fichier du même nom est déjà à cet endroit ; rien n'a été écrasé.",
     "missing": "le fichier est introuvable.",
     "trash": "le fichier n'a pas pu être envoyé à la corbeille ; il est resté en quarantaine.",
@@ -633,8 +637,11 @@
       "same": "déjà dans ce dossier",
       "conflict": "nom déjà pris",
       "offline": "disque déconnecté",
-      "other_disk": "autre disque"
-    }
+      "other_disk": "autre disque",
+      "copy": "copie vers l'autre disque"
+    },
+    "copyHint_one": "Un morceau va vers un autre disque : il est copié, la copie est vérifiée octet par octet, puis l'original part dans la Quarantaine de son disque (récupérable). Cela peut prendre un peu de temps.",
+    "copyHint_other": "{{count}} morceaux vont vers un autre disque : chacun est copié, la copie est vérifiée octet par octet, puis l'original part dans la Quarantaine de son disque (récupérable). Cela peut prendre un peu de temps."
   },
   "onboarding": {
     "welcome": "Bienvenue",
@@ -722,7 +729,13 @@
     "listen": "Écouter",
     "pause": "Pause",
     "autoRule": "Appliqué automatiquement quand : le score atteint le seuil des réglages (90 par défaut), ou quand le fichier porte déjà le même titre et le même artiste et que le résultat ne fait que remplir des champs vides. Une valeur existante différente part toujours ici, pour votre accord.",
-    "autoRuleTitle": "Quand un titre est-il appliqué automatiquement ?"
+    "autoRuleTitle": "Quand un titre est-il appliqué automatiquement ?",
+    "listenOnline": "Extrait en ligne",
+    "listenOnlineHint": "Écoute 30 secondes du résultat choisi (Deezer ou Apple Music) pour le comparer à votre fichier. Rien n'est enregistré sur l'ordinateur.",
+    "onlineSearching": "Recherche de l'extrait…",
+    "onlinePlaying": "Extrait {{service}} en lecture dans le lecteur du bas. Cliquez « Écouter » pour revenir à votre fichier.",
+    "noOnlinePreview": "Aucun extrait trouvé en ligne pour ce résultat.",
+    "onlinePreviewOff": "Extraits indisponibles (pas de connexion, ou extraits désactivés dans Réglages › Veille)."
   },
   "crop": {
     "title": "Recadrer la pochette",
@@ -756,7 +769,17 @@
       "unidentified": "Non identifié",
       "error": "Erreur",
       "auto": "Traité"
-    }
+    },
+    "quality": {
+      "suspect": "Qualité suspecte",
+      "suspectHint": "Le contrôle qualité automatique pense que ce fichier est un faux haute qualité (son coupé dans les aigus). Vérifiez-le dans le panneau de détail avant de le ranger.",
+      "corrupt": "Fichier abîmé",
+      "corruptHint": "Le contrôle qualité automatique a trouvé des erreurs de lecture ou un fichier coupé. Retéléchargez-le si possible."
+    },
+    "qualityAuto": "Chaque nouveau morceau passe automatiquement au contrôle qualité.",
+    "zipOpened_one": "Archive « {{name}} » ouverte : {{count}} morceau ajouté à l'Inbox. L'archive est gardée dans « Archives ouvertes ».",
+    "zipOpened_other": "Archive « {{name}} » ouverte : {{count}} morceaux ajoutés à l'Inbox. L'archive est gardée dans « Archives ouvertes ».",
+    "zipHint": "Les archives .zip (albums Bandcamp…) déposées dans le dossier d'arrivée sont ouvertes automatiquement ; l'archive est gardée à part."
   },
   "palette": {
     "title": "Palette de commandes",
@@ -863,7 +886,10 @@
     "confirm_one": "Mettre {{count}} fichier en quarantaine",
     "confirm_other": "Mettre {{count}} fichiers en quarantaine",
     "done_one": "{{count}} fichier mis en quarantaine.",
-    "done_other": "{{count}} fichiers mis en quarantaine."
+    "done_other": "{{count}} fichiers mis en quarantaine.",
+    "deep": "Recherche approfondie",
+    "deepHint": "Compare l'empreinte sonore de tous les morceaux entre eux, même sans tags ou mal nommés. Longue la première fois (chaque morceau est écouté), plus rapide ensuite.",
+    "searchingDeep": "Recherche approfondie lancée : l'empreinte de chaque morceau est calculée puis comparée. Suivez l'avancement en bas à droite."
   },
   "quarantine": {
     "intro": "Les fichiers écartés sont rangés dans un dossier « _Quarantaine » sur le même disque, avec leur arborescence d'origine. Ils ne prennent pas de place en plus et reviennent à leur place en un clic.",
@@ -888,7 +914,8 @@
       "remaster": "Remaster annulé",
       "djedit": "DJ edit annulé",
       "stems": "Séparation annulée",
-      "silence": "Avant suppression du silence"
+      "silence": "Avant suppression du silence",
+      "moved": "Copié sur un autre disque"
     },
     "confirmTitle": "Envoyer à la corbeille ?",
     "confirmText_one": "{{count}} fichier ({{size}}) va partir dans la corbeille du système.",
@@ -1054,7 +1081,9 @@
       "userTag": "Étiquette",
       "plays": "Nombre de passages",
       "energy": "Énergie (1 à 10)",
-      "lufs": "Volume (LUFS)"
+      "lufs": "Volume (LUFS)",
+      "addedDays": "Ajouté il y a (jours)",
+      "quality": "Contrôle qualité"
     },
     "ops": {
       "contains": "contient",
@@ -1106,7 +1135,12 @@
     "createCustom_one": "Créer la playlist ({{count}} titre)",
     "createCustom_other": "Créer la playlist ({{count}} titres)",
     "customCreated_one": "Playlist « {{name}} » créée avec {{count}} titre.",
-    "customCreated_other": "Playlist « {{name}} » créée avec {{count}} titres."
+    "customCreated_other": "Playlist « {{name}} » créée avec {{count}} titres.",
+    "verdicts": {
+      "ok": "Bon",
+      "suspect": "Suspect (faux haute qualité ?)",
+      "corrupt": "Abîmé"
+    }
   },
   "rekordbox": {
     "intro": "L'application ne touche jamais à la base de Rekordbox : elle passe par le fichier XML officiel. Importez votre collection pour savoir quels morceaux sont dans Rekordbox (badge « RB ») et les protéger.",
@@ -1182,7 +1216,7 @@
     "pill": "Mise à jour {{version}}",
     "openPage": "Page de téléchargement",
     "install": "Télécharger et installer",
-    "installHint": "« Télécharger et installer » récupère l'installateur, vérifie qu'il est intact, puis le lance et ferme l'application. Votre bibliothèque, vos réglages et vos fichiers audio ne sont pas touchés.",
+    "installHint": "« Télécharger et installer » récupère la mise à jour, vérifie qu'elle est intacte et bien signée par l'application, puis l'installe et relance l'application. Votre bibliothèque, vos réglages et vos fichiers audio ne sont pas touchés.",
     "pageHint": "Téléchargez l'installateur depuis la page de la version, puis ouvrez-le.",
     "installing": "Téléchargement en cours (progression au milieu de l'écran)…",
     "installFailed": "Mise à jour impossible : {{detail}}",
@@ -1318,7 +1352,7 @@
       "offline": "Pas de connexion internet. La liste d'envies reste utilisable.",
       "network": "Le service n'a pas répondu correctement. Réessayez plus tard.",
       "invalid_setting": "Cette source est désactivée ou un réglage manque (Réglages › Sorties).",
-      "not_linked": "Le compte Spotify n'est plus lié (connexion expirée ou révoquée). Reconnectez-le dans Réglages › Sorties.",
+      "not_linked": "Le compte (Spotify ou Tidal) n'est plus lié : connexion expirée ou révoquée. Reconnectez-le dans Réglages › Sorties.",
       "keyring": "Le trousseau du système n'est pas accessible : le compte ne peut pas être lié."
     },
     "spotify": {
@@ -1403,6 +1437,20 @@
       "add": "Ajouter",
       "addPlaceholder": "Ajouter un label (nom exact)",
       "remove": "Retirer « {{label}} »"
+    },
+    "tidal": {
+      "title": "Compte Tidal",
+      "hint": "Facultatif. Lier votre compte Tidal permet de voir vos playlists Tidal dans l'application (d'autres usages suivront). Votre mot de passe n'est jamais tapé ici : la connexion se fait sur le site de Tidal, et l'accès est rangé dans le trousseau de Windows.",
+      "step1": "Connectez-vous sur le site des développeurs Tidal et créez une application (gratuit) :",
+      "step3": "Cochez les accès « user.read », « playlists.read » et « collection.read ».",
+      "step4": "Copiez l'identifiant client (Client ID) de l'application et collez-le ci-dessous, puis cliquez « Lier mon compte Tidal ».",
+      "clientId": "Identifiant client Tidal",
+      "connect": "Lier mon compte Tidal",
+      "connectingHint": "Terminez la connexion dans la page Tidal qui vient de s'ouvrir dans votre navigateur (3 minutes au plus).",
+      "linked": "Compte Tidal lié : {{user}}",
+      "unlinked": "Compte Tidal délié.",
+      "playlists": "Voir mes playlists",
+      "noPlaylists": "Aucune playlist sur ce compte."
     }
   },
   "sets": {
@@ -1734,7 +1782,7 @@
       "wav": "WAV 24 bits",
       "aiff": "AIFF 24 bits (pochette lue par Rekordbox)",
       "flac": "FLAC 24 bits (sans perte, plus léger)",
-      "mp3": "MP3 (pas encore disponible)"
+      "mp3": "MP3 320 kbit/s (avec perte : pour les clés USB et vieux lecteurs)"
     },
     "exportAs": "Exporter en {{format}}"
   },
@@ -2299,7 +2347,8 @@
       "48": "Chaque écran a sa visite guidée : « … › Revoir la visite de cet écran ».",
       "49": "Les petites icônes « ? » expliquent les réglages avancés en une ou deux phrases.",
       "50": "La tonalité Camelot « compatibles avec 8A » donne 8A, 7A, 9A et 8B en un clic.",
-      "51": "Imprimez une set list ou enregistrez-la en PDF avec « Imprimer / PDF »."
+      "51": "Imprimez une set list ou enregistrez-la en PDF avec « Imprimer / PDF ».",
+      "52": "Modifier une cellule : cliquez une fois sur un morceau déjà choisi (clic lent), ou Maj+F2. Entrée enregistre, Échap annule, Tab passe à la cellule suivante."
     },
     "tours": {
       "library": {
@@ -2713,7 +2762,12 @@
     "lead": "Mesures de A avant le mélange",
     "reset": "Tout en automatique",
     "resetHint": "Revenir au calage et aux tempos automatiques",
-    "summary": "Vitesse de A {{a}}, de B {{b}} pendant le mélange ({{bpm}} BPM, {{bars}} mesures), puis {{after}}. Réglages gardés avec le set."
+    "summary": "Vitesse de A {{a}}, de B {{b}} pendant le mélange ({{bpm}} BPM, {{bars}} mesures), puis {{after}}. Réglages gardés avec le set.",
+    "chain": "Écouter le set enchaîné",
+    "chainHint": "Joue toutes les transitions à la suite (fin du morceau A, mélange, début du morceau B), avec les réglages enregistrés pour chacune.",
+    "chainStop": "Arrêter (transition {{n}} sur {{total}})",
+    "chainDone": "Fin du set : toutes les transitions ont été jouées.",
+    "chainSkipped": "Transition {{n}} passée : {{detail}}"
   },
   "exports": {
     "title": "Exporter {{count}} morceau(x)",
@@ -3295,7 +3349,9 @@
     "added": "{{count}} morceau(x) ajouté(s) à « {{name}} ».",
     "reordered": "Ordre modifié.",
     "copyNotAvailable": "La copie (Alt) n'est pas encore possible : le déplacement est proposé.",
-    "dropWhere": "Déposez sur une playlist, un set ou un dossier ouvert dans l'autre panneau."
+    "dropWhere": "Déposez sur une playlist, un set ou un dossier ouvert dans l'autre panneau.",
+    "reorderSorted": "Le tableau est trié : retirez le tri pour voir et changer l'ordre de la playlist.",
+    "clearSort": "Retirer le tri"
   },
   "plImport": {
     "title": "Importer une playlist",
@@ -3628,7 +3684,31 @@
     "doneReplaced": "Silence retiré ({{seconds}} s) : « {{name}} » remplacé. L'ancien fichier est dans la Quarantaine.",
     "doneKept": "Silence retiré ({{seconds}} s) : « {{name}} » créé à côté de l'original.",
     "show": "Voir",
-    "failed": "Rien n'a été modifié : {{detail}}"
+    "failed": "Rien n'a été modifié : {{detail}}",
+    "modeOne": "Un morceau",
+    "modeMany": "Plusieurs morceaux ({{count}})",
+    "batchTrack": "Morceau",
+    "batchLead": "Début coupé",
+    "batchTail": "Fin coupée",
+    "batchState": "État",
+    "batchMeasuring": "Mesure : {{done}} sur {{total}}…",
+    "batchMeasured": "{{count}} morceaux mesurés. Vérifiez la liste, décochez ceux à ne pas toucher.",
+    "batchReady": "Prêt",
+    "batchNothing": "Rien à couper",
+    "batchUnsupported": "Format {{format}} pas encore pris en charge",
+    "batchCheck": "Vérifier",
+    "batchCheckHint": "Ouvrir ce morceau seul pour écouter l'avant / après",
+    "batchApply_one": "Appliquer au morceau coché",
+    "batchApply_other": "Appliquer aux {{count}} morceaux cochés",
+    "batchApplying": "Traitement {{done}} sur {{total}}…",
+    "batchCut": "{{seconds}} s retirées",
+    "batchConfirm_one": "Le silence sera retiré d'un morceau (au total {{seconds}} s). Le son gardé reste identique au bit près.",
+    "batchConfirm_other": "Le silence sera retiré de {{count}} morceaux (au total {{seconds}} s). Le son gardé reste identique au bit près.",
+    "batchDone_one": "Silence retiré d'un morceau.",
+    "batchDone_other": "Silence retiré de {{count}} morceaux.",
+    "batchDoneErrors": "{{ok}} morceau(x) traité(s), {{failed}} en échec (détail dans la liste).",
+    "batchRekordbox_one": "Un morceau coché est dans Rekordbox : ses repères seront décalés. Rechargez-le dans Rekordbox après.",
+    "batchRekordbox_other": "{{count}} morceaux cochés sont dans Rekordbox : leurs repères seront décalés. Rechargez-les dans Rekordbox après."
   },
   "structureTool": {
     "hint": "Corrigez à la main la grille (tempo, premier temps), les sections et les repères d'un morceau. Une structure modifiée n'est jamais remplacée par une nouvelle analyse. Rien n'est écrit dans le fichier audio.",
@@ -3672,6 +3752,10 @@
       "intro": "Intro",
       "build": "Montée",
       "main": "Corps"
-    }
+    },
+    "tempoChanges": "Changements de tempo",
+    "tempoHint": "Pour les morceaux dont le tempo varie (enregistrements live, accélérations) : à partir de l'endroit indiqué, la grille passe au nouveau BPM. Chaque changement est calé sur le temps le plus proche et envoyé à Rekordbox avec l'export XML.",
+    "newBpm": "Nouveau BPM",
+    "addTempo": "Ajouter un changement de tempo (au curseur)"
   }
 }

@@ -40,6 +40,14 @@ pub struct Section {
     pub bars: usize,
 }
 
+/// Changement de tempo (grille à tempo variable) : à partir de `at_ms`, la grille passe à `bpm`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TempoChange {
+    pub at_ms: f64,
+    pub bpm: f64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Cue {
@@ -69,6 +77,9 @@ pub struct Structure {
     /// Modifiée à la main (outil Structure) : jamais remplacée par une nouvelle analyse.
     #[serde(default)]
     pub edited: bool,
+    /// Changements de tempo réglés à la main (morceaux joués en live, accélérations…).
+    #[serde(default)]
+    pub tempo_changes: Vec<TempoChange>,
 }
 
 impl Structure {
@@ -281,6 +292,7 @@ pub fn analyze(path: &Path, tag_bpm: Option<f64>) -> Result<Structure, String> {
         timbre: f.timbre,
         confidence,
         edited: false,
+        tempo_changes: vec![],
     })
 }
 
@@ -429,9 +441,35 @@ pub fn save_edited(conn: &Connection, id: i64, mut s: Structure) -> Result<Struc
     s.sections.retain(|x| x.bars > 0);
     s.cues.retain(|c| c.ms >= 0.0 && c.ms <= s.duration_ms.max(0.0) + 1.0);
     s.cues.sort_by(|a, b| a.ms.total_cmp(&b.ms));
+    // Changements de tempo : après le premier temps, dans le morceau, triés, un par endroit.
+    if s.tempo_changes.iter().any(|c| !(40.0..=250.0).contains(&c.bpm)) {
+        return Err(bad("tempo hors limites (40 à 250 BPM)"));
+    }
+    let (first, end) = (s.first_beat_ms, s.duration_ms);
+    s.tempo_changes.retain(|c| c.at_ms > first && c.at_ms < end);
+    s.tempo_changes.sort_by(|a, b| a.at_ms.total_cmp(&b.at_ms));
+    s.tempo_changes.dedup_by(|a, b| (a.at_ms - b.at_ms).abs() < 50.0);
     s.edited = true;
     save(conn, id, size, mtime, &s)?;
     Ok(s)
+}
+
+/// Segments de la grille : (début en ms, BPM, numéro du temps dans la mesure, 1 à 4).
+/// Chaque changement est calé sur le temps le plus proche de la grille précédente.
+pub fn tempo_segments(s: &Structure) -> Vec<(f64, f64, u8)> {
+    let mut out = vec![(s.first_beat_ms, s.bpm, 1u8)];
+    for c in &s.tempo_changes {
+        let (start, bpm, beat_no) = *out.last().unwrap();
+        let beat = 60_000.0 / bpm;
+        let n = ((c.at_ms - start) / beat).round().max(1.0);
+        let at = start + n * beat;
+        if at >= s.duration_ms || (c.bpm - bpm).abs() < 0.005 {
+            continue;
+        }
+        let no = ((beat_no as i64 - 1 + n as i64) % 4 + 1) as u8;
+        out.push((at, c.bpm, no));
+    }
+    out
 }
 
 /// Oublie la structure d'un morceau (retour à l'analyse automatique).
@@ -609,6 +647,22 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn grille_a_tempo_variable() {
+        let mut s = Structure {
+            bpm: 120.0, first_beat_ms: 100.0, bars: 0, sections: vec![], cues: vec![], lead_silence_ms: 0.0, tail_silence_ms: 0.0,
+            duration_ms: 300_000.0, timbre: vec![], confidence: 1.0, edited: true,
+            tempo_changes: vec![TempoChange { at_ms: 60_120.0, bpm: 124.0 }, TempoChange { at_ms: 400_000.0, bpm: 130.0 }],
+        };
+        // 120 BPM : un temps toutes les 500 ms ; 60 120 ms est calé sur le temps 120 (60 100 ms),
+        // 121e temps depuis le début, donc 1er temps d'une mesure. Le changement hors morceau est ignoré.
+        let seg = tempo_segments(&s);
+        assert_eq!(seg.len(), 2);
+        assert_eq!(seg[1], (60_100.0, 124.0, 1));
+        s.tempo_changes = vec![TempoChange { at_ms: 1_100.0, bpm: 126.0 }];
+        assert_eq!(tempo_segments(&s)[1], (1_100.0, 126.0, 3), "2 temps plus loin : 3e temps de la mesure");
+    }
 
     /// Morceau de synthèse : 1 s de silence, intro (grosse caisse seule) 16 mesures,
     /// drop (grosse caisse + basse + nappe) 16 mesures, break (nappe seule) 8 mesures,

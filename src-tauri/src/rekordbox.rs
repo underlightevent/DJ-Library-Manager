@@ -580,7 +580,11 @@ fn cue_marks(conn: &Connection, id: i64, hot: bool) -> String {
     if st.confidence < 0.15 {
         return String::new();
     }
-    let mut x = format!("      <TEMPO Inizio=\"{:.3}\" Bpm=\"{:.2}\" Metro=\"4/4\" Battito=\"1\"/>\n", st.first_beat_ms / 1000.0, st.bpm);
+    // Grille à tempo variable : un élément TEMPO par segment.
+    let mut x = String::new();
+    for (at, bpm, beat) in crate::prep::structure::tempo_segments(&st) {
+        x.push_str(&format!("      <TEMPO Inizio=\"{:.3}\" Bpm=\"{:.2}\" Metro=\"4/4\" Battito=\"{beat}\"/>\n", at / 1000.0, bpm));
+    }
     for c in &st.cues {
         let num = match c.hot {
             Some(n) if hot => n as i64,

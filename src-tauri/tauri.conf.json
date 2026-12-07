@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DJ Library Manager",
   "mainBinaryName": "dj-library-manager",
-  "version": "0.9.36",
+  "version": "0.9.37",
   "identifier": "com.dj-library-manager.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -141,6 +141,17 @@
       "icons/filetypes/m4a.ico": "filetypes/m4a.ico",
       "icons/filetypes/ogg.ico": "filetypes/ogg.ico",
       "icons/filetypes/opus.ico": "filetypes/opus.ico"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4MEUyQzQ3MjlEMTQwNUUKUldSZVFORXBSeXdPQ0FYUHJCUUsvQ3o2VTlvQUFVbnlnRmFRZk5vN0EyNWI5ZWp5K2RQRE5HcWEK",
+      "endpoints": [
+        "https://github.com/underlightevent/app-player/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

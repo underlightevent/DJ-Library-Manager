@@ -63,6 +63,10 @@ fn column(field: &str) -> Option<(&'static str, &'static str)> {
         "plays" => ("(SELECT count(*) FROM plays p WHERE p.track_id = t.id)", "number"),
         "energy" => ("(SELECT energy FROM analysis a WHERE a.track_id = t.id)", "number"),
         "lufs" => ("(SELECT lufs FROM loudness l WHERE l.track_id = t.id)", "number"),
+        // Grosse mise à jour 0.9.37 : ancienneté dans la bibliothèque (en jours) et contrôle qualité
+        // (« ok », « suspect », « corrupt » ; vide si le morceau n'a pas encore été analysé).
+        "addedDays" => ("((unixepoch() - coalesce(t.added_at, t.indexed_at, unixepoch())) / 86400)", "number"),
+        "quality" => ("(SELECT q.verdict FROM quality q WHERE q.track_id = t.id)", "text"),
         _ => return None,
     })
 }
@@ -370,6 +374,25 @@ mod tests {
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn regles_date_ajout_et_qualite() {
+        let conn = open_in_memory().unwrap();
+        fill(&conn);
+        // Deux morceaux anciens (100 jours), deux récents.
+        conn.execute("UPDATE tracks SET added_at = unixepoch() - 100 * 86400 WHERE title IN ('Titre 0', 'Titre 1')", []).unwrap();
+        conn.execute("UPDATE tracks SET added_at = unixepoch() - 3600 WHERE title IN ('Titre 2', 'Titre 3')", []).unwrap();
+        let recent = Rules { match_all: true, rules: vec![Rule { field: "addedDays".into(), op: "lte".into(), value: "30".into() }] };
+        let (cond, args) = rules_sql(&conn, &recent).unwrap();
+        let n: i64 = conn.query_row(&format!("SELECT count(*) FROM tracks t WHERE {cond}"), rusqlite::params_from_iter(args), |r| r.get(0)).unwrap();
+        assert_eq!(n, 2);
+        let id: i64 = conn.query_row("SELECT id FROM tracks WHERE title = 'Titre 1'", [], |r| r.get(0)).unwrap();
+        conn.execute("INSERT INTO quality (track_id, size, mtime, verdict) VALUES (?1, 0, 0, 'suspect')", [id]).unwrap();
+        let suspect = Rules { match_all: true, rules: vec![Rule { field: "quality".into(), op: "is".into(), value: "suspect".into() }] };
+        let (cond, args) = rules_sql(&conn, &suspect).unwrap();
+        let ids: Vec<i64> = conn.prepare(&format!("SELECT t.id FROM tracks t WHERE {cond}")).unwrap().query_map(rusqlite::params_from_iter(args), |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(ids, vec![id]);
     }
 
     #[test]

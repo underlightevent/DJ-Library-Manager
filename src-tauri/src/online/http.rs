@@ -32,6 +32,7 @@ pub fn min_interval(source: &str) -> Duration {
         "deezer" => Duration::from_millis(250),
         "itunes" => Duration::from_millis(3100),
         "spotify" => Duration::from_millis(200),
+        "tidal" => Duration::from_millis(300),
         _ => Duration::from_millis(1000),
     }
 }

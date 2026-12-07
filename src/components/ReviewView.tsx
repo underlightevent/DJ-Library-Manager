@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "../core/keys";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, ImageOff, Pause, Play, Search, X } from "lucide-react";
+import { Check, CheckCheck, Globe, ImageOff, Pause, Play, Search, X } from "lucide-react";
+import { watchPreview } from "../core/watch";
 import { genreNearest, genresList } from "../core/genres";
 import {
   ONLINE_FIELDS,
@@ -324,6 +325,31 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
   const candidates = useMemo(() => (row ? [...(extra[row.trackId] ?? []), ...row.candidates] : []), [row, extra]);
   const st = useCompareState(row?.current ?? null, candidates, (row?.coverCount ?? 0) > 0, `${row?.trackId}-${candidates.length}`);
 
+  // Extrait de 30 s du résultat choisi (Deezer ou Apple, selon Réglages › Veille), à comparer au fichier.
+  const [onlineMsg, setOnlineMsg] = useState<string | null>(null);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  useEffect(() => setOnlineMsg(null), [row?.trackId, st.chosen]);
+  const listenOnline = async () => {
+    const c = candidates[st.chosen];
+    if (!row || !c?.title || onlineBusy) return;
+    setOnlineBusy(true);
+    setOnlineMsg(null);
+    try {
+      const r = await watchPreview(
+        {
+          rank: 0, title: c.title, artists: c.artists, version: c.version, label: c.label, releaseDate: null, isrc: c.isrc,
+          coverUrl: c.covers[0]?.url ?? null, source: c.source, sourceUrl: null, kind: "track", inLibrary: true, inWishlist: false,
+        },
+        `review:${row.trackId}:${st.chosen}`,
+      );
+      setOnlineMsg(r ? t("review.onlinePlaying", { service: r.service === "apple" ? "Apple Music" : "Deezer" }) : t("review.noOnlinePreview"));
+    } catch {
+      setOnlineMsg(t("review.onlinePreviewOff"));
+    } finally {
+      setOnlineBusy(false);
+    }
+  };
+
   const openCrop = (src: string) => new Promise<CoverData | null>((resolve) => setCrop({ src, resolve }));
 
   const accept = useCallback(async () => {
@@ -466,9 +492,16 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
                   {playingId === row.trackId && playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
                   {playingId === row.trackId && playing ? t("review.pause") : t("review.listen")}
                 </button>
+                {candidates[st.chosen]?.title && (
+                  <button className="btn btn-small" onClick={() => void listenOnline()} disabled={onlineBusy} title={t("review.listenOnlineHint")}>
+                    <Globe size={14} aria-hidden />
+                    {onlineBusy ? t("review.onlineSearching") : t("review.listenOnline")}
+                  </button>
+                )}
                 <strong>{row.fileName}</strong>
                 {row.applied.length > 0 && <span className="muted small"> · {t("review.applied", { fields: row.applied.map((f) => t(`fields.${f}`)).join(", ") })}</span>}
               </div>
+              {onlineMsg && <p className="muted small" role="status">{onlineMsg}</p>}
               {row.status === "error" && row.detail && (
                 <p className="text-error small">{t("review.errorDetail", { detail: row.detail })}</p>
               )}

@@ -32,6 +32,69 @@ interface Props {
   dragFrom?: string;
   /** Dépôt de morceaux à un endroit du tableau (avant la ligne `index`). */
   onDropTracks?: (ids: number[], index: number, ev: globalThis.MouseEvent, from?: string) => void;
+  /** Modification directe d'une cellule (clic lent sur une ligne déjà choisie). Absent : cellules non modifiables. */
+  onEditCell?: (id: number, column: string, value: string) => void;
+  /** Genres de Réglages › Genres (la cellule « Genre » propose cette liste). */
+  genres?: string[];
+}
+
+/** Colonnes modifiables directement dans le tableau. */
+export const EDITABLE_COLUMNS = ["mainArtist", "title", "version", "artists", "album", "year", "genre", "bpm"];
+
+/** Texte de départ d'une cellule en cours de modification. */
+function cellText(row: TrackRow, column: string): string {
+  switch (column) {
+    case "mainArtist": return row.mainArtist ?? "";
+    case "title": return row.title ?? "";
+    case "version": return row.version ?? "";
+    case "artists": return row.artists.join(", ");
+    case "album": return row.album ?? "";
+    case "year": return row.year != null ? String(row.year) : "";
+    case "genre": return row.genre ?? "";
+    case "bpm": return row.bpm != null ? String(row.bpm) : "";
+    default: return "";
+  }
+}
+
+/** Champ de saisie d'une cellule : Entrée enregistre, Échap annule, Tab passe à la cellule suivante. */
+function CellEditor(p: { initial: string; genres?: string[]; column: string; onDone: (value: string | null, next?: 1 | -1) => void }) {
+  const [value, setValue] = useState(p.initial);
+  const done = useRef(false);
+  const finish = (v: string | null, next?: 1 | -1) => {
+    if (done.current) return;
+    done.current = true;
+    p.onDone(v, next);
+  };
+  const keys = (e: KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); finish(value); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(null); }
+    else if (e.key === "Tab") { e.preventDefault(); finish(value, e.shiftKey ? -1 : 1); }
+  };
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  if (p.column === "genre" && p.genres) {
+    const list = p.genres.includes(p.initial) || !p.initial ? p.genres : [p.initial, ...p.genres];
+    return (
+      <select className="cell-editor" autoFocus value={value} onChange={(e) => { setValue(e.target.value); finish(e.target.value); }} onKeyDown={keys} onBlur={() => finish(null)} onMouseDown={stop} onDoubleClick={stop}>
+        <option value="">—</option>
+        {list.map((g) => <option key={g} value={g}>{g}</option>)}
+      </select>
+    );
+  }
+  return (
+    <input
+      className="cell-editor"
+      autoFocus
+      value={value}
+      inputMode={p.column === "year" || p.column === "bpm" ? "decimal" : undefined}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={keys}
+      onBlur={() => finish(value)}
+      onMouseDown={stop}
+      onDoubleClick={stop}
+    />
+  );
 }
 
 /** En-tête de colonne : clic pour trier, glisser pour réordonner, poignée pour la largeur. */
@@ -82,6 +145,11 @@ interface RowProps {
   onDown: (e: MouseEvent, index: number) => void;
   onActivate: (id: number) => void;
   onContext: (e: MouseEvent) => void;
+  /** Colonne en cours de modification sur cette ligne. */
+  editing: string | null;
+  onCellClick?: (e: MouseEvent, id: number, column: string) => void;
+  onEditDone: (id: number, column: string, value: string | null, next?: 1 | -1) => void;
+  genres?: string[];
 }
 
 /** Une ligne du tableau. Mémorisée : le défilement ne redessine pas les lignes inchangées. */
@@ -98,12 +166,33 @@ const Row = memo(function Row(p: RowProps) {
       style={{ transform: `translateY(${p.top}px)`, height: p.height, gridTemplateColumns: p.template, width: p.width }}
       onMouseDown={(e) => p.onDown(e, p.index)}
       onDoubleClick={() => p.onActivate(p.id)}
+      onClick={
+        p.onCellClick && row
+          ? (e) => {
+              // Colonne trouvée d'après la position du clic : marche aussi au-dessus ou au-dessous du texte.
+              const cells = Array.from(e.currentTarget.children) as HTMLElement[];
+              const i = cells.findIndex((c) => {
+                const r = c.getBoundingClientRect();
+                return e.clientX >= r.left && e.clientX < r.right;
+              });
+              if (i >= 0 && p.visible[i]) p.onCellClick!(e, p.id, p.visible[i].state.id);
+            }
+          : undefined
+      }
       onContextMenu={p.onContext}
     >
       {row ? (
         p.visible.map(({ state, def }) => (
-          <div key={state.id} role="gridcell" className={`td align-${def.align ?? "left"}`}>
-            {def.render(row, p.ctx)}
+          <div
+            key={state.id}
+            role="gridcell"
+            className={`td align-${def.align ?? "left"}${p.editing === state.id ? " editing" : ""}`}
+          >
+            {p.editing === state.id ? (
+              <CellEditor initial={cellText(row, state.id)} column={state.id} genres={p.genres} onDone={(v, next) => p.onEditDone(p.id, state.id, v, next)} />
+            ) : (
+              def.render(row, p.ctx)
+            )}
           </div>
         ))
       ) : (
@@ -141,6 +230,10 @@ export function TrackTable(props: Props) {
     () => cols.filter((c) => c.visible).map((c) => ({ state: c, def: COLUMNS.find((d) => d.id === c.id)! })),
     [cols],
   );
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
   const template = visible.map((c) => `${c.state.width}px`).join(" ");
   const totalWidth = visible.reduce((s, c) => s + c.state.width, 0);
 
@@ -172,8 +265,44 @@ export function TrackTable(props: Props) {
   const ctx = useMemo(() => ({ t, locale: i18n.language, keyNotation }), [t, i18n.language, keyNotation]);
   // Gestionnaires stables : une ligne n'est redessinée que si son contenu change.
   const handlers = useRef<{ down: (e: MouseEvent, i: number) => void; activate: (id: number) => void; context?: (x: number, y: number) => void }>({ down: () => {}, activate: () => {} });
-  const rowDown = useCallback((e: MouseEvent, i: number) => handlers.current.down(e, i), []);
-  const rowActivate = useCallback((id: number) => handlers.current.activate(id), []);
+  // ---------- Modification directe d'une cellule ----------
+  // Un clic lent (sans double-clic) sur la ligne déjà seule choisie ouvre la cellule.
+  const [editing, setEditing] = useState<{ id: number; column: string } | null>(null);
+  const wasOnlySelected = useRef<number | null>(null);
+  const editTimer = useRef<number | null>(null);
+  const cancelEditTimer = () => {
+    if (editTimer.current != null) window.clearTimeout(editTimer.current);
+    editTimer.current = null;
+  };
+  useEffect(() => () => cancelEditTimer(), []);
+  const selectionRefForEdit = useRef(selection);
+  selectionRefForEdit.current = selection;
+  const editHandlers = useRef<{ edit?: Props["onEditCell"]; cols: string[] }>({ cols: [] });
+  editHandlers.current = { edit: props.onEditCell, cols: [] };
+  const rowDown = useCallback((e: MouseEvent, i: number) => {
+    const sel = selectionRefForEdit.current;
+    const id = idsRef.current[i];
+    wasOnlySelected.current = e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && sel.size === 1 && sel.has(id) ? id : null;
+    handlers.current.down(e, i);
+  }, []);
+  const rowActivate = useCallback((id: number) => {
+    cancelEditTimer();
+    handlers.current.activate(id);
+  }, []);
+  const onCellClick = useCallback((e: MouseEvent, id: number, column: string) => {
+    if (!editHandlers.current.edit || e.detail !== 1 || wasOnlySelected.current !== id || !EDITABLE_COLUMNS.includes(column)) return;
+    cancelEditTimer();
+    editTimer.current = window.setTimeout(() => setEditing({ id, column }), 450);
+  }, []);
+  const onEditDone = useCallback((id: number, column: string, value: string | null, next?: 1 | -1) => {
+    setEditing(null);
+    if (value != null) editHandlers.current.edit?.(id, column, value);
+    if (next) {
+      const order = visibleRef.current.map((v) => v.state.id).filter((c) => EDITABLE_COLUMNS.includes(c));
+      const at = order.indexOf(column) + next;
+      if (at >= 0 && at < order.length) setEditing({ id, column: order[at] });
+    } else scrollRef.current?.focus();
+  }, []);
   const revealId = props.revealId;
   useEffect(() => {
     if (revealId == null) return;
@@ -309,6 +438,13 @@ export function TrackTable(props: Props) {
       e.preventDefault();
       onSelectionChange(new Set(ids), ids[current] ?? ids[0] ?? null);
       return;
+    } else if (e.key === "F2" && e.shiftKey && props.onEditCell && current >= 0) {
+      // Maj+F2 : modifier le titre de la ligne choisie directement dans le tableau.
+      e.preventDefault();
+      e.stopPropagation();
+      const first = visible.map((v) => v.state.id).find((c) => EDITABLE_COLUMNS.includes(c));
+      if (first) setEditing({ id: ids[current], column: visible.some((v) => v.state.id === "title") ? "title" : first });
+      return;
     } else if (e.key === "Enter" && current >= 0) {
       props.onActivate?.(ids[current]);
       return;
@@ -383,6 +519,10 @@ export function TrackTable(props: Props) {
                 onDown={rowDown}
                 onActivate={rowActivate}
                 onContext={rowContext}
+                editing={editing?.id === id ? editing.column : null}
+                onCellClick={props.onEditCell ? onCellClick : undefined}
+                onEditDone={onEditDone}
+                genres={props.genres}
               />
             );
           })}

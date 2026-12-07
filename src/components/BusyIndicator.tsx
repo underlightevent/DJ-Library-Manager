@@ -12,7 +12,7 @@ const SHOW_AFTER_MS = 1000;
  * qui avance montre que le logiciel travaille et n'a pas planté. Rien n'est bloqué : l'indicateur
  * laisse passer les clics.
  */
-export function BusyIndicator() {
+export function BusyIndicator({ beside = false }: { beside?: boolean }) {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   const [since, setSince] = useState<number | null>(() => oldestPending()?.since ?? null);
@@ -31,7 +31,7 @@ export function BusyIndicator() {
   return (
     <>
       <div className="busy-bar" aria-hidden />
-      <div className="busy-badge" role="status" aria-live="polite">
+      <div className={`busy-badge${beside ? " beside" : ""}`} role="status" aria-live="polite">
         <Loader2 size={14} className="spin" aria-hidden />
         <span>{t("busy.working")}</span>
         <span className="busy-time">{t("busy.elapsed", { seconds })}</span>

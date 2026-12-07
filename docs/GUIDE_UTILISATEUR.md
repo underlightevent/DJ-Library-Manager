@@ -478,13 +478,36 @@ Un compte lié permet d'ajouter les titres de la liste d'envies à une playlist 
 
 Aucun mot de passe n'est saisi dans l'application ; le jeton est rangé dans le trousseau de Windows ou du Mac. **Déconnecter** l'efface.
 
+### Lier un compte Tidal (optionnel)
+1. Allez sur **developer.tidal.com**, connectez-vous et créez une application (gratuit).
+2. Ajoutez l'adresse de retour `http://127.0.0.1:43821/callback` (bouton de copie dans les réglages).
+3. Copiez le **Client ID** dans **Réglages › Sorties › Compte Tidal**, puis **Lier le compte** : votre navigateur s'ouvre sur la page officielle de Tidal, acceptez, revenez dans l'application.
+4. **Voir mes playlists** affiche vos playlists Tidal. L'import et l'ajout à une playlist Tidal viendront ensuite.
+
+Aucun mot de passe n'est saisi dans l'application ; **Déconnecter** efface le jeton.
+
 ## Mises à jour
 
 **… › Rechercher une mise à jour…** (à tout moment) : la fenêtre montre la version installée, la dernière version publiée et ses nouveautés.
-- **Télécharger et installer** (Windows) : l'application télécharge l'installateur, vérifie qu'il est complet et intact (son empreinte doit être exactement celle publiée sur GitHub, sinon rien n'est lancé), puis le lance et se ferme. Suivez l'installateur ; votre bibliothèque, vos réglages, votre historique et vos fichiers audio sont gardés. La progression du téléchargement s'affiche au milieu de l'écran (Annuler possible). Refusé pendant la lecture continue.
+- **Télécharger et installer** : depuis la version 0.9.37, chaque mise à jour est **signée** ; l'application vérifie la signature, installe la mise à jour puis se relance toute seule (Windows et Mac). Pour une version publiée sans signature (Windows), l'application télécharge l'installateur, vérifie qu'il est complet et intact (son empreinte doit être exactement celle publiée sur GitHub, sinon rien n'est lancé), puis le lance et se ferme. Suivez l'installateur ; votre bibliothèque, vos réglages, votre historique et vos fichiers audio sont gardés. La progression du téléchargement s'affiche au milieu de l'écran (Annuler possible). Refusé pendant la lecture continue.
 - **Page de téléchargement** : ouvre la page de la version dans votre navigateur (sur Mac, c'est le seul choix pour l'instant).
 
 Au démarrage, l'application demande aussi à GitHub le numéro de la dernière version (rien d'autre n'est envoyé) : si une version plus récente existe, une notification et une pastille **Mise à jour** en haut de la fenêtre ouvrent cette même fenêtre. **Réglages › Mises à jour** : désactiver cette vérification, ou **Vérifier maintenant**.
+
+## Nouveautés 0.9.37 : où les trouver
+
+- **Modifier une cellule du tableau** : cliquez une fois sur un morceau, puis encore une fois (lentement) sur la cellule à changer ; ou **Maj+F2** pour le titre. Entrée valide, Échap annule, Tab passe à la cellule suivante. Annulable par Ctrl+Z.
+- **Vignettes de pochette** : en densité « confortable », passez la souris sur une vignette pour l'agrandir.
+- **Playlists dans la barre de gauche** : sous « Playlists », glissez des morceaux sur une playlist pour les y ajouter.
+- **Playlists intelligentes** : règles « Ajouté il y a (jours) » et « Contrôle qualité ».
+- **À valider** : **Extrait en ligne** joue l'extrait du résultat trouvé, pour comparer à l'oreille.
+- **Inbox** : le contrôle qualité se fait tout seul ; une archive **.zip** (Bandcamp) déposée dans l'Inbox est ouverte automatiquement, l'archive est rangée dans « Archives ouvertes ».
+- **Suppression du silence** : sélectionnez plusieurs morceaux, puis choisissez **Plusieurs morceaux** en haut de l'outil.
+- **Sets** : **Écouter le set enchaîné** joue toutes les transitions à la suite.
+- **Déplacer vers un autre disque** : glissez les morceaux sur un dossier d'un autre disque, comme pour un déplacement habituel ; la fenêtre indique « copie vérifiée » ; l'original part en Quarantaine.
+- **Doublons** : **Recherche approfondie** compare le son, même sans tags.
+- **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
+- **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
 ## Raccourcis clavier
 

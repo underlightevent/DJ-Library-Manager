@@ -13,7 +13,7 @@ import {
   playlistTrackIds,
   playlistUpdate,
   rekordboxExportXml,
-  RULE_FIELDS,
+  RULE_FIELDS, QUALITY_VERDICTS,
   RULE_OPS,
   type FindOptions,
   type Found,
@@ -85,7 +85,11 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
               value={r.field}
               onChange={(e) => {
                 const k = RULE_FIELDS[e.target.value];
-                set(i, { field: e.target.value, op: e.target.value === "genre" ? "is" : RULE_OPS[k][0], value: "" });
+                set(i, {
+                  field: e.target.value,
+                  op: e.target.value === "genre" || e.target.value === "quality" ? "is" : e.target.value === "addedDays" ? "lte" : RULE_OPS[k][0],
+                  value: e.target.value === "quality" ? "suspect" : "",
+                });
               }}
             >
               {Object.keys(RULE_FIELDS).map((f) => (
@@ -97,7 +101,13 @@ export function RulesEditor({ value, onChange }: { value: Rules; onChange: (r: R
                 <option key={o} value={o}>{t(`playlists.ops.${o}`)}</option>
               ))}
             </select>
-            {needsValue && r.field === "genre" ? (
+            {needsValue && r.field === "quality" ? (
+              <select className="text-input" aria-label={t("playlists.value")} value={r.value} onChange={(e) => set(i, { value: e.target.value })}>
+                {QUALITY_VERDICTS.map((v) => (
+                  <option key={v} value={v}>{t(`playlists.verdicts.${v}`)}</option>
+                ))}
+              </select>
+            ) : needsValue && r.field === "genre" ? (
               <select className="text-input" aria-label={t("playlists.value")} value={r.value} onChange={(e) => set(i, { value: e.target.value })}>
                 <option value="">{genres.length ? t("genres.pick") : t("genres.emptyCatalogShort")}</option>
                 {r.value && !genres.includes(r.value) && <option value={r.value}>{t("genres.outside", { name: r.value })}</option>}

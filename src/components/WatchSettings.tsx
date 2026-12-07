@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardCopy, ExternalLink, Link2, Plus, Star, Unlink } from "lucide-react";
 import { isCoreError } from "../core/api";
-import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, watchOpenUrl, type SpotifyStatus } from "../core/watch";
+import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, tidalConnect, tidalDisconnect, tidalPlaylists, tidalStatus, watchOpenUrl, type SpotifyStatus, type TidalPlaylist } from "../core/watch";
 
 interface Props {
   values: Record<string, string>;
@@ -206,7 +206,119 @@ export function WatchSettings({ values, onSettingChange, onToast }: Props) {
           {connecting && <p className="muted small">{t("watch.settings.connectingHint")}</p>}
         </>
       )}
+      <TidalAccount onSettingChange={onSettingChange} onToast={onToast} copy={copy} errorText={errorText} />
       <p className="muted small">{t("watch.settings.others")}</p>
     </section>
+  );
+}
+
+/** Compte Tidal lié (0.9.37) : identifiant client de l'application créée sur developer.tidal.com,
+ * connexion dans le navigateur (le mot de passe n'est jamais tapé dans l'application). */
+function TidalAccount({ onSettingChange, onToast, copy, errorText }: {
+  onSettingChange: Props["onSettingChange"];
+  onToast: Props["onToast"];
+  copy: (text: string) => Promise<void>;
+  errorText: (e: unknown) => string;
+}) {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<SpotifyStatus | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [lists, setLists] = useState<TidalPlaylist[] | null>(null);
+  useEffect(() => {
+    void tidalStatus()
+      .then((st) => {
+        setStatus(st);
+        setClientId(st.clientId);
+      })
+      .catch(() => {});
+  }, []);
+  const redirect = status?.redirect ?? "http://127.0.0.1:43821/callback";
+  const connect = async () => {
+    setConnecting(true);
+    try {
+      const user = await tidalConnect();
+      setStatus((x) => (x ? { ...x, user } : x));
+      onToast(t("watch.tidal.linked", { user }));
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    } finally {
+      setConnecting(false);
+    }
+  };
+  const disconnect = async () => {
+    try {
+      await tidalDisconnect();
+      setStatus((x) => (x ? { ...x, user: "" } : x));
+      setLists(null);
+      onToast(t("watch.tidal.unlinked"));
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    }
+  };
+  const showLists = async () => {
+    try {
+      setLists(await tidalPlaylists());
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    }
+  };
+  return (
+    <>
+      <h3 className="form-label">{t("watch.tidal.title")}</h3>
+      <p className="hint">{t("watch.tidal.hint")}</p>
+      {status?.user ? (
+        <>
+          <div className="folder-actions">
+            <span>{t("watch.settings.linkedAs", { user: status.user })}</span>
+            <button className="btn btn-small" onClick={() => void showLists()}>{t("watch.tidal.playlists")}</button>
+            <button className="btn btn-small" onClick={() => void disconnect()}>
+              <Unlink size={14} aria-hidden /> {t("watch.settings.disconnect")}
+            </button>
+          </div>
+          {lists && (lists.length ? (
+            <ul className="small">
+              {lists.map((p) => <li key={p.id}>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span></li>)}
+            </ul>
+          ) : <p className="muted small">{t("watch.tidal.noPlaylists")}</p>)}
+        </>
+      ) : (
+        <>
+          <ol className="steps small">
+            <li>
+              {t("watch.tidal.step1")}{" "}
+              <button className="link-btn" onClick={() => void watchOpenUrl("https://developer.tidal.com/dashboard")}>
+                developer.tidal.com <ExternalLink size={12} aria-hidden />
+              </button>
+            </li>
+            <li>
+              {t("watch.settings.step2")} <code>{redirect}</code>{" "}
+              <button className="icon-btn" aria-label={t("watch.spotify.copy")} title={t("watch.spotify.copy")} onClick={() => void copy(redirect)}>
+                <ClipboardCopy size={14} aria-hidden />
+              </button>
+            </li>
+            <li>{t("watch.tidal.step3")}</li>
+            <li>{t("watch.tidal.step4")}</li>
+          </ol>
+          <div className="folder-actions">
+            <input
+              className="text-input"
+              value={clientId}
+              placeholder={t("watch.settings.clientId")}
+              aria-label={t("watch.tidal.clientId")}
+              spellCheck={false}
+              onChange={(e) => {
+                setClientId(e.target.value);
+                onSettingChange("tidal_client_id", e.target.value.trim());
+              }}
+            />
+            <button className="btn btn-primary btn-small" disabled={!clientId.trim() || connecting} onClick={() => void connect()}>
+              <Link2 size={14} aria-hidden /> {connecting ? t("watch.settings.connecting") : t("watch.tidal.connect")}
+            </button>
+          </div>
+          {connecting && <p className="muted small">{t("watch.tidal.connectingHint")}</p>}
+        </>
+      )}
+    </>
   );
 }

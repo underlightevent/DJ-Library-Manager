@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, Maximize2, X } from "lucide-react";
 
-/** Réaffiche au centre de l'écran les tâches réduites (bouton de la liste des tâches). */
+/** Réaffiche en bas à droite les tâches réduites (bouton de la liste des tâches). */
 export const showTaskOverlay = () => window.dispatchEvent(new Event("tasks:overlay-show"));
 import { onEvent, taskCancel, tasksList, type TaskInfo } from "../core/library";
 
@@ -85,10 +85,10 @@ export function TasksPanel({ list, onClose }: { list: TaskInfo[]; onClose: () =>
   );
 }
 
-/** Délai avant d'afficher une tâche au centre : les tâches très courtes ne clignotent pas. */
+/** Délai avant d'afficher une tâche en bas à droite : les tâches très courtes ne clignotent pas. */
 const OVERLAY_DELAY_MS = 1200;
 
-/** Progression des tâches en cours, au milieu de l'écran. « Réduire » la range dans la liste
+/** Progression des tâches en cours, toujours en bas à droite de l'écran. « Réduire » la range dans la liste
  * des tâches (en haut) ; elle reste suivie là. L'écran reste utilisable pendant ce temps. */
 export function TaskOverlay({ running }: { running: TaskInfo[] }) {
   const { t, i18n } = useTranslation();

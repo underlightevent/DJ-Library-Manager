@@ -49,7 +49,7 @@ export function UpdateDialog({ onClose, initial }: { onClose: () => void; initia
           <ExternalLink size={16} aria-hidden /> {t("update.openPage")}
         </button>
       )}
-      {info?.newer && info.installer && (
+      {info?.newer && (info.installer || info.signed) && (
         <button className="btn btn-primary" disabled={state === "installing"} onClick={() => void install()}>
           {state === "installing" ? <Loader2 size={16} className="spin" aria-hidden /> : <Download size={16} aria-hidden />} {t("update.install")}
         </button>
@@ -88,7 +88,7 @@ export function UpdateDialog({ onClose, initial }: { onClose: () => void; initia
             {info.newer ? (
               <>
                 <p>{t("update.available", { version: info.latest })}</p>
-                {info.installer ? <p className="hint">{t("update.installHint")}</p> : <p className="hint">{t("update.pageHint")}</p>}
+                {info.installer || info.signed ? <p className="hint">{t("update.installHint")}</p> : <p className="hint">{t("update.pageHint")}</p>}
                 {state === "installing" && <p className="hint">{t("update.installing")}</p>}
                 {info.notes && <pre className="update-notes">{info.notes}</pre>}
               </>

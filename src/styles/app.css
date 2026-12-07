@@ -2891,6 +2891,7 @@ body.is-dragging * {
   display: inline-block;
   width: 24px;
   height: 24px;
+  transition: transform 0.12s ease;
   border-radius: 3px;
   object-fit: cover;
   vertical-align: middle;
@@ -6829,17 +6830,21 @@ section > .folder-actions > .text-input {
 
 /* Progression des tâches au milieu de l'écran (l'écran reste utilisable autour) */
 .task-overlay {
+  /* Toujours en bas à droite, au-dessus du lecteur (0.9.37). */
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 16px calc(var(--player-height) + 16px) 0;
   pointer-events: none;
   z-index: 900;
 }
 .task-overlay-card {
   pointer-events: auto;
-  width: min(460px, calc(100vw - 32px));
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--player-height) - 80px);
+  overflow-y: auto;
   padding: var(--space-4);
   border-radius: 14px;
   background: var(--color-bg);
@@ -6853,7 +6858,7 @@ section > .folder-actions > .text-input {
 @keyframes task-overlay-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translateY(12px);
   }
 }
 .task-overlay-item {
@@ -6984,7 +6989,7 @@ section > .folder-actions > .text-input {
 .task-pill {
   position: fixed;
   right: 16px;
-  bottom: 96px;
+  bottom: calc(var(--player-height) + 16px);
   z-index: 900;
   display: inline-flex;
   align-items: center;
@@ -7049,10 +7054,10 @@ section > .folder-actions > .text-input {
   to { left: 100%; }
 }
 .busy-badge {
+  /* Avec les autres tâches, en bas à droite (0.9.37). */
   position: fixed;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(var(--player-height) + 16px);
+  right: 16px;
   z-index: 2000;
   display: inline-flex;
   align-items: center;
@@ -7275,4 +7280,99 @@ section > .folder-actions > .text-input {
 }
 .tool-view .sections-bar {
   min-height: 14px;
+}
+
+/* Vignettes plus grandes en affichage confortable ; agrandies au survol. */
+.density-comfortable .cover-thumb {
+  width: 30px;
+  height: 30px;
+}
+.td:has(> .cover-thumb) {
+  overflow: visible;
+}
+img.cover-thumb:hover {
+  transform: scale(3.2);
+  position: relative;
+  z-index: 5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+/* Modification directe d'une cellule du tableau. */
+.td.editing {
+  padding: 0 2px;
+  overflow: visible;
+}
+.cell-editor {
+  width: 100%;
+  height: calc(100% - 4px);
+  font: inherit;
+  padding: 0 4px;
+  border: 1px solid var(--color-accent);
+  border-radius: 3px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.tr:has(img.cover-thumb:hover) {
+  z-index: 3;
+}
+img.cover-thumb:hover {
+  transform-origin: left center;
+}
+
+/* Playlists sous « Playlists » dans la barre latérale (0.9.37). */
+.nav-sublist {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0 0 var(--space-1) 0;
+}
+.nav-item.nav-sub {
+  padding: 3px var(--space-2) 3px 28px;
+  gap: var(--space-2);
+  font-size: 0.92em;
+  color: var(--color-text-secondary);
+}
+.nav-item.nav-sub[aria-current="page"] {
+  color: var(--color-text);
+}
+.nav-item.nav-sub .nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Suppression du silence sur plusieurs morceaux (0.9.37). */
+.batch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.batch-table th,
+.batch-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.batch-table th {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+.batch-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.batch-table tr.on {
+  background: var(--color-accent-soft);
+}
+.batch-table .batch-name {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-table tr.chain-on {
+  background: var(--color-accent-soft);
+}
+/* Une tâche est déjà affichée en bas à droite : l'étiquette se place à sa gauche. */
+.busy-badge.beside {
+  right: calc(min(400px, 100vw - 32px) + 28px);
 }

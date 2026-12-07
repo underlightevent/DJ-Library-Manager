@@ -23,6 +23,7 @@ import {
   Scissors,
   VolumeX,
   Layers,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -88,6 +89,25 @@ interface Props {
   badges?: Partial<Record<ViewId, number>>;
   /** Morceaux glissés depuis le tableau sur « Playlists » ou « Sets » (phase 6). */
   onDropTracks?: (ids: number[]) => void;
+  /** Playlists montrées sous « Playlists » : clic pour ouvrir, dépôt de morceaux pour ajouter. */
+  playlists?: { id: number; name: string; kind: string }[];
+  openPlaylistId?: number | null;
+  onOpenPlaylist?: (id: number) => void;
+  onDropOnPlaylist?: (id: number, ids: number[]) => void;
+}
+
+/** Une playlist dans la barre latérale ; accepte les morceaux glissés si ce n'est pas un filtre. */
+function PlaylistItem({ p, open, onOpen, onDrop }: { p: { id: number; name: string; kind: string }; open: boolean; onOpen?: (id: number) => void; onDrop?: (id: number, ids: number[]) => void }) {
+  const { t } = useTranslation();
+  const accepts = p.kind === "static" && !!onDrop;
+  const ref = useDropTarget<HTMLButtonElement>("tracks", (d) => d.kind === "tracks" && onDrop?.(p.id, d.ids), accepts);
+  const Icon = p.kind === "smart" ? Sparkles : ListMusic;
+  return (
+    <button ref={ref} className="nav-item nav-sub" aria-current={open ? "page" : undefined} onClick={() => onOpen?.(p.id)} title={accepts ? t("nav.playlistDrop") : p.name}>
+      <Icon size={14} strokeWidth={1.75} aria-hidden />
+      <span className="nav-label">{p.name}</span>
+    </button>
+  );
 }
 
 /** Entrée de la barre latérale ; « Playlists » et « Sets » acceptent des morceaux glissés
@@ -123,7 +143,7 @@ function NavItem({ entry, current, collapsed, badge, onSelect, onDropTracks }: {
   );
 }
 
-export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree, badges, onDropTracks }: Props) {
+export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree, badges, onDropTracks, playlists, openPlaylistId, onOpenPlaylist, onDropOnPlaylist }: Props) {
   const { t } = useTranslation();
 
   const item = (entry: NavEntry) => (
@@ -153,7 +173,20 @@ export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree,
       </div>
       <div className="sidebar-section">
         <div className="sidebar-section-title">{t("nav.sectionTools")}</div>
-        {TOOLS.map(item)}
+        {TOOLS.map((entry) =>
+          entry.id === "playlists" && !collapsed && playlists?.length ? (
+            <div key={entry.id}>
+              {item(entry)}
+              <div className="nav-sublist">
+                {playlists.filter((p) => p.kind !== "set").map((p) => (
+                  <PlaylistItem key={p.id} p={p} open={openPlaylistId === p.id && current === "library"} onOpen={onOpenPlaylist} onDrop={onDropOnPlaylist} />
+                ))}
+              </div>
+            </div>
+          ) : (
+            item(entry)
+          ),
+        )}
         {!collapsed && tree}
       </div>
 

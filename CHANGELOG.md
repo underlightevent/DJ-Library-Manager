@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 0.9.37 — Grosse mise à jour : mises à jour signées, édition dans le tableau, playlists, ISRC, Tidal… (à valider)
+
+- **Mises à jour en un clic signées** (Windows et Mac) : chaque nouvelle version est signée avec une clé propre à l'application ; « Télécharger et installer » vérifie cette signature, installe puis relance l'application. Sans signature publiée, l'ancienne méthode (installateur vérifié par empreinte, Windows) reste utilisée.
+- **Tableau** : vraies **vignettes de pochette** (agrandies au survol) ; **édition directe dans les cellules** (artiste, titre, version, artistes, album, année, genre, BPM) : clic lent sur une cellule d'un morceau déjà sélectionné, ou Maj+F2 ; Entrée valide, Échap annule, Tab passe à la cellule suivante.
+- **Playlists dans la barre de gauche** : glisser des morceaux dessus pour les ajouter ; réordonner par glisser dans la playlist (si un tri est actif, un message propose de l'enlever).
+- **Playlists intelligentes** : nouvelles règles **ajouté il y a (jours)** et **résultat du contrôle qualité**.
+- **Recherche en ligne par ISRC** quand le fichier en contient un (MusicBrainz et Deezer) : un ISRC identique compte fortement dans le score.
+- **À valider** : bouton **Extrait en ligne** pour écouter l'extrait Deezer / iTunes du résultat proposé et le comparer au fichier.
+- **Inbox** : contrôle qualité fait automatiquement pendant l'identification, avec un badge de résultat par morceau.
+- **Archives .zip (Bandcamp)** déposées dans l'Inbox : ouvertes automatiquement (sons et pochette dans un dossier au nom de l'archive), archive rangée dans « Archives ouvertes ». Une archive abîmée ou incomplète n'est pas touchée.
+- **Suppression du silence en lot** : mesure de plusieurs morceaux, choix de ceux à traiter, résultat ligne par ligne.
+- **Sets** : **écouter le set enchaîné** (toutes les transitions à la suite, arrêt possible).
+- **Déplacer vers un autre disque** : copie vérifiée octet par octet, puis l'original part en Quarantaine sur son disque (restaurable).
+- **Doublons** : **recherche approfondie** qui compare le son de tous les morceaux de même durée, même sans tags (plus long).
+- **Export MP3 320 kbit/s** (Remaster et conversion), vérifié après écriture (relecture complète, durée).
+- **Outil Structure** : **changements de tempo** (morceaux joués par des musiciens), écrits dans la grille exportée vers Rekordbox.
+- **Compte Tidal** (Réglages › Sorties) : lier son compte (connexion sur la page officielle de Tidal) et voir ses playlists.
+- **Bulle des tâches en cours** toujours en bas à droite de la fenêtre, au-dessus du lecteur.
+
 ## 0.9.36 — Suppression du silence, outil Structure, À valider enrichi (à valider)
 
 - **À valider** : bouton **Écouter** sur chaque morceau ; les valeurs proposées se **corrigent à la main** avant d'accepter ; le **genre** se choisit dans la liste de Réglages › Genres, avec le plus proche déjà présélectionné (« Afro House » trouvé en ligne → « House » si c'est ce que contient votre liste). Un genre sans équivalent n'est jamais écrit.

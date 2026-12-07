@@ -47,9 +47,21 @@ fn fmt(locale_fr: bool, v: f64) -> String {
 }
 
 /// Calcule le score et son détail (en français ; l'interface traduit les mots-clés si besoin).
+/// ISRC en majuscules, sans tirets ni espaces ; `None` s'il n'a pas la forme attendue (12 caractères).
+pub fn normalize_isrc(s: &str) -> Option<String> {
+    let v: String = s.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect();
+    (v.len() == 12).then_some(v)
+}
+
 pub fn score(q: &Query, c: &mut Candidate) {
     let mut total: f64 = 0.0;
     let mut detail: Vec<String> = Vec::new();
+    // Même ISRC dans le fichier et chez la source : c'est le même enregistrement.
+    let same_isrc = matches!((q.isrc.as_deref().and_then(normalize_isrc), c.isrc.as_deref().and_then(normalize_isrc)), (Some(a), Some(b)) if a == b);
+    if same_isrc {
+        total += 25.0;
+        detail.push("ISRC identique".into());
+    }
 
     // Empreinte : jusqu'à 45 points.
     match c.fingerprint_score {
@@ -124,7 +136,9 @@ pub fn score(q: &Query, c: &mut Candidate) {
         detail.push(format!("confirmé par {}", c.confirmed_by.join(", ")));
     }
 
-    if c.fingerprint_score.is_none() {
+    // Sans empreinte, la recherche par le nom ne suffit jamais à appliquer automatiquement ;
+    // un ISRC identique, oui (le score dépend encore du titre, de la version et de la durée).
+    if c.fingerprint_score.is_none() && !same_isrc {
         total = total.min(75.0);
     }
     c.score = total.round().clamp(0.0, 100.0) as u8;
@@ -199,6 +213,23 @@ mod tests {
         score(&q("Titre", Some("Extended Mix"), 400_000), &mut c);
         assert!(c.score <= 75);
         assert_eq!(decide(c.score, 90, 60), Decision::Review, "{}", c.score);
+    }
+
+    #[test]
+    fn isrc_identique_suffit_sans_empreinte() {
+        let mut c = cand("Titre", Some("Extended Mix"), 400_000, None);
+        c.isrc = Some("FR-XXX-12-00001".into());
+        let mut query = q("Titre", Some("Extended Mix"), 400_000);
+        query.isrc = normalize_isrc("frxxx1200001");
+        score(&query, &mut c);
+        assert!(c.score >= 90, "{} {:?}", c.score, c.score_detail);
+        assert!(c.score_detail.iter().any(|d| d == "ISRC identique"));
+        // ISRC identique mais autre version : jamais automatique.
+        let mut other = cand("Titre", Some("Radio Edit"), 200_000, None);
+        other.isrc = Some("FRXXX1200001".into());
+        score(&query, &mut other);
+        assert!(other.score < 60, "{}", other.score);
+        assert_eq!(normalize_isrc("abc"), None);
     }
 
     #[test]

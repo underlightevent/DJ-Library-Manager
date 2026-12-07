@@ -5,6 +5,7 @@
 pub mod preview;
 pub mod sources;
 pub mod spotify;
+pub mod tidal;
 
 use std::collections::HashSet;
 

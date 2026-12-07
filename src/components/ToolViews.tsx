@@ -182,6 +182,177 @@ function Wave({ peaks, durationMs, cutStart, cutEnd, cursor, playMs, onSeek, mar
 
 const THRESHOLDS = [-60, -50, -40] as const;
 
+interface BatchLine {
+  row: TrackRow;
+  det: SilenceDetection | null;
+  error: string | null;
+  checked: boolean;
+  result?: { ok: boolean; text: string };
+}
+
+/** Suppression du silence sur plusieurs morceaux : mesure de chacun, liste à vérifier, application en une fois. */
+function SilenceBatch({ ids, onOpenOne, onToast, onOpenTrack }: { ids: number[]; onOpenOne: (r: TrackRow) => void; onToast: Toast; onOpenTrack: (id: number) => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const [thr, setThr] = useState<number>(SILENCE_DEFAULT_DB);
+  const [keep, setKeep] = useState(false);
+  const [lines, setLines] = useState<BatchLine[]>([]);
+  const [measured, setMeasured] = useState(0);
+  const [applying, setApplying] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const sec = (ms: number) => (ms / 1000).toLocaleString(lang, { maximumFractionDigits: 1 });
+  const key = ids.join(",");
+
+  // Mesure, un morceau après l'autre (la liste se remplit au fur et à mesure).
+  useEffect(() => {
+    let stale = false;
+    setLines([]);
+    setMeasured(0);
+    void (async () => {
+      const rows = await libraryRows(ids);
+      if (stale) return;
+      setLines(rows.map((row) => ({ row, det: null, error: null, checked: false })));
+      for (let i = 0; i < rows.length; i++) {
+        let line: Partial<BatchLine>;
+        try {
+          const det = await silenceDetect(rows[i].id, thr);
+          line = { det, checked: !det.unsupported && !det.nothing && rows[i].online };
+        } catch (e) {
+          line = { error: errText(t, e) };
+        }
+        if (stale) return;
+        setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...line } : l)));
+        setMeasured(i + 1);
+      }
+    })();
+    return () => {
+      stale = true;
+    };
+  }, [key, thr, t]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const todo = lines.filter((l) => l.checked && l.det && !l.result);
+  const totalCut = todo.reduce((n, l) => n + (l.det ? l.det.keepStartMs + (l.det.durationMs - l.det.keepEndMs) : 0), 0);
+  const inRb = todo.filter((l) => l.det?.inRekordbox).length;
+  const done = measured === lines.length && lines.length > 0;
+
+  const applyAll = async () => {
+    setConfirm(false);
+    playerCommand("stop");
+    let ok = 0;
+    let failed = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (!l.checked || !l.det || l.result) continue;
+      setApplying(i);
+      let result: BatchLine["result"];
+      try {
+        const r = await silenceApply(l.row.id, thr, keep, t("silence.label"));
+        result = { ok: true, text: t("silence.batchCut", { seconds: sec(r.removedMs) }) };
+        ok++;
+      } catch (e) {
+        result = { ok: false, text: errText(t, e) };
+        failed++;
+      }
+      setLines((ls) => ls.map((x, k) => (k === i ? { ...x, result, checked: false } : x)));
+    }
+    setApplying(null);
+    onToast(failed ? t("silence.batchDoneErrors", { ok, failed }) : t("silence.batchDone", { count: ok }), undefined, failed ? "error" : undefined);
+  };
+
+  return (
+    <>
+      <div className="tool-row">
+        <label className="form-label" htmlFor="sil-thr-b">{t("silence.threshold")}</label>
+        <select id="sil-thr-b" value={thr} disabled={applying != null} onChange={(e) => setThr(Number(e.target.value))}>
+          {THRESHOLDS.map((v) => (
+            <option key={v} value={v}>{t(`silence.thresholds.${-v}`)}</option>
+          ))}
+        </select>
+        <span className="muted small">{done ? t("silence.batchMeasured", { count: lines.length }) : t("silence.batchMeasuring", { done: measured, total: lines.length })}</span>
+      </div>
+      <table className="batch-table">
+        <thead>
+          <tr>
+            <th />
+            <th>{t("silence.batchTrack")}</th>
+            <th className="num">{t("silence.batchLead")}</th>
+            <th className="num">{t("silence.batchTail")}</th>
+            <th>{t("silence.batchState")}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => {
+            const can = !!l.det && !l.det.unsupported && !l.det.nothing && l.row.online && !l.result;
+            return (
+              <tr key={l.row.id} className={applying === i ? "on" : undefined}>
+                <td>
+                  <input type="checkbox" aria-label={rowLabel(l.row)} disabled={!can || applying != null} checked={l.checked} onChange={(e) => setLines((ls) => ls.map((x, k) => (k === i ? { ...x, checked: e.target.checked } : x)))} />
+                </td>
+                <td className="batch-name" title={l.row.fileName}>{rowLabel(l.row)}</td>
+                <td className="num tabular">{l.det && !l.det.unsupported ? sec(l.det.keepStartMs) + " s" : ""}</td>
+                <td className="num tabular">{l.det && !l.det.unsupported ? sec(l.det.durationMs - l.det.keepEndMs) + " s" : ""}</td>
+                <td className="small">
+                  {l.result ? (
+                    <span className={l.result.ok ? "text-success" : "text-error"}>{l.result.text}</span>
+                  ) : applying === i ? (
+                    t("silence.working")
+                  ) : l.error ? (
+                    <span className="text-error">{l.error}</span>
+                  ) : !l.det ? (
+                    <span className="muted">{t("silence.measuring")}</span>
+                  ) : l.det.unsupported ? (
+                    <span className="text-warning">{t("silence.batchUnsupported", { format: l.det.format.toUpperCase() })}</span>
+                  ) : l.det.nothing ? (
+                    <span className="muted">{t("silence.batchNothing")}</span>
+                  ) : !l.row.online ? (
+                    <span className="text-warning">{t("badges.offlineShort")}</span>
+                  ) : (
+                    <span>{t("silence.batchReady")}</span>
+                  )}
+                </td>
+                <td>
+                  {l.result?.ok ? (
+                    <button className="btn btn-small" onClick={() => onOpenTrack(l.row.id)}>{t("silence.show")}</button>
+                  ) : (
+                    <button className="btn btn-small" disabled={applying != null} onClick={() => onOpenOne(l.row)} title={t("silence.batchCheckHint")}>{t("silence.batchCheck")}</button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <label className="check-line">
+        <input type="checkbox" checked={keep} disabled={applying != null} onChange={(e) => setKeep(e.target.checked)} />
+        {t("silence.keepOriginal")}
+      </label>
+      {inRb > 0 && !keep && <p className="text-warning small">{t("silence.batchRekordbox", { count: inRb })}</p>}
+      <div className="tool-row">
+        <button className="btn btn-primary" disabled={!done || todo.length === 0 || applying != null} onClick={() => setConfirm(true)}>
+          <Check size={16} aria-hidden /> {t("silence.batchApply", { count: todo.length })}
+        </button>
+        {applying != null && <span className="muted small">{t("silence.batchApplying", { done: lines.slice(0, applying).filter((l) => l.result).length + 1, total: todo.length + lines.slice(0, applying).filter((l) => l.result).length })}</span>}
+      </div>
+      {confirm && (
+        <Modal
+          title={t("silence.confirmTitle")}
+          onClose={() => setConfirm(false)}
+          footer={
+            <>
+              <button className="btn" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
+              <button className="btn btn-primary" autoFocus onClick={() => void applyAll()}>{t("silence.batchApply", { count: todo.length })}</button>
+            </>
+          }
+        >
+          <p>{t("silence.batchConfirm", { count: todo.length, seconds: sec(totalCut) })}</p>
+          <p className="hint">{keep ? t("silence.confirmKeep") : t("silence.confirmReplace")}</p>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function SilenceView({ selection, player, onToast, onOpenTrack }: { selection: number[]; player: PlayerState; onToast: Toast; onOpenTrack: (id: number) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -195,6 +366,9 @@ export function SilenceView({ selection, player, onToast, onOpenTrack }: { selec
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"before" | "after" | null>(null);
   const [confirm, setConfirm] = useState(false);
+  // Plusieurs morceaux choisis dans la bibliothèque : mode « liste » proposé d'abord.
+  const [batch, setBatch] = useState(selection.length > 1);
+  useEffect(() => setBatch(selection.length > 1), [selection.length]);
 
   useEffect(() => {
     setDet(null);
@@ -268,6 +442,16 @@ export function SilenceView({ selection, player, onToast, onOpenTrack }: { selec
     <div className="tool-view">
       <h1 className="tool-title"><VolumeX size={20} aria-hidden /> {t("nav.silence")}</h1>
       <p className="hint">{t("silence.hint")}</p>
+      {selection.length > 1 && (
+        <div className="segmented">
+          <button aria-pressed={!batch} onClick={() => setBatch(false)}>{t("silence.modeOne")}</button>
+          <button aria-pressed={batch} onClick={() => setBatch(true)}>{t("silence.modeMany", { count: selection.length })}</button>
+        </div>
+      )}
+      {batch && selection.length > 1 ? (
+        <SilenceBatch ids={selection} onToast={onToast} onOpenTrack={onOpenTrack} onOpenOne={(r) => { setRow(r); setBatch(false); }} />
+      ) : (
+      <>
       <ToolTrackPicker selection={selection} current={row} onPick={setRow} />
       {row && (
         <div className="tool-row">
@@ -350,6 +534,8 @@ export function SilenceView({ selection, player, onToast, onOpenTrack }: { selec
           <p>{t("silence.confirmText", { lead: sec(det.keepStartMs), tail: sec(det.durationMs - det.keepEndMs), name: row.fileName })}</p>
           <p className="hint">{keep ? t("silence.confirmKeep") : t("silence.confirmReplace")}</p>
         </Modal>
+      )}
+      </>
       )}
     </div>
   );
@@ -599,6 +785,51 @@ export function StructureView({ selection, player, onToast }: { selection: numbe
           </table>
           <button className="btn btn-small" onClick={() => setDraft({ ...draft, cues: [...draft.cues, { hot: null, name: t("structureTool.newCue"), ms: playMs ?? cursor }].sort((a, b) => a.ms - b.ms) })}>
             <Plus size={12} aria-hidden /> {t("structureTool.addCue")}
+          </button>
+
+          <h3 className="detail-section">{t("structureTool.tempoChanges")}</h3>
+          <p className="hint small">{t("structureTool.tempoHint")}</p>
+          {(draft.tempoChanges ?? []).length > 0 && (
+            <table className="tool-table">
+              <thead>
+                <tr>
+                  <th>{t("structureTool.time")}</th>
+                  <th>{t("structureTool.newBpm")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {(draft.tempoChanges ?? []).map((c, i) => {
+                  const setTc = (p: Partial<{ atMs: number; bpm: number }>) =>
+                    setDraft({ ...draft, tempoChanges: (draft.tempoChanges ?? []).map((x, k) => (k === i ? { ...x, ...p } : x)) });
+                  return (
+                    <tr key={i}>
+                      <td className="tool-cell-time">
+                        <NumInput value={c.atMs / 1000} min={0} max={draft.durationMs / 1000} step={0.01} label={t("structureTool.time")} onChange={(v) => setTc({ atMs: v * 1000 })} />
+                        <button className="btn btn-small" onClick={() => { setCursor(c.atMs); void listenAt(c.atMs); }} aria-label={t("structureTool.listen")}><Play size={12} aria-hidden /></button>
+                        <button className="btn btn-small" disabled={playMs == null} onClick={() => playMs != null && setTc({ atMs: playMs })}>{t("structureTool.here")}</button>
+                      </td>
+                      <td>
+                        <NumInput value={c.bpm} min={40} max={250} step={0.01} label={t("structureTool.newBpm")} onChange={(v) => setTc({ bpm: v })} />
+                      </td>
+                      <td>
+                        <button className="btn btn-small" aria-label={t("structureTool.remove")} onClick={() => setDraft({ ...draft, tempoChanges: (draft.tempoChanges ?? []).filter((_, k) => k !== i) })}>
+                          <Trash2 size={12} aria-hidden />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <button
+            className="btn btn-small"
+            onClick={() =>
+              setDraft({ ...draft, tempoChanges: [...(draft.tempoChanges ?? []), { atMs: playMs ?? cursor, bpm: draft.bpm }].sort((x, y) => x.atMs - y.atMs) })
+            }
+          >
+            <Plus size={12} aria-hidden /> {t("structureTool.addTempo")}
           </button>
           <p className="hint small">{t("structureTool.rekordboxHint")}</p>
         </>

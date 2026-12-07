@@ -213,9 +213,10 @@ const previewHealth: HealthReport = {
 };
 
 // ---------- Doublons ----------
-export async function duplicatesFind(): Promise<boolean> {
+/** `deep` : comparer les empreintes de tous les morceaux (doublons sans tags ou mal nommés). */
+export async function duplicatesFind(deep = false): Promise<boolean> {
   if (!inTauri) return true;
-  return invoke<boolean>("duplicates_find");
+  return invoke<boolean>("duplicates_find", { deep });
 }
 
 export async function duplicatesList(): Promise<DuplicateGroup[]> {

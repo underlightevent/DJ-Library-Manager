@@ -184,6 +184,29 @@ export async function watchOpenUrl(url: string): Promise<void> {
   await invoke("watch_open_url", { url });
 }
 
+// ---------- Compte Tidal (0.9.37) ----------
+
+export interface TidalPlaylist {
+  id: string;
+  name: string;
+  count: number;
+}
+
+export async function tidalStatus(): Promise<SpotifyStatus> {
+  if (!inTauri) return { clientId: "", user: "", redirect: "http://127.0.0.1:43821/callback" };
+  return invoke<SpotifyStatus>("tidal_status");
+}
+export async function tidalConnect(): Promise<string> {
+  return invoke<string>("tidal_connect");
+}
+export async function tidalDisconnect(): Promise<void> {
+  await invoke("tidal_disconnect");
+}
+export async function tidalPlaylists(): Promise<TidalPlaylist[]> {
+  if (!inTauri) return [{ id: "1", name: "Warm-up", count: 12 }];
+  return invoke<TidalPlaylist[]>("tidal_playlists");
+}
+
 export async function spotifyStatus(): Promise<SpotifyStatus> {
   if (!inTauri) return { clientId: "", user: "", redirect: "http://127.0.0.1:43821/callback" };
   return invoke<SpotifyStatus>("spotify_status");

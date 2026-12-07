@@ -1,6 +1,7 @@
 //! Bibliothèque : dossiers racines, disques, indexation en tâche de fond,
 //! surveillance des changements faits en dehors de l'application.
 
+pub mod archives;
 pub mod edit;
 pub mod genres;
 pub mod cloud;
@@ -326,6 +327,8 @@ impl Library {
                     }
                     let Some(mount) = mounts.get(&root.volume_id) else { continue };
                     task.detail(volumes::join_rel(mount, &root.rel_path).to_string_lossy().into_owned());
+                    // Dossier d'arrivée : les archives ZIP (Bandcamp…) sont ouvertes avant l'indexation.
+                    me.open_inbox_zips(&conn, root.id, &volumes::join_rel(mount, &root.rel_path), None);
                     let notify = || me.notify_changed(false);
                     match index::scan_root(&mut conn, &root, mount, &exceptions, Some(&task), &notify) {
                         Ok(stats) => log::info!("Indexation de la racine {} : {:?}", root.id, stats),
@@ -494,6 +497,30 @@ impl Library {
         });
     }
 
+    /// Ouvre les archives ZIP d'un dossier d'arrivée (`only` : celle-ci seulement).
+    fn open_inbox_zips(&self, conn: &Connection, root_id: i64, dir: &Path, only: Option<&Path>) -> usize {
+        let kind: Option<String> = conn.query_row("SELECT kind FROM roots WHERE id = ?1", [root_id], |r| r.get(0)).ok();
+        if kind.as_deref() != Some("inbox") {
+            return 0;
+        }
+        let zips = match only {
+            Some(p) => vec![p.to_path_buf()],
+            None => archives::pending_zips(dir),
+        };
+        let mut n = 0;
+        for z in zips {
+            match archives::open_zip(&z, &dir.join(archives::OPENED_DIR)) {
+                Ok(o) => {
+                    n += 1;
+                    let name = z.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.emit("inbox:zip-opened", (name, o.audio));
+                }
+                Err(e) => log::info!("Archive {} pas encore ouverte : {e}", z.display()),
+            }
+        }
+        n
+    }
+
     fn handle_fs_changes(self: &Arc<Self>, paths: HashSet<PathBuf>) -> Result<(), AppError> {
         let conn = self.conn()?;
         let exceptions = index::artist_exceptions(&conn)?;
@@ -502,7 +529,7 @@ impl Library {
         let mut rescan: HashSet<i64> = HashSet::new();
         for p in paths {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if name.starts_with('.') || p.components().any(|c| c.as_os_str() == index::QUARANTINE_DIR) {
+            if name.starts_with('.') || p.components().any(|c| c.as_os_str() == index::QUARANTINE_DIR || c.as_os_str() == archives::OPENED_DIR) {
                 continue;
             }
             // Racine concernée
@@ -517,7 +544,12 @@ impl Library {
             if p.is_dir() {
                 rescan.insert(root.id);
             } else if p.is_file() {
-                if is_audio_path(&p) {
+                if archives::is_zip(&p) {
+                    let dir = volumes::join_rel(&mount, &root.rel_path);
+                    if self.open_inbox_zips(&conn, root.id, &dir, Some(&p)) > 0 {
+                        rescan.insert(root.id);
+                    }
+                } else if is_audio_path(&p) {
                     let meta = std::fs::metadata(&p)?;
                     let mtime = meta
                         .modified()

@@ -913,10 +913,14 @@ async fn online_call_stats(state: State<'_, AppState>) -> Result<Vec<(String, i6
 }
 
 #[tauri::command]
-async fn inbox_list(state: State<'_, AppState>) -> Result<Vec<(i64, String)>, AppError> {
+async fn inbox_list(state: State<'_, AppState>) -> Result<Vec<(i64, String, Option<String>)>, AppError> {
     state.with_db(|c| {
-        let mut st = c.prepare("SELECT track_id, state FROM inbox_items ORDER BY added_at DESC")?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+        // Avec le verdict du contrôle qualité automatique (vide tant qu'il n'est pas fait).
+        let mut st = c.prepare(
+            "SELECT i.track_id, i.state, (SELECT q.verdict FROM quality q WHERE q.track_id = i.track_id)
+             FROM inbox_items i ORDER BY i.added_at DESC",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
     })
 }
@@ -1120,15 +1124,16 @@ static QUALITY_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 
 /// Lance la recherche des doublons en tâche de fond (empreintes calculées si besoin).
 #[tauri::command]
-async fn duplicates_find(state: State<'_, AppState>) -> Result<bool, AppError> {
+async fn duplicates_find(state: State<'_, AppState>, deep: Option<bool>) -> Result<bool, AppError> {
     use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
     if DUPLICATES_RUNNING.swap(true, Ordering::SeqCst) {
         return Ok(false);
     }
     std::thread::spawn(move || {
-        let task = lib.tasks.start("tasks.duplicates", None);
-        match duplicates::find(&lib, Some(&task)) {
+        let deep = deep.unwrap_or(false);
+        let task = lib.tasks.start(if deep { "tasks.duplicatesDeep" } else { "tasks.duplicates" }, None);
+        match duplicates::find(&lib, Some(&task), deep) {
             Ok(_) => task.finish(),
             Err(AppError::Cancelled) => task.finish(),
             Err(e) => task.fail(e.to_string()),
@@ -1800,6 +1805,47 @@ async fn spotify_connect(app: tauri::AppHandle, state: State<'_, AppState>) -> R
     .await
 }
 
+/// Compte Tidal (0.9.37) : même principe que Spotify.
+#[tauri::command]
+async fn tidal_status(state: State<'_, AppState>) -> Result<SpotifyStatus, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let linked = online::key_get(watch::tidal::KEY_REFRESH).is_some();
+        Ok(SpotifyStatus {
+            client_id: settings::get(&conn, "tidal_client_id")?.unwrap_or_default(),
+            user: if linked { settings::get(&conn, "tidal_user")?.unwrap_or_default() } else { String::new() },
+            redirect: watch::spotify::REDIRECT,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn tidal_connect(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<String, AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        watch::tidal::connect(&online.http, &conn, |url| app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string()))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn tidal_disconnect(state: State<'_, AppState>) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || watch::tidal::disconnect(&db::open_worker(lib.db_path())?)).await
+}
+
+#[tauri::command]
+async fn tidal_playlists(state: State<'_, AppState>) -> Result<Vec<watch::tidal::Playlist>, AppError> {
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || watch::tidal::playlists(&online.http, &db::open_worker(lib.db_path())?)).await
+}
+
 #[tauri::command]
 async fn spotify_disconnect(state: State<'_, AppState>) -> Result<(), AppError> {
     let lib = state.library()?.clone();
@@ -2261,8 +2307,69 @@ async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: Strin
 }
 
 #[tauri::command]
-async fn update_check() -> Result<update::UpdateInfo, AppError> {
-    blocking(update::check).await
+async fn update_check(app: tauri::AppHandle) -> Result<update::UpdateInfo, AppError> {
+    let mut info = blocking(update::check).await?;
+    if info.newer {
+        info.signed = signed_update(&app).await.is_some();
+    }
+    Ok(info)
+}
+
+/// Mise à jour signée publiée avec la version (fichier latest.json, D-909). `None` si la version
+/// publiée n'en a pas : l'ancienne méthode (installateur vérifié par empreinte) prend le relais.
+async fn signed_update(app: &tauri::AppHandle) -> Option<tauri_plugin_updater::Update> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| log::info!("Mise à jour signée indisponible : {e}")).ok()?;
+    updater.check().await.map_err(|e| log::info!("Mise à jour signée introuvable : {e}")).ok().flatten()
+}
+
+/// Télécharge la mise à jour signée (signature vérifiée par Tauri avec la clé publique intégrée),
+/// l'installe puis relance l'application. Annulable pendant le téléchargement.
+async fn install_signed(app: &tauri::AppHandle, tasks: &Arc<Tasks>, up: tauri_plugin_updater::Update) -> Result<(), AppError> {
+    let task = tasks.start("tasks.update", Some(format!("v{}", up.version)));
+    let mut done = 0u64;
+    let res = {
+        let dl = up.download(
+            |n, total| {
+                if done == 0 {
+                    if let Some(t) = total {
+                        task.set_total(t);
+                    }
+                }
+                done += n as u64;
+                task.progress(done);
+            },
+            || {},
+        );
+        let cancel = async {
+            while !task.is_cancelled() {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            }
+        };
+        tokio::select! {
+            r = dl => Some(r),
+            _ = cancel => None,
+        }
+    };
+    let bytes = match res {
+        Some(Ok(b)) => b,
+        Some(Err(e)) => {
+            task.fail(e.to_string());
+            return Err(AppError::Network(e.to_string()));
+        }
+        None => {
+            task.finish();
+            return Err(AppError::Cancelled);
+        }
+    };
+    task.finish();
+    log::info!("Mise à jour signée v{} : installation", up.version);
+    QUIT_CONFIRMED.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Err(e) = up.install(bytes) {
+        QUIT_CONFIRMED.store(false, std::sync::atomic::Ordering::Relaxed);
+        return Err(AppError::Network(e.to_string()));
+    }
+    app.restart();
 }
 
 /// Télécharge l'installateur de la dernière version (Windows), vérifie son empreinte, le lance
@@ -2271,6 +2378,9 @@ async fn update_check() -> Result<update::UpdateInfo, AppError> {
 async fn update_install(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
     if state.continuous.as_ref().map(|c| c.active()).unwrap_or(false) {
         return Err(AppError::InvalidSetting("continuous_active".into()));
+    }
+    if let Some(up) = signed_update(&app).await {
+        return install_signed(&app, &state.tasks, up).await;
     }
     let tasks = state.tasks.clone();
     let path = blocking(move || {
@@ -2353,6 +2463,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             #[allow(unused_mut)]
             let mut data_dir = app.path().app_data_dir()?;
@@ -2656,6 +2767,10 @@ pub fn run() {
             spotify_status,
             spotify_connect,
             spotify_disconnect,
+            tidal_status,
+            tidal_connect,
+            tidal_disconnect,
+            tidal_playlists,
             spotify_playlists,
             spotify_create_playlist,
             spotify_find,

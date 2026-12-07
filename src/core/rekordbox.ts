@@ -56,6 +56,8 @@ export interface UpdateInfo {
   notes: string | null;
   /** Installateur pour cet ordinateur (Windows), avec son empreinte. */
   installer?: { name: string; url: string; size: number; sha256: string | null } | null;
+  /** Mise à jour signée disponible : installable en un clic, Windows et Mac. */
+  signed?: boolean;
 }
 
 /** Champs des règles des filtres intelligents, avec leur type. */
@@ -80,7 +82,13 @@ export const RULE_FIELDS: Record<string, "text" | "number" | "bool"> = {
   plays: "number",
   energy: "number",
   lufs: "number",
+  // 0.9.37
+  addedDays: "number",
+  quality: "text",
 };
+
+/** Résultats possibles du contrôle qualité (règle « Contrôle qualité »). */
+export const QUALITY_VERDICTS = ["ok", "suspect", "corrupt"];
 
 export const RULE_OPS: Record<"text" | "number" | "bool", string[]> = {
   text: ["contains", "not_contains", "is", "is_not", "empty", "not_empty"],

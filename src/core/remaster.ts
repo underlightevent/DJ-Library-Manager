@@ -171,8 +171,8 @@ export function remasterAb(bypass: boolean) {
 }
 
 /** Formats d'export du Remaster (MP3 : pas d'encodeur à licence permissive pour l'instant). */
-export type ExportFormat = "wav" | "aiff" | "flac";
-export const EXPORT_FORMATS: ExportFormat[] = ["wav", "aiff", "flac"];
+export type ExportFormat = "wav" | "aiff" | "flac" | "mp3";
+export const EXPORT_FORMATS: ExportFormat[] = ["wav", "aiff", "flac", "mp3"];
 
 export async function remasterExport(id: number, settings: RemasterSettings, format: ExportFormat = "wav"): Promise<ExportResult> {
   if (!inTauri) return { trackId: 999, fileName: `Morceau (Remaster).${format}`, lufs: settings.targetLufs ?? -12, peakDb: settings.ceilingDb };

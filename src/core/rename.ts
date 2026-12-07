@@ -14,7 +14,7 @@ export interface PlanItem {
   folder: string;
   oldName: string;
   newName: string | null;
-  status: "ok" | "same" | "conflict" | "reserved" | "empty" | "offline" | "missing";
+  status: "ok" | "same" | "conflict" | "reserved" | "empty" | "offline" | "missing" | "copy" | "other_disk";
   suffixed: boolean;
   longPath: boolean;
   /** Le morceau est dans Rekordbox : il y apparaîtra comme manquant. */

@@ -15,8 +15,9 @@ export function MoveDialog({ ids, target, onClose, onDone }: { ids: number[]; ta
   useEffect(() => {
     void tracksMovePreview(ids, target.volumeId, target.relPath).then(setPlan).catch(() => setPlan([]));
   }, [ids, target]);
-  const ok = plan?.filter((p) => p.status === "ok").length ?? 0;
-  const problems = plan?.filter((p) => !["ok", "same"].includes(p.status)) ?? [];
+  const ok = plan?.filter((p) => p.status === "ok" || p.status === "copy").length ?? 0;
+  const copies = plan?.filter((p) => p.status === "copy").length ?? 0;
+  const problems = plan?.filter((p) => !["ok", "same", "copy"].includes(p.status)) ?? [];
   return (
     <Modal
       title={t("move.title", { count: ids.length, folder: target.name })}
@@ -44,9 +45,10 @@ export function MoveDialog({ ids, target, onClose, onDone }: { ids: number[]; ta
       }
     >
       <p className="hint">{t("move.hint")}</p>
-      {(plan?.filter((p) => p.status === "ok" && p.inRekordbox).length ?? 0) > 0 && (
+      {copies > 0 && <p className="note-info small">{t("move.copyHint", { count: copies })}</p>}
+      {(plan?.filter((p) => (p.status === "ok" || p.status === "copy") && p.inRekordbox).length ?? 0) > 0 && (
         <p className="rekordbox-alert" role="alert">
-          <AlertTriangle size={16} aria-hidden /> {t("rekordbox.renameAlert", { count: plan!.filter((p) => p.status === "ok" && p.inRekordbox).length })}
+          <AlertTriangle size={16} aria-hidden /> {t("rekordbox.renameAlert", { count: plan!.filter((p) => (p.status === "ok" || p.status === "copy") && p.inRekordbox).length })}
         </p>
       )}
       {problems.length > 0 && (
@@ -61,7 +63,11 @@ export function MoveDialog({ ids, target, onClose, onDone }: { ids: number[]; ta
             <ArrowRight size={14} aria-hidden />
             <span className="preview-new" title={p.newName ?? ""}>
               {p.newName}
-              {p.status !== "ok" && <span className="badge badge-error">{t(`move.status.${p.status}`)}</span>}
+              {p.status === "copy" ? (
+                <span className="badge badge-info">{t("move.status.copy")}</span>
+              ) : (
+                p.status !== "ok" && <span className="badge badge-error">{t(`move.status.${p.status}`)}</span>
+              )}
               {p.inRekordbox && p.status === "ok" && <span className="badge badge-rekordbox">Rekordbox</span>}
             </span>
           </div>

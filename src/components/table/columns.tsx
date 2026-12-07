@@ -15,7 +15,7 @@ function CoverThumb({ row }: { row: TrackRow }) {
   useEffect(() => {
     if (row.coverCount === 0 || thumbs.has(key)) return;
     let alive = true;
-    void trackCover(row.id, 64)
+    void trackCover(row.id, 112)
       .catch(() => null)
       .then((c) => {
         thumbs.set(key, c);
@@ -92,7 +92,7 @@ function Badges({ row, ctx }: { row: TrackRow; ctx: RenderCtx }) {
 export const COLUMNS: ColumnDef[] = [
   {
     id: "cover",
-    width: 44,
+    width: 48,
     minWidth: 36,
     align: "center",
     defaultVisible: true,

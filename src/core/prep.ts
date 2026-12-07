@@ -31,6 +31,8 @@ export interface Structure {
   confidence: number;
   /** Modifiée à la main (outil Structure) : jamais remplacée par une analyse. */
   edited?: boolean;
+  /** Grille à tempo variable : à partir de atMs, la grille passe à bpm. */
+  tempoChanges?: { atMs: number; bpm: number }[];
 }
 
 export interface Similar {

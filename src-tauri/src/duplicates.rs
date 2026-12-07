@@ -58,6 +58,12 @@ pub fn fp_similarity(a: &[u32], b: &[u32]) -> f64 {
     best
 }
 
+/// Ressemblance approchée sur un extrait du début (même calcul, 150 trames au plus).
+fn quick_similarity(a: &[u32], b: &[u32]) -> f64 {
+    let n = 150 + MAX_OFFSET as usize;
+    fp_similarity(&a[..a.len().min(n)], &b[..b.len().min(n)])
+}
+
 // ---------------- Meilleure version ----------------
 
 /// Ce qui sert à choisir le fichier à garder.
@@ -194,7 +200,10 @@ impl UnionFind {
 
 /// Recherche complète des doublons ; remplace les groupes précédents (les choix
 /// « à garder » faits à la main sont conservés). Renvoie le nombre de groupes.
-pub fn find(lib: &Library, task: Option<&TaskHandle>) -> Result<usize, AppError> {
+/// `deep` : recherche approfondie, sans s'appuyer sur les tags. Les empreintes de tous les
+/// morceaux sont calculées (longue la première fois, gardées ensuite) et comparées entre elles
+/// dès que les durées sont proches : retrouve les doublons mal nommés ou sans tags.
+pub fn find(lib: &Library, task: Option<&TaskHandle>, deep: bool) -> Result<usize, AppError> {
     let conn = crate::db::open_worker(lib.db_path())?;
     let mounts = lib.mounts();
     let not_dup: HashSet<(i64, i64)> = {
@@ -280,6 +289,25 @@ pub fn find(lib: &Library, task: Option<&TaskHandle>) -> Result<usize, AppError>
             }
         }
     }
+    // 2 bis. Recherche approfondie : toutes les paires de durées proches.
+    if deep {
+        let known: HashSet<(i64, i64)> = to_compare.iter().copied().collect();
+        let mut by_len: Vec<&Cand> = cands.iter().filter(|c| c.duration_ms > 0).collect();
+        by_len.sort_by_key(|c| c.duration_ms);
+        for i in 0..by_len.len() {
+            for j in i + 1..by_len.len() {
+                let (a, b) = (by_len[i], by_len[j]);
+                if b.duration_ms - a.duration_ms > MAX_DURATION_GAP_MS {
+                    break;
+                }
+                let p = pair(a.id, b.id);
+                if known.contains(&p) || same_hash(a.id, b.id) || not_dup.contains(&p) || !versions_compatible(&a.version, &b.version) {
+                    continue;
+                }
+                to_compare.push(p);
+            }
+        }
+    }
     let need: BTreeSet<i64> = to_compare.iter().flat_map(|(a, b)| [*a, *b]).collect();
     if let Some(t) = task {
         t.set_total(need.len() as u64);
@@ -304,8 +332,15 @@ pub fn find(lib: &Library, task: Option<&TaskHandle>) -> Result<usize, AppError>
         }
     }
     let mut similar: Vec<(f64, i64, i64)> = Vec::new();
-    for (a, b) in to_compare {
+    for (n, (a, b)) in to_compare.into_iter().enumerate() {
+        if n % 20_000 == 19_999 && task.map(|t| t.is_cancelled()).unwrap_or(false) {
+            return Err(AppError::Cancelled);
+        }
         if let (Some(fa), Some(fb)) = (fps.get(&a), fps.get(&b)) {
+            // Tri rapide sur un extrait (évite la comparaison complète de deux morceaux sans rapport).
+            if deep && quick_similarity(fa, fb) < 0.7 {
+                continue;
+            }
             let s = fp_similarity(fa, fb);
             if s >= FP_THRESHOLD {
                 similar.push((s, a, b));
@@ -802,6 +837,28 @@ mod tests {
     }
 
     #[test]
+    fn recherche_approfondie_sans_tags() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(&music).unwrap();
+        // Même son en WAV et en FLAC, noms sans rapport et aucun tag.
+        let wav = testdata::write(&music, "piste01.wav", &long_wav(10, 3));
+        let samples = testdata::wav_samples(&std::fs::read(&wav).unwrap());
+        testdata::write(&music, "zz_inconnu.flac", &testdata::flac_from_samples(&samples));
+        // Un autre morceau de même durée : jamais groupé.
+        testdata::write(&music, "autre.wav", &long_wav(10, 40));
+        let (lib, _ids) = library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let mounts = lib.mounts();
+        assert_eq!(find(&lib, None, false).unwrap(), 0, "sans tags, la recherche normale ne les rapproche pas");
+        assert_eq!(find(&lib, None, true).unwrap(), 1);
+        let g = list(&conn, &mounts).unwrap();
+        let mut names: Vec<String> = g[0].members.iter().map(|m| m.track.file_name.clone()).collect();
+        names.sort();
+        assert_eq!(names, vec!["piste01.wav".to_string(), "zz_inconnu.flac".to_string()]);
+    }
+
+    #[test]
     fn wav_et_flac_du_meme_morceau_groupes_versions_differentes_jamais() {
         let dir = tempfile::tempdir().unwrap();
         let music = dir.path().join("musique");
@@ -843,7 +900,7 @@ mod tests {
         let id_of = |name: &str| -> i64 { conn.query_row("SELECT id FROM tracks WHERE file_name = ?1", [name], |r| r.get(0)).unwrap() };
         let (w, f, e, c) = (id_of("Artiste - Titre.wav"), id_of("Artiste - Titre.flac"), id_of("Artiste - Titre (Extended).flac"), id_of("copie.wav"));
 
-        let n = find(&lib, None).unwrap();
+        let n = find(&lib, None, false).unwrap();
         assert_eq!(n, 1, "{:?}", list(&conn, &mounts).unwrap().iter().map(|g| g.members.iter().map(|m| m.track.file_name.clone()).collect::<Vec<_>>()).collect::<Vec<_>>());
         let groups = list(&conn, &mounts).unwrap();
         let ids: Vec<i64> = groups[0].members.iter().map(|m| m.track.id).collect();
@@ -859,12 +916,12 @@ mod tests {
 
         // Choix manuel conservé, puis « pas des doublons » mémorisé.
         set_keeper(&conn, groups[0].id, f).unwrap();
-        find(&lib, None).unwrap();
+        find(&lib, None, false).unwrap();
         let g = list(&conn, &mounts).unwrap();
         assert_eq!(g[0].keeper_id, Some(f));
         assert_eq!(g[0].suggested_id.map(|s| s == w || s == c), Some(true));
         not_duplicates(&conn, g[0].id).unwrap();
-        assert_eq!(find(&lib, None).unwrap(), 0);
+        assert_eq!(find(&lib, None, false).unwrap(), 0);
     }
 
     #[test]
@@ -889,7 +946,7 @@ mod tests {
             let h = crate::audio::hash::audio_stream_hash(&music.join(&p), None).unwrap();
             crate::library::index::set_hash(&conn, id, Some(&h), None).unwrap();
         }
-        assert_eq!(find(&lib, None).unwrap(), 1);
+        assert_eq!(find(&lib, None, false).unwrap(), 1);
         let ida: i64 = conn.query_row("SELECT id FROM tracks WHERE file_name = 'a.wav'", [], |r| r.get(0)).unwrap();
         let g = list(&conn, &lib.mounts()).unwrap();
         assert_eq!(g[0].kind, "exact");

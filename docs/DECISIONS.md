@@ -791,3 +791,36 @@ Les trois outils travaillent sur un morceau : le premier morceau sélectionné d
 
 ### D-908 · Analyse « qualité et structure » regroupée
 Le panneau de détail montre une seule ligne pour le contrôle qualité et la structure ; le bouton **Analyser** lance seulement les analyses qui manquent. Le menu clic droit lance les deux pour la sélection (`analyzeQualityAndStructure`).
+
+
+## Grosse mise à jour (version 0.9.37)
+
+### D-909 · Mises à jour signées (module officiel de Tauri)
+Le module `tauri-plugin-updater` (MIT / Apache-2.0) vérifie chaque mise à jour avec une signature (clé publique intégrée à l'application, clé privée gardée hors du dépôt : dossier « DJ Library Manager - cle de mise a jour » dans Documents, et secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). La compilation automatique ne produit le fichier `latest.json` et les fichiers signés que si le secret existe (`src-tauri/tauri.updater.conf.json`). L'application essaie d'abord la mise à jour signée (Windows et Mac), sinon garde la méthode de D-893. Téléchargement suivi dans les tâches et annulable ; installation Windows en mode « passif » (barre de progression, sans questions), puis relance.
+
+### D-910 · Édition dans les cellules
+Clic lent (plus de 0,45 s) sur une cellule d'un morceau qui était déjà le seul sélectionné, ou Maj+F2 (F2 garde le panneau de détail). Seules les colonnes de texte simples sont modifiables ; le genre se choisit dans la liste de Réglages › Genres. Les valeurs passent par la même écriture que le panneau de détail (historique, Ctrl+Z, mode protégé) ; année 1000 à 2999 et BPM 20 à 400, sinon refus avec un message.
+
+### D-911 · ISRC dans la recherche en ligne
+L'ISRC du fichier est d'abord cherché sur MusicBrainz puis sur Deezer. Un ISRC identique ajoute 25 points et lève le plafond de 75 appliqué sans empreinte audio : c'est un identifiant de l'enregistrement lui-même.
+
+### D-912 · Déplacement entre deux disques
+Un simple renommage est impossible d'un disque à l'autre. Trois étapes : copie sous un nom temporaire, écriture forcée sur le disque, comparaison octet par octet, puis renommage à la place finale ; l'original part ensuite en Quarantaine sur son propre disque (raison « déplacé »), jamais supprimé. En cas d'échec à n'importe quelle étape, la copie est effacée et l'original reste en place. Pas d'annulation par Ctrl+Z pour l'instant (restauration depuis la Quarantaine), noté dans IDEES.
+
+### D-913 · Lecteur d'archives ZIP intégré
+Les archives Bandcamp sont des ZIP simples (« stored » ou « deflate »). Un lecteur court, écrit dans l'application avec `flate2` déjà présent, évite une nouvelle dépendance. Chaque fichier est vérifié (CRC32, taille) ; seuls les sons et images sont extraits, avec des noms nettoyés (aucun chemin ne peut sortir du dossier). L'extraction se fait dans un dossier temporaire renommé à la fin ; l'archive est rangée dans « Archives ouvertes », jamais supprimée. ZIP64 et archives chiffrées : laissées telles quelles.
+
+### D-914 · Encodeur MP3 : audio2mp3-core
+Évalué sur des copies de deux morceaux réels à 320 kbit/s : rapport signal / bruit de 34,5 et 35,5 dB pour audio2mp3-core (MIT ou Apache-2.0, écrit sans reprendre de code LAME, shine ni FFmpeg) contre 30,9 et 31,7 dB pour rusty_mp3, aigus conservés pour les deux. rusty_mp3 écarté (qualité plus faible, provenance moins claire, versions changeant chaque jour), chelys-mp3 écarté (marqué expérimental). Chaque MP3 écrit est relu en entier (même fréquence, mêmes canaux, durée à 80 ms près). Le MP3 reste un format avec perte : proposé pour les clés USB et vieux lecteurs, pas comme format de travail.
+
+### D-915 · Doublons sans tags
+La recherche approfondie compare tous les morceaux dont la durée diffère de moins de 2 secondes, avec un tri rapide préalable sur l'empreinte (paires trop différentes écartées). Bouton séparé car plus long.
+
+### D-916 · Tempo variable
+Les changements de tempo sont saisis dans l'outil Structure (moment et nouveau BPM). Chaque changement est calé sur le temps le plus proche ; l'export Rekordbox écrit un repère de tempo par section (avec le numéro du temps dans la mesure).
+
+### D-917 · Compte Tidal
+Même principe que Spotify : connexion OAuth avec PKCE sur la page officielle de Tidal (le mot de passe n'est jamais tapé dans l'application), identifiant client créé gratuitement par l'utilisateur sur developer.tidal.com, jeton de renouvellement dans le trousseau du système. Première étape : lier, délier, voir ses playlists.
+
+### D-918 · Bulle des tâches en bas à droite
+La fenêtre des tâches en cours est maintenant une bulle fixe en bas à droite, au-dessus du lecteur, qui ne cache plus le centre de l'écran. L'indicateur « Travail en cours » se place à sa gauche quand les deux sont visibles.

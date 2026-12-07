@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { startDrag, useDropTarget } from "../core/dnd";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowRightLeft, ArrowUp, GripVertical, ListOrdered, ListPlus, Pencil, Play, Plus, Trash2, Usb, WandSparkles, X } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, GripVertical, ListOrdered, ListPlus, Pencil, Play, Plus, Square, Trash2, Usb, WandSparkles, X } from "lucide-react";
+import { mixGet, mixPlay } from "../core/prep";
+import { playerCommand, type PlayerState } from "../core/player";
+import { prepError } from "./PrepDialogs";
 import { SetGeneratorDialog } from "./PrepDialogs";
 import { onEvent } from "../core/library";
 import { formatDuration, formatKey } from "../core/format";
@@ -64,6 +67,58 @@ export function SetsView({ pool, selection, keyNotation, values, onPlay, onToast
   const [generator, setGenerator] = useState(false);
   /** Enchaînement réglé : indice du morceau B (le précédent est A). */
   const [mixAt, setMixAt] = useState<number | null>(null);
+  /** Écoute du set enchaîné : indice du morceau B de la transition jouée (null : arrêtée). */
+  const [chainAt, setChainAt] = useState<number | null>(null);
+  const chainRef = useRef<{ at: number | null; started: boolean }>({ at: null, started: false });
+  const playChain = useCallback(
+    async (i: number) => {
+      const set = sets?.find((p) => p.id === current) ?? null;
+      if (!set || i >= tracks.length || !tracks[i - 1]) {
+        chainRef.current = { at: null, started: false };
+        setChainAt(null);
+        if (set && i >= tracks.length) onToast(t("mix.chainDone"));
+        return;
+      }
+      chainRef.current = { at: i, started: false };
+      setChainAt(i);
+      const a = tracks[i - 1].id;
+      const b = tracks[i].id;
+      try {
+        const opts = await mixGet(set.id, a, b).catch(() => ({}));
+        if (chainRef.current.at !== i) return;
+        await mixPlay(a, b, opts);
+      } catch (e) {
+        // Transition impossible (disque débranché, grille introuvable…) : on passe à la suivante.
+        onToast(t("mix.chainSkipped", { n: i, detail: prepError(t, e) }), undefined, "error");
+        if (chainRef.current.at === i) void playChain(i + 1);
+      }
+    },
+    [sets, current, tracks, onToast, t], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const playChainRef = useRef(playChain);
+  playChainRef.current = playChain;
+  useEffect(
+    () =>
+      onEvent<PlayerState>("player:state", (st) => {
+        const c = chainRef.current;
+        if (c.at == null) return;
+        const mine = st.external?.service === "transition";
+        if (mine && st.playing) c.started = true;
+        if (!c.started) return;
+        if (mine && st.ended) void playChainRef.current(c.at + 1);
+        else if (!mine && (st.playing || st.trackId != null)) {
+          // Autre chose lancé dans le lecteur : l'écoute du set s'arrête.
+          chainRef.current = { at: null, started: false };
+          setChainAt(null);
+        }
+      }),
+    [],
+  );
+  const stopChain = () => {
+    chainRef.current = { at: null, started: false };
+    setChainAt(null);
+    playerCommand("stop");
+  };
 
 
   const loadSets = useCallback(async () => {
@@ -204,6 +259,15 @@ export function SetsView({ pool, selection, keyNotation, values, onPlay, onToast
                 <button className="btn btn-small" disabled={tracks.length < 2} onClick={() => setMixAt(1)} title={t("mix.startHint")}>
                   <ArrowRightLeft size={14} aria-hidden /> {t("mix.start")}
                 </button>
+                {chainAt == null ? (
+                  <button className="btn btn-small" disabled={tracks.length < 2} onClick={() => { setMixAt(null); void playChain(1); }} title={t("mix.chainHint")}>
+                    <Play size={14} aria-hidden /> {t("mix.chain")}
+                  </button>
+                ) : (
+                  <button className="btn btn-small btn-primary" onClick={stopChain}>
+                    <Square size={14} aria-hidden /> {t("mix.chainStop", { n: chainAt, total: tracks.length - 1 })}
+                  </button>
+                )}
                 <span className="spacer" />
                 <ExportButtons ids={tracks.map((x) => x.id)} name={set.name} setId={set.id} values={values} onToast={onToast} />
                 <button className="btn btn-small" disabled={!tracks.length} onClick={() => setUsb(true)}>
@@ -234,7 +298,7 @@ export function SetsView({ pool, selection, keyNotation, values, onPlay, onToast
                       <DropRow
                         key={x.id}
                         id={x.id}
-                        className={focus === x.id ? "selected" : ""}
+                        className={focus === x.id ? "selected" : chainAt != null && (i === chainAt || i === chainAt - 1) ? "chain-on" : ""}
                         onDropRow={(dragged) => void move(dragged, i)}
                         onClick={() => setFocus(x.id)}
                       >

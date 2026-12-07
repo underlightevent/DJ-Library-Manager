@@ -164,8 +164,9 @@ export async function onlineCallStats(): Promise<[string, number, number][]> {
   return invoke("online_call_stats");
 }
 
-export async function inboxList(): Promise<[number, string][]> {
-  if (!inTauri) return [[1, "done"], [2, "review"], [3, "pending"], [4, "unidentified"]];
+/** Morceaux de l'Inbox : identifiant, état de la recherche, verdict du contrôle qualité. */
+export async function inboxList(): Promise<[number, string, string | null][]> {
+  if (!inTauri) return [[1, "done", "ok"], [2, "review", "suspect"], [3, "pending", null], [4, "unidentified", "corrupt"]];
   return invoke("inbox_list");
 }
 

@@ -41,7 +41,7 @@ fn target_rel(mount: &Path, rel: &str, label: &str, ext: &str) -> String {
 
 /// Formats du nouveau fichier : « wav » (rendu direct), « aiff » ou « flac » (recopie exacte
 /// du WAV rendu, vérifiée échantillon par échantillon).
-pub const FORMATS: [&str; 3] = ["wav", "aiff", "flac"];
+pub const FORMATS: [&str; 4] = ["wav", "aiff", "flac", "mp3"];
 
 /// Version écrite dans le nouveau fichier : celle de l'original complétée de `word`.
 pub fn derived_version(orig: Option<&str>, word: &str) -> String {

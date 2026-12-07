@@ -651,7 +651,15 @@ mod tests {
         assert_eq!(std::fs::read(&src).unwrap(), original, "original intact");
         // Format inconnu refusé, rien n'est écrit.
         let batch = crate::history::begin_batch(&conn, "history.remaster", None).unwrap();
-        assert!(export_as(&lib, &conn, ids[0], &s, "mp3", batch, None).is_err());
+        assert!(export_as(&lib, &conn, ids[0], &s, "ogg", batch, None).is_err());
+        // MP3 320 : relisible, tags recopiés, durée identique.
+        let batch = crate::history::begin_batch(&conn, "history.remaster", None).unwrap();
+        let r = export_as(&lib, &conn, ids[0], &s, "mp3", batch, None).unwrap();
+        assert_eq!(r.file_name, "titre (Remaster).mp3");
+        let info = crate::tags::read::read_file(&music.join("titre (Remaster).mp3"), &[]).unwrap();
+        assert_eq!(info.tags.version.as_deref(), Some("Remaster"));
+        assert!(matches!(info.bitrate, Some(310..=330)), "{:?}", info.bitrate);
+        assert!((info.duration_ms as i64 - 20_000).abs() < 100, "{}", info.duration_ms);
     }
 
     #[test]

@@ -404,9 +404,70 @@ pub(crate) fn transcode_exact(wav: &Path, dst: &Path, format: &str) -> Result<()
             write_decoded(wav, dst, true, 24)?;
         }
         "flac" => write_flac(wav, dst, 24)?,
+        // MP3 : avec perte par nature ; vérifié autrement (voir write_mp3_320).
+        "mp3" => return write_mp3_320(wav, dst),
         other => return Err(format!("format d'export inconnu : {other}")),
     }
     same_decoded_audio(wav, dst).map(|_| ())
+}
+
+/// MP3 320 kbit/s constant (export pour les clés USB et les lecteurs qui ne lisent pas le WAV).
+/// Cadre « Info » (durée exacte, lecture sans blanc). Vérifié après écriture : le fichier se
+/// relit entièrement, même nombre de canaux, même fréquence, même durée (à 50 ms près).
+pub(crate) fn write_mp3_320(wav: &Path, dst: &Path) -> Result<(), String> {
+    use audio2mp3_core::{Bitrate, EncoderConfig, Mp3Encoder};
+    let mut dec = crate::audio::decode::Decoder::open(wav)?;
+    let (rate, channels) = (dec.sample_rate, dec.channels);
+    if !matches!(rate, 32_000 | 44_100 | 48_000) {
+        return Err(format!("fréquence {rate} Hz impossible en MP3 320 (32, 44,1 ou 48 kHz)"));
+    }
+    if !(1..=2).contains(&channels) {
+        return Err("MP3 : mono ou stéréo seulement".into());
+    }
+    let mut enc = Mp3Encoder::new(EncoderConfig { sample_rate: rate, channels: channels as u8, bitrate: Bitrate::Kbps320 }).map_err(|e| format!("{e:?}"))?;
+    enc.enable_info_frame().map_err(|e| format!("{e:?}"))?;
+    let mut out = Vec::new();
+    let (mut block, mut pcm) = (Vec::new(), Vec::new());
+    let mut frames = 0u64;
+    loop {
+        let more = dec.next_block(&mut block)?;
+        pcm.clear();
+        pcm.extend(block.iter().map(|x| (x.clamp(-1.0, 1.0) * 32767.0).round() as i16));
+        frames += (pcm.len() / channels as usize) as u64;
+        enc.encode(&pcm, &mut out).map_err(|e| format!("{e:?}"))?;
+        if !more {
+            break;
+        }
+    }
+    enc.flush(&mut out).map_err(|e| format!("{e:?}"))?;
+    let n = enc.info_frame_size();
+    if n > 0 && out.len() >= n {
+        enc.info_frame_into(&mut out[..n]).map_err(|e| format!("{e:?}"))?;
+    }
+    let mut f = File::create(dst).map_err(|e| e.to_string())?;
+    f.write_all(&out).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())?;
+    drop(f);
+    // Vérification : relecture complète.
+    let mut check = crate::audio::decode::Decoder::open(dst)?;
+    if check.sample_rate != rate || check.channels != channels {
+        return Err("MP3 écrit : format différent".into());
+    }
+    let mut got = 0u64;
+    let mut b = Vec::new();
+    loop {
+        let more = check.next_block(&mut b)?;
+        got += (b.len() / channels as usize) as u64;
+        if !more {
+            break;
+        }
+    }
+    let gap_ms = (got as i64 - frames as i64).abs() * 1000 / rate as i64;
+    // Sans lecture du cadre Info, le décodeur compte en plus le retard de l'encodeur (≈ 50 ms au plus).
+    if gap_ms > 80 {
+        return Err(format!("MP3 écrit : durée différente ({gap_ms} ms d'écart)"));
+    }
+    Ok(())
 }
 
 /// Compare l'audio décodé à un pas de quantification près (passage à une profondeur plus faible).

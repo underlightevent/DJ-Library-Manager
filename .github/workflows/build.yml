@@ -3,6 +3,7 @@
 #   téléchargeables dans l'onglet « Actions » (rubrique « Artifacts »).
 # - Sur une étiquette de version (v0.1.0, v0.2.0…) : en plus, une version
 #   publiée dans « Releases » avec ses installateurs.
+# - Mises à jour signées : actives si le secret TAURI_SIGNING_PRIVATE_KEY existe.
 # - Signature officielle : prête, mais inactive tant que les secrets ne sont
 #   pas fournis (voir docs/SIGNATURE.md). Sans eux, macOS reçoit une signature
 #   « ad hoc » (obligatoire pour les Mac Apple Silicon).
@@ -45,6 +46,7 @@ jobs:
     env:
       HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' }}
       HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
 
     steps:
       - uses: actions/checkout@v6
@@ -119,8 +121,12 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signature des mises à jour (D-909) : sans la clé, pas de fichier latest.json et
+          # l'application garde l'ancienne méthode (installateur vérifié par empreinte).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ env.HAS_UPDATER_KEY == 'true' && '--config src-tauri/tauri.updater.conf.json' || '' }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: DJ Library Manager ${{ github.ref_name }}
           releaseBody: |

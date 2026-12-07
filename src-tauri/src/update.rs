@@ -23,6 +23,8 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
     /// Installateur de cet ordinateur dans la version publiée (Windows : le « -setup.exe »).
     pub installer: Option<Installer>,
+    /// Mise à jour signée disponible (Windows et Mac) : installable en un clic (D-909).
+    pub signed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -159,6 +161,7 @@ pub fn check() -> Result<UpdateInfo, AppError> {
         url: v["html_url"].as_str().unwrap_or(RELEASES_PAGE).to_string(),
         notes: v["body"].as_str().map(|s| s.chars().take(2000).collect()),
         installer: pick_installer(&v["assets"]),
+        signed: false,
         latest: latest.trim_start_matches('v').to_string(),
         current,
     })
