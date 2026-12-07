@@ -7,6 +7,8 @@ import { bindingsOf, formatCombo, runAction, useShortcutsVersion } from "../core
 import { useKeyNames } from "./Shortcuts";
 import guide from "../../docs/GUIDE_UTILISATEUR.md?raw";
 import logo from "../assets/logo.png";
+import { getVersion } from "@tauri-apps/api/app";
+import { inTauri } from "../core/api";
 
 /** Une rubrique de la notice (titre de niveau 2 et son texte). */
 interface Section {
@@ -216,10 +218,20 @@ export function HelpView({ anchor }: { anchor?: string | null } = {}) {
     if (x.action) setTimeout(() => runAction(x.action!), 50);
   };
 
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => {
+    if (inTauri) void getVersion().then(setVersion).catch(() => {});
+  }, []);
   return (
     <div className="help">
       <aside className="help-toc">
-        <img className="help-logo" src={logo} alt={t("app.name")} />
+        <img className="help-logo brand-img" src={logo} alt={t("app.name")} />
+        <p className="help-about muted small">
+          {t("app.creator")}
+          {version && <> · {t("app.version", { version })}</>}
+          <br />
+          {t("app.copyright")}
+        </p>
         <h1><BookOpen size={20} aria-hidden /> {t("help.title")}</h1>
         <div className="help-search">
           <Search size={15} aria-hidden />

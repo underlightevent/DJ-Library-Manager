@@ -33,6 +33,7 @@ pub fn min_interval(source: &str) -> Duration {
         "itunes" => Duration::from_millis(3100),
         "spotify" => Duration::from_millis(200),
         "tidal" => Duration::from_millis(300),
+        "soundcloud" | "youtube" => Duration::from_millis(300),
         _ => Duration::from_millis(1000),
     }
 }
@@ -274,7 +275,7 @@ impl Http {
 pub fn user_agent(contact: &str) -> String {
     let contact = contact.trim();
     let contact = if contact.is_empty() { "contact non renseigné" } else { contact };
-    format!("dj-library-manager/{} ( {contact} )", env!("CARGO_PKG_VERSION"))
+    format!("noise/{} ( {contact} )", env!("CARGO_PKG_VERSION"))
 }
 
 /// Encodage des paramètres d'adresse (requêtes de recherche).
@@ -313,7 +314,7 @@ mod tests {
     #[test]
     fn encodage_et_user_agent() {
         assert_eq!(encode("Café & Co/1"), "Caf%C3%A9%20%26%20Co%2F1");
-        assert!(user_agent("").contains("dj-library-manager/"));
+        assert!(user_agent("").contains("noise/"));
         assert!(user_agent("https://exemple.org").ends_with("( https://exemple.org )"));
     }
 

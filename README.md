@@ -1,10 +1,10 @@
-<p align="center"><img src="docs/images/logo.png" alt="DJ Library Manager" width="160"></p>
+<p align="center"><img src="docs/images/logo.png" alt="Noise" width="320"></p>
 
-# DJ Library Manager
+# Noise
 
-Application de bureau (Windows et macOS) pour organiser une bibliothèque audio de DJ : tags, pochettes, noms de fichiers, notes, doublons, écoute et dossiers. Nom provisoire.
+Application de bureau (Windows et macOS) pour organiser une bibliothèque audio de DJ : tags, pochettes, noms de fichiers, notes, doublons, écoute et dossiers. Créée par **Underlight Événementiel**. Anciennement « DJ Library Manager » (renommée en version 0.9.38 : vos données, réglages et comptes liés sont gardés).
 
-> **État actuel : Phases 3, 4 et 5 (doublons, qualité, Rekordbox, finitions et veille musicale), version 0.9.37 à valider.** L'application indexe votre musique, modifie les tags et les pochettes, renomme les fichiers, gère les dossiers, lit les morceaux, complète les informations en ligne, repère les doublons et les fichiers de mauvaise qualité, met les fichiers écartés en quarantaine restaurable, gère des playlists et des filtres intelligents, travaille avec Rekordbox par son fichier XML officiel (badges, mode protégé, export des notes et des playlists), et propose un écran Sorties (classements, nouveautés avec labels favoris, extraits à écouter, liste d’envies, ajout à une playlist Spotify). Tout fonctionne sans internet, sauf la recherche en ligne, la veille musicale et la vérification des mises à jour.
+> **État actuel : Phases 3, 4 et 5 (doublons, qualité, Rekordbox, finitions et veille musicale), version 0.9.38 à valider.** L'application indexe votre musique, modifie les tags et les pochettes, renomme les fichiers, gère les dossiers, lit les morceaux, complète les informations en ligne, repère les doublons et les fichiers de mauvaise qualité, met les fichiers écartés en quarantaine restaurable, gère des playlists et des filtres intelligents, travaille avec Rekordbox par son fichier XML officiel (badges, mode protégé, export des notes et des playlists), et propose un écran Sorties (classements, nouveautés avec labels favoris, extraits à écouter, liste d’envies, ajout à une playlist Spotify). Tout fonctionne sans internet, sauf la recherche en ligne, la veille musicale et la vérification des mises à jour.
 >
 > **Testez d'abord sur une copie de quelques dizaines de morceaux, jamais sur votre vraie bibliothèque, tant que la phase n'est pas validée.** Mode d'emploi complet : [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md).
 
@@ -19,8 +19,8 @@ Vous n'avez rien à compiler : GitHub fabrique les installateurs automatiquement
 
 | Système | Fichier à prendre |
 | --- | --- |
-| Windows 10 ou 11 (64 bits) | `DJ Library Manager_x.y.z_x64-setup.exe` (recommandé) ou le `.msi` |
-| macOS 12 ou plus récent (Apple Silicon et Intel) | `DJ Library Manager_x.y.z_universal.dmg` |
+| Windows 10 ou 11 (64 bits) | `Noise_x.y.z_x64-setup.exe` (recommandé) ou le `.msi` |
+| macOS 12 ou plus récent (Apple Silicon et Intel) | `Noise_x.y.z_universal.dmg` |
 
 ## Installer et ouvrir malgré l'alerte de sécurité
 
@@ -30,13 +30,13 @@ L'application n'est pas encore signée par un certificat officiel. Votre systèm
 
 1. Double-cliquez sur le fichier `.exe`.
 2. Si un écran bleu « Windows a protégé votre ordinateur » apparaît, cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-3. Suivez l'installation. L'application apparaît dans le menu Démarrer sous le nom « DJ Library Manager ».
+3. Suivez l'installation. L'application apparaît dans le menu Démarrer sous le nom « Noise ».
 
 ### macOS
 
-1. Ouvrez le fichier `.dmg` et glissez **DJ Library Manager** dans le dossier **Applications**.
+1. Ouvrez le fichier `.dmg` et glissez **Noise** dans le dossier **Applications**.
 2. Lancez l'application depuis le dossier Applications. macOS refuse de l'ouvrir : cliquez sur **OK** (ou **Terminé**).
-3. Ouvrez **Réglages Système › Confidentialité et sécurité**. Descendez jusqu'au message concernant DJ Library Manager et cliquez sur **Ouvrir quand même**, puis confirmez avec votre mot de passe.
+3. Ouvrez **Réglages Système › Confidentialité et sécurité**. Descendez jusqu'au message concernant Noise et cliquez sur **Ouvrir quand même**, puis confirmez avec votre mot de passe.
 4. Les fois suivantes, l'application s'ouvre normalement.
 
 ## Premier lancement
@@ -73,3 +73,7 @@ Aucune télémétrie. L'application ne se connecte à internet que pour les sour
 - Cœur en Rust (`src-tauri/`), interface React + TypeScript (`src/`), application Tauri 2.
 - Commandes utiles : `npm ci`, `npm run tauri dev`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`.
 - Choix techniques : [docs/DECISIONS.md](docs/DECISIONS.md). Licences : [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Créateur
+
+Noise est créée et éditée par **Underlight Événementiel**. © 2026 Underlight Événementiel. Tous droits réservés.

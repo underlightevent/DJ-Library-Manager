@@ -17,7 +17,7 @@ const LOG_LINES: usize = 200;
 
 pub fn report(i: &Inputs) -> String {
     let mut out = String::new();
-    out.push_str("=== Rapport de diagnostic DJ Library Manager ===\n");
+    out.push_str("=== Rapport de diagnostic Noise ===\n");
     out.push_str(&format!("Version : {}\n", i.app_version));
     out.push_str(&format!("Système : {} ({})\n", std::env::consts::OS, std::env::consts::ARCH));
     out.push_str(&format!("Base : {}\n", i.db_path.display()));

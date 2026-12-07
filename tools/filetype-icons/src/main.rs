@@ -1,6 +1,6 @@
 //! Fabrique les icônes des fichiers audio affichées par Windows quand l'application est le
-//! lecteur par défaut. Les modèles (FLAC, MP3, WAV, M4A) sont fournis par l'utilisateur dans
-//! `src-tauri/icons/filetypes/source` ; AIFF, OGG et OPUS sont dessinés dans le même style
+//! lecteur par défaut. Les modèles (FLAC, MP3, WAV, M4A, AIFF ; logo « Noise » depuis 0.9.38) sont fournis par l'utilisateur dans
+//! `src-tauri/icons/filetypes/source` ; OGG et OPUS sont dessinés dans le même style
 //! (octogone de couleur, lettres carrées blanches, logo en bas), chacun avec sa couleur.
 //!
 //! Lancer depuis la racine du projet : `cargo run --release --manifest-path tools/filetype-icons/Cargo.toml`
@@ -97,11 +97,10 @@ fn save(name: &str, img: &RgbaImage) {
 fn main() {
     let src = Path::new(DIR).join("source");
     let load = |n: &str| image::open(src.join(format!("{n}.png"))).unwrap().to_rgba8();
-    for n in ["flac", "mp3", "wav", "m4a"] {
+    for n in ["flac", "mp3", "wav", "m4a", "aiff"] {
         save(n, &load(n));
     }
     let wav = load("wav");
-    save("aiff", &draw(&wav, "AIFF", [0xA5, 0x7C, 0xF5]));
     save("ogg", &draw(&wav, "OGG", [0xF5, 0x7B, 0xC0]));
     save("opus", &draw(&wav, "OPUS", [0x5B, 0x8D, 0xF5]));
 }

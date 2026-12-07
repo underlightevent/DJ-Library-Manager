@@ -84,7 +84,7 @@ pub fn ensure_share(dir: &Path) -> Result<String, AppError> {
     }
     std::fs::create_dir_all(&d)?;
     let uid = new_uid();
-    let body = serde_json::json!({ "uid": uid, "app": "DJ Library Manager", "info": "Bibliothèque partagée : ne pas modifier ce dossier." });
+    let body = serde_json::json!({ "uid": uid, "app": "Noise", "info": "Bibliothèque partagée : ne pas modifier ce dossier." });
     std::fs::write(&f, serde_json::to_vec_pretty(&body).unwrap_or_default())?;
     Ok(uid)
 }

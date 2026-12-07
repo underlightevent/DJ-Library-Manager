@@ -60,7 +60,7 @@ pub fn file_name(name: &str) -> String {
     let n: String = name.chars().map(|c| if "<>:\"/\\|?*".contains(c) || (c as u32) < 32 { '_' } else { c }).collect();
     let n = n.trim().trim_end_matches('.').to_string();
     if n.is_empty() {
-        "DJ Library Manager".into()
+        "Noise".into()
     } else {
         n
     }

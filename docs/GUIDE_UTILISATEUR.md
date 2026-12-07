@@ -125,8 +125,8 @@ Le panneau de détail montre aussi le nom que donnerait le modèle (« Nom selon
 ## Lecteur par défaut de l'ordinateur
 
 L'application peut ouvrir les fichiers audio de l'ordinateur (.mp3, .wav, .flac, .aiff, .m4a, .ogg, .opus) :
-- **Windows** : Réglages › **Lecteur par défaut** › **Choisir les applications par défaut…**, puis « Choisir les applications par défaut par type de fichier » et, pour chaque type, « DJ Library Manager ». Windows ne laisse pas une application faire ce choix toute seule. Sans ce réglage, l'application est quand même proposée dans « Ouvrir avec » (clic droit sur un fichier).
-- **Mac** : dans le Finder, clic droit sur un fichier › Lire les informations › Ouvrir avec : DJ Library Manager, puis « Tout modifier… ».
+- **Windows** : Réglages › **Lecteur par défaut** › **Choisir les applications par défaut…**, puis « Choisir les applications par défaut par type de fichier » et, pour chaque type, « Noise ». Windows ne laisse pas une application faire ce choix toute seule. Sans ce réglage, l'application est quand même proposée dans « Ouvrir avec » (clic droit sur un fichier).
+- **Mac** : dans le Finder, clic droit sur un fichier › Lire les informations › Ouvrir avec : Noise, puis « Tout modifier… ».
 
 **Icônes** : après l'installation, les fichiers audio pris en charge par l'application ont leur propre icône dans l'Explorateur, une couleur par format : **MP3** rouge, **WAV** vert, **FLAC** orange, **M4A** turquoise, **AIFF** violet, **OGG** rose, **OPUS** bleu. Elles s'affichent pour les formats dont l'application est le lecteur par défaut (avec l'installateur .exe ; l'installateur .msi garde l'icône de l'application).
 
@@ -190,6 +190,9 @@ Un petit dossier caché **.djlm** est créé dans le dossier de musique : il con
 
 ### Recherche manuelle
 Dans le panneau de détail (un seul morceau sélectionné) : **Rechercher en ligne…**, tapez l'artiste et le titre, puis appliquez tout ou partie du résultat. Aussi disponible dans À valider pour les morceaux mal reconnus.
+
+### Saisie manuelle (À valider)
+Si la recherche s'est trompée ou n'a rien trouvé, choisissez **Saisie manuelle** (dernière ligne des propositions) : tapez vous-même titre, version, artistes, album, année, genre, BPM et tonalité (« Am » ou « 8A »), et prenez une pochette avec **Image de l'ordinateur…**. Cochez les champs à écrire, puis **Accepter**.
 
 ### Recadrer une pochette
 Glissez le carré, tirez son coin pour l'agrandir, « Pivoter » si besoin, « Comparer avant / après », puis « Utiliser ce recadrage ».
@@ -296,7 +299,7 @@ Rekordbox ne voit une modification de tags faite ailleurs qu'après sa commande 
 3. Enregistrez le fichier XML. Il contient pour chaque morceau : emplacement, titre, artistes, album, genre, année, tonalité, remixeur, label, version et note.
 4. **Sauvegardez d'abord votre bibliothèque Rekordbox** (Fichier › Bibliothèque › Sauvegarder la bibliothèque).
 5. Dans Rekordbox : **Préférences › Avancé › Base de données › rekordbox xml**, choisissez le fichier exporté. Affichez la rubrique « rekordbox xml » dans le panneau de gauche (Préférences › Affichage › Disposition, case « rekordbox xml » ; dans les anciennes versions, elle est dans le panneau Bridge).
-6. Dépliez **rekordbox xml › Playlists › DJ Library Manager** : vos playlists y sont. Glissez-les dans vos playlists Rekordbox, ou clic droit › « Importer dans la collection ».
+6. Dépliez **rekordbox xml › Playlists › Noise** : vos playlists y sont. Glissez-les dans vos playlists Rekordbox, ou clic droit › « Importer dans la collection ».
 
 > À vérifier sur votre ordinateur (l'application n'a pas pu être testée avec Rekordbox) : pour un morceau **déjà présent** dans votre collection, Rekordbox peut demander s'il faut mettre à jour ses informations (dont la note) ou garder les siennes. Faites l'essai sur un ou deux morceaux après une sauvegarde.
 
@@ -485,6 +488,12 @@ Aucun mot de passe n'est saisi dans l'application ; le jeton est rangé dans le 
 4. **Voir mes playlists** affiche vos playlists Tidal. L'import et l'ajout à une playlist Tidal viendront ensuite.
 
 Aucun mot de passe n'est saisi dans l'application ; **Déconnecter** efface le jeton.
+
+### Lier un compte SoundCloud ou YouTube (optionnel)
+- **SoundCloud** demande un abonnement **Artist Pro** (payant). Créez une application sur la page de vos applications SoundCloud, adresse de retour `http://127.0.0.1:43821/callback`, puis copiez le Client ID et le Client Secret dans **Réglages › Sorties › Compte SoundCloud**.
+- **YouTube (et YouTube Music)** est gratuit : dans la console Google Cloud, créez un projet, activez « YouTube Data API v3 », créez un « ID client OAuth » de type « Application de bureau », ajoutez votre adresse Google dans « Utilisateurs test », puis copiez l'ID client dans **Compte YouTube**.
+- **Lier mon compte** ouvre la page officielle du service ; **Voir mes playlists** les affiche.
+- Deezer, Amazon Music, Beatport et Qobuz n'acceptent pas de nouveaux développeurs ; Apple Music viendra plus tard.
 
 ## Mises à jour
 

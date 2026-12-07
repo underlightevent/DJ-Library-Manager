@@ -313,7 +313,7 @@ export function XmlExportDialog({ selection, onClose, onToast }: { selection: nu
     });
   }, []);
   const run = async () => {
-    const path = await pickSave(t("rekordbox.exportXml"), `dj-library-manager-rekordbox-${today()}.xml`, "xml", "XML");
+    const path = await pickSave(t("rekordbox.exportXml"), `noise-rekordbox-${today()}.xml`, "xml", "XML");
     if (!path) return;
     setBusy(true);
     try {

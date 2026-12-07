@@ -4803,14 +4803,14 @@ body.is-dragging * {
 }
 .onboarding-logo {
   display: block;
-  width: 88px;
+  width: 180px;
   height: auto;
   margin: 0 auto var(--space-3);
 }
 .help-logo {
   display: block;
-  width: 56px;
-  max-width: 56px;
+  width: 120px;
+  max-width: 120px;
   height: auto;
   margin-bottom: var(--space-2);
 }
@@ -7375,4 +7375,32 @@ img.cover-thumb:hover {
 /* Une tâche est déjà affichée en bas à droite : l'étiquette se place à sa gauche. */
 .busy-badge.beside {
   right: calc(min(400px, 100vw - 32px) + 28px);
+}
+
+/* 0.9.38 : logo « Noise » (noir sur fond transparent) ; en blanc dans le thème sombre. */
+.app-wordmark {
+  display: block;
+  height: 15px;
+  width: auto;
+}
+:root[data-theme="dark"] .brand-img {
+  filter: invert(1);
+}
+.onboarding-creator {
+  text-align: center;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+.help-about {
+  margin: 0 0 var(--space-3);
+  line-height: 1.4;
+}
+
+/* 0.9.38 : saisie manuelle dans À valider */
+.candidate-manual strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cover-pick {
+  border-style: dashed;
 }

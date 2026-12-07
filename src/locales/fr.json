@@ -1,6 +1,10 @@
 {
   "app": {
-    "name": "DJ Library Manager"
+    "name": "Noise",
+    "creator": "Créé par Underlight Événementiel",
+    "copyright": "© 2026 Underlight Événementiel. Tous droits réservés.",
+    "version": "Version {{version}}",
+    "about": "À propos"
   },
   "common": {
     "cancel": "Annuler",
@@ -682,7 +686,9 @@
     "coverartarchive": "Cover Art Archive",
     "acoustid": "AcoustID",
     "deezer": "Deezer",
-    "itunes": "iTunes"
+    "itunes": "iTunes",
+    "manual": "Saisie manuelle",
+    "local": "Ordinateur"
   },
   "review": {
     "tab": {
@@ -707,7 +713,7 @@
     "noCover": "Pas de pochette",
     "small": "petite",
     "applied": "déjà appliqué automatiquement : {{fields}}",
-    "noCandidate": "Aucune proposition. Essayez une recherche manuelle.",
+    "noCandidate": "Aucune proposition trouvée. Saisissez les informations à la main ci-dessous, ou lancez une recherche manuelle.",
     "manual": "Recherche manuelle",
     "manualResults": "Résultats de la recherche",
     "searchAgain": "Nouvelle recherche",
@@ -735,7 +741,14 @@
     "onlineSearching": "Recherche de l'extrait…",
     "onlinePlaying": "Extrait {{service}} en lecture dans le lecteur du bas. Cliquez « Écouter » pour revenir à votre fichier.",
     "noOnlinePreview": "Aucun extrait trouvé en ligne pour ce résultat.",
-    "onlinePreviewOff": "Extraits indisponibles (pas de connexion, ou extraits désactivés dans Réglages › Veille)."
+    "onlinePreviewOff": "Extraits indisponibles (pas de connexion, ou extraits désactivés dans Réglages › Veille).",
+    "manualEntry": "Saisie manuelle",
+    "manualEntryHint": "Taper soi-même toutes les informations (partent de celles du fichier)",
+    "keyPlaceholder": "8A ou Am",
+    "artistsPlaceholder": "Artiste 1, Artiste 2",
+    "pickCover": "Image de l'ordinateur…",
+    "pickCoverHint": "Choisir une image sur l'ordinateur comme pochette (recadrage proposé si elle n'est pas carrée).",
+    "localCover": "Image choisie"
   },
   "crop": {
     "title": "Recadrer la pochette",
@@ -1352,7 +1365,7 @@
       "offline": "Pas de connexion internet. La liste d'envies reste utilisable.",
       "network": "Le service n'a pas répondu correctement. Réessayez plus tard.",
       "invalid_setting": "Cette source est désactivée ou un réglage manque (Réglages › Sorties).",
-      "not_linked": "Le compte (Spotify ou Tidal) n'est plus lié : connexion expirée ou révoquée. Reconnectez-le dans Réglages › Sorties.",
+      "not_linked": "Le compte de streaming n'est plus lié : connexion expirée ou révoquée. Reconnectez-le dans Réglages › Sorties.",
       "keyring": "Le trousseau du système n'est pas accessible : le compte ne peut pas être lié."
     },
     "spotify": {
@@ -1384,7 +1397,7 @@
       "deezer": "classements par genre (pays déduit par Deezer de votre connexion).",
       "musicbrainz": "nouvelles sorties d'un label ou d'un pays (base libre).",
       "spotify": "Compte Spotify (optionnel)",
-      "spotifyHint": "Lier votre compte permet d'ajouter les titres de la liste d'envies à une playlist Spotify. Spotify demande de créer gratuitement une « application » à votre nom (abonnement Premium exigé par Spotify). Aucun mot de passe n'est saisi dans DJ Library Manager : la connexion se fait dans votre navigateur, et le jeton est rangé dans le trousseau du système.",
+      "spotifyHint": "Lier votre compte permet d'ajouter les titres de la liste d'envies à une playlist Spotify. Spotify demande de créer gratuitement une « application » à votre nom (abonnement Premium exigé par Spotify). Aucun mot de passe n'est saisi dans Noise : la connexion se fait dans votre navigateur, et le jeton est rangé dans le trousseau du système.",
       "step1": "Connectez-vous sur le site développeur de Spotify et créez une application (« Create app », cochez « Web API ») :",
       "step2": "Dans « Redirect URIs », ajoutez exactement :",
       "step3": "Enregistrez, puis copiez le « Client ID » de l'application et collez-le ci-dessous.",
@@ -1395,7 +1408,7 @@
       "connectingHint": "Terminez la connexion dans la page Spotify ouverte dans votre navigateur (3 minutes au plus).",
       "linkedAs": "Lié au compte Spotify « {{user}} ».",
       "disconnect": "Déconnecter",
-      "others": "Autres plateformes : Tidal est à l'étude ; Deezer n'accepte plus de nouvelles applications, Apple Music exige un abonnement développeur payant, Beatport et Shazam n'offrent pas d'accès public.",
+      "others": "Autres plateformes : Deezer n'accepte plus de nouvelles applications ; Amazon Music, Beatport et Qobuz réservent leur accès à des partenaires choisis ; Apple Music (programme développeur Apple, payant) sera proposé après vérification sur un vrai compte.",
       "previewTitle": "Écoute des extraits",
       "previewHint": "Le bouton ▶ joue un extrait de 30 secondes dans l'application. L'extrait est demandé au service seulement quand vous cliquez, puis lu directement depuis ses serveurs : rien n'est téléchargé ni gardé.",
       "previewLabel": "Extraits",
@@ -1451,6 +1464,37 @@
       "unlinked": "Compte Tidal délié.",
       "playlists": "Voir mes playlists",
       "noPlaylists": "Aucune playlist sur ce compte."
+    },
+    "accounts": {
+      "playlists": "Voir mes playlists",
+      "noPlaylists": "Aucune playlist sur ce compte.",
+      "clientId": "Identifiant client {{service}}",
+      "secret": "Secret client {{service}}",
+      "secretRequired": "Secret client (Client Secret), obligatoire",
+      "secretOptional": "Secret client (Client Secret), si Google le demande",
+      "secretKept": "Secret client enregistré (taper pour le remplacer)",
+      "saveSecret": "Enregistrer le secret",
+      "secretSaved": "Secret client rangé dans le trousseau du système.",
+      "connect": "Lier mon compte {{service}}",
+      "connectingHint": "Terminez la connexion dans la page {{service}} qui vient de s'ouvrir dans votre navigateur (3 minutes au plus).",
+      "linked": "Compte {{service}} lié : {{user}}",
+      "unlinked": "Compte {{service}} délié.",
+      "soundcloud": {
+        "name": "SoundCloud",
+        "title": "Compte SoundCloud",
+        "hint": "Facultatif, demande un abonnement SoundCloud Artist Pro (payant), seul moyen chez SoundCloud d'obtenir un accès développeur. Lier votre compte permet de voir vos playlists SoundCloud dans l'application (d'autres usages suivront). Votre mot de passe n'est jamais tapé ici.",
+        "step1": "Avec votre compte Artist Pro, ouvrez la page de vos applications SoundCloud et créez une application :",
+        "step2": "Comme adresse de retour (Redirect URI), indiquez exactement :",
+        "step3": "Copiez l'identifiant client (Client ID) et le secret client (Client Secret) ci-dessous, puis cliquez « Lier mon compte SoundCloud »."
+      },
+      "youtube": {
+        "name": "YouTube",
+        "title": "Compte YouTube (et YouTube Music)",
+        "hint": "Facultatif et gratuit (compte Google). Les playlists de YouTube Music sont celles de votre compte YouTube. Lier votre compte permet de les voir dans l'application (lecture seule ; d'autres usages suivront). Votre mot de passe n'est jamais tapé ici.",
+        "step1": "Dans la console Google Cloud, créez un projet, activez « YouTube Data API v3 », puis créez des identifiants « ID client OAuth » de type « Application de bureau » :",
+        "step2": "Rien à déclarer pour l'adresse de retour (Google accepte celle de l'application pour ce type) ; pour information :",
+        "step3": "Copiez l'ID client (et le code secret du client si Google l'affiche) ci-dessous. Tant que votre projet est « en test », ajoutez votre adresse Google dans « Utilisateurs test », puis cliquez « Lier mon compte YouTube »."
+      }
     }
   },
   "sets": {
@@ -2772,7 +2816,7 @@
   "exports": {
     "title": "Exporter {{count}} morceau(x)",
     "name": "Nom de la playlist",
-    "defaultName": "Sélection DJ Library Manager",
+    "defaultName": "Sélection Noise",
     "chooseHint": "Les logiciels proposés se choisissent dans les réglages.",
     "openSettings": "Choisir mes logiciels…",
     "traktorSave": "Playlist Traktor (NML)",
@@ -3622,8 +3666,8 @@
     "hint": "Double-cliquez sur un fichier audio de l'ordinateur pour l'écouter ici. S'il est dans votre bibliothèque, il est lu comme d'habitude ; sinon il est lu directement, sans être modifié ni ajouté.",
     "win1": "Cliquez sur « Choisir les applications par défaut » ci-dessous.",
     "win2": "Descendez jusqu'à « Choisir les applications par défaut par type de fichier ».",
-    "win3": "Pour .mp3, .wav, .flac, .aiff, .m4a…, choisissez « DJ Library Manager ».",
-    "mac": "Dans le Finder : clic droit sur un fichier audio › Lire les informations › Ouvrir avec : choisissez DJ Library Manager, puis « Tout modifier… ». À refaire pour chaque type (.mp3, .wav, .aiff…).",
+    "win3": "Pour .mp3, .wav, .flac, .aiff, .m4a…, choisissez « Noise ».",
+    "mac": "Dans le Finder : clic droit sur un fichier audio › Lire les informations › Ouvrir avec : choisissez Noise, puis « Tout modifier… ». À refaire pour chaque type (.mp3, .wav, .aiff…).",
     "open": "Choisir les applications par défaut…",
     "cantOpen": "Impossible d'ouvrir les réglages de Windows : ouvrez Paramètres › Applications › Applications par défaut.",
     "outside": "« {{title}} » : fichier hors de votre bibliothèque, lu directement.",

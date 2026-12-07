@@ -29,3 +29,5 @@ Idées notées en chemin, à discuter avant de les réaliser.
 - Suppression du silence : prise en charge du M4A / OGG / OPUS (demande une coupe sans réencodage dans ces conteneurs) ; annulation par Ctrl+Z (aujourd'hui : restauration depuis la Quarantaine).
 - Déplacement entre deux disques : annulation par Ctrl+Z (aujourd'hui : l'original reste restaurable depuis la Quarantaine).
 - Archives .zip : prise en charge des archives ZIP64 (plus de 4 Go) et des archives protégées par mot de passe (aujourd'hui laissées telles quelles).
+- Mac : renommer le fichier « DJ Library Manager.app » en « Noise.app » lors de la mise à jour (aujourd'hui seul le nom affiché change) ; vérifier sur un vrai Mac.
+- Comptes de streaming : Apple Music (programme développeur Apple payant, clé MusicKit) à ajouter après essai sur un vrai compte ; vérifier que SoundCloud accepte l'adresse de retour 127.0.0.1 ; Google limite à 7 jours la connexion tant que le projet est « en test » (le publier évite de relier le compte chaque semaine) ; import et ajout de morceaux aux playlists SoundCloud / YouTube.

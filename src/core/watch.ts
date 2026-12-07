@@ -192,6 +192,31 @@ export interface TidalPlaylist {
   count: number;
 }
 
+/** Comptes SoundCloud et YouTube (compte développeur à soi, facultatif). */
+export type AccountService = "soundcloud" | "youtube";
+export interface AccountStatus {
+  clientId: string;
+  user: string;
+  hasSecret: boolean;
+  redirect: string;
+}
+export async function accountStatus(service: AccountService): Promise<AccountStatus> {
+  if (!inTauri) return { clientId: "", user: "", hasSecret: false, redirect: "http://127.0.0.1:43821/callback" };
+  return invoke<AccountStatus>("account_status", { service });
+}
+export async function accountSetSecret(service: AccountService, secret: string): Promise<void> {
+  await invoke("account_set_secret", { service, secret });
+}
+export async function accountConnect(service: AccountService): Promise<string> {
+  return invoke<string>("account_connect", { service });
+}
+export async function accountDisconnect(service: AccountService): Promise<void> {
+  await invoke("account_disconnect", { service });
+}
+export async function accountPlaylists(service: AccountService): Promise<TidalPlaylist[]> {
+  return invoke<TidalPlaylist[]>("account_playlists", { service });
+}
+
 export async function tidalStatus(): Promise<SpotifyStatus> {
   if (!inTauri) return { clientId: "", user: "", redirect: "http://127.0.0.1:43821/callback" };
   return invoke<SpotifyStatus>("tidal_status");

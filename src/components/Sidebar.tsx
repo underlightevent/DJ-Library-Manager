@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import appIcon from "../assets/mark.png";
+import wordmark from "../assets/logo.png";
 import { useDropTarget } from "../core/dnd";
 import {
   BarChart3,
@@ -154,8 +154,7 @@ export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree,
     <nav className="sidebar" aria-label={t("app.name")}>
       <div className="sidebar-header" data-tauri-drag-region>
         <span className="app-name" data-tauri-drag-region>
-          <img className="app-icon" src={appIcon} alt="" aria-hidden />
-          {t("app.name")}
+          <img className="app-wordmark brand-img" src={wordmark} alt={t("app.name")} title={t("app.creator")} />
         </span>
         <button
           className="icon-btn"

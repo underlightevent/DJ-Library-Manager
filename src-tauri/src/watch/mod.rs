@@ -6,6 +6,7 @@ pub mod preview;
 pub mod sources;
 pub mod spotify;
 pub mod tidal;
+pub mod accounts;
 
 use std::collections::HashSet;
 
@@ -319,6 +320,10 @@ pub fn allowed_url(url: &str) -> bool {
         "https://www.youtube.com/",
         "https://music.youtube.com/",
         "https://soundcloud.com/",
+        // Sites développeurs des comptes liés (Réglages › Sorties).
+        "https://developer.tidal.com/",
+        "https://developers.soundcloud.com/",
+        "https://console.cloud.google.com/",
     ];
     HOSTS.iter().any(|h| url.starts_with(h))
 }
@@ -388,6 +393,7 @@ mod tests {
         assert!(links[0].url.ends_with("q=deadmau5%20Strobe"), "{}", links[0].url);
         assert!(links.iter().all(|l| allowed_url(&l.url)));
         assert!(!allowed_url("https://exemple.com/"));
+        assert!(allowed_url("https://developer.tidal.com/dashboard") && allowed_url("https://console.cloud.google.com/apis/credentials"));
         assert!(!allowed_url("file:///C:/Windows"));
     }
 }

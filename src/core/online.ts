@@ -22,6 +22,8 @@ export interface Candidate {
   year: number | null;
   genre: string | null;
   bpm: number | null;
+  /** Tonalité (saisie manuelle seulement ; « 8A », « Am »…). */
+  key?: string | null;
   label: string | null;
   isrc: string | null;
   durationMs: number | null;
@@ -68,7 +70,7 @@ export interface CoverPreview {
 export const emptyStatus: OnlineStatus = { queued: 0, offline: false, busy: false, review: 0, unidentified: 0, inbox: 0, hasAcoustidKey: false };
 
 /** Champs proposables, dans l'ordre d'affichage. */
-export const ONLINE_FIELDS = ["title", "version", "artists", "album", "year", "genre", "bpm"] as const;
+export const ONLINE_FIELDS = ["title", "version", "artists", "album", "year", "genre", "bpm", "key"] as const;
 export type OnlineField = (typeof ONLINE_FIELDS)[number];
 
 export async function onlineSearch(ids: number[]): Promise<void> {

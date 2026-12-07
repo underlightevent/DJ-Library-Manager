@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.9.38 — L'application s'appelle maintenant « Noise » (à valider)
+
+- **Nouveau nom : Noise**, créée par **Underlight Événementiel** : fenêtre, menu Démarrer, Bureau, installateur, « Applications et fonctionnalités » de Windows (éditeur : Underlight Événementiel), exports Rekordbox (dossier de playlists « Noise »), noms de fichiers proposés.
+- **Nouveau logo** : le mot « NOISE » dans la barre de gauche, à l'accueil et dans la Notice (en blanc dans le thème sombre) ; icône de l'application : le « N » sur un carré blanc arrondi.
+- **Nouvelles icônes des fichiers audio** (MP3, WAV, FLAC, M4A, AIFF fournies ; OGG et OPUS dessinées dans le même style).
+- **Notice** : créateur, version et droits d'auteur affichés sous le logo.
+- **Passage en douceur** : la mise à jour installe « Noise », reprend les raccourcis (menu Démarrer, Bureau) puis retire l'ancienne « DJ Library Manager ». Bibliothèque, réglages, historique, quarantaine et comptes liés sont gardés tels quels ; aucun fichier audio n'est touché.
+- **À valider : saisie manuelle.** Une ligne « Saisie manuelle » est toujours proposée, même quand aucune proposition n'est trouvée : titre, version, artistes, album, année, genre, BPM et **tonalité** se tapent directement (la tonalité accepte aussi la notation Camelot, « 8A » devient « Am »), et la pochette peut venir d'une **image de l'ordinateur**. Le cadenas des champs et les vérifications habituelles restent appliqués.
+- **Comptes développeur (optionnels)** dans Réglages › Sorties, pour chaque plateforme qui en accepte : **SoundCloud** (demande l'abonnement Artist Pro, payant) et **YouTube / YouTube Music** (gratuit, compte Google), en plus de Spotify et Tidal. Lier, délier, voir ses playlists. Le secret client est rangé dans le trousseau. Deezer, Amazon Music, Beatport et Qobuz n'acceptent pas de nouveaux développeurs ; Apple Music viendra après vérification.
+- **Correction** : le lien vers le site développeur de Tidal s'ouvre de nouveau.
+
 ## 0.9.37 — Grosse mise à jour : mises à jour signées, édition dans le tableau, playlists, ISRC, Tidal… (à valider)
 
 - **Mises à jour en un clic signées** (Windows et Mac) : chaque nouvelle version est signée avec une clé propre à l'application ; « Télécharger et installer » vérifie cette signature, installe puis relance l'application. Sans signature publiée, l'ancienne méthode (installateur vérifié par empreinte, Windows) reste utilisée.

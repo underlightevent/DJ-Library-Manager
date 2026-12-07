@@ -110,9 +110,9 @@ fn decode(s: &str) -> String {
 }
 
 fn page_ok(service: &str) -> String {
-    format!("<!doctype html><meta charset=utf-8><title>DJ Library Manager</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Compte {service} lié</h2><p>Vous pouvez fermer cette fenêtre et revenir dans DJ Library Manager.</p>")
+    format!("<!doctype html><meta charset=utf-8><title>Noise</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Compte {service} lié</h2><p>Vous pouvez fermer cette fenêtre et revenir dans DJ Library Manager.</p>")
 }
-const PAGE_KO: &str = "<!doctype html><meta charset=utf-8><title>DJ Library Manager</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Connexion refusée ou interrompue</h2><p>Revenez dans DJ Library Manager pour réessayer.</p>";
+const PAGE_KO: &str = "<!doctype html><meta charset=utf-8><title>Noise</title><body style=\"font-family:sans-serif;padding:40px\"><h2>Connexion refusée ou interrompue</h2><p>Revenez dans DJ Library Manager pour réessayer.</p>";
 
 /// Attend le retour du navigateur sur 127.0.0.1 (3 minutes au plus). Renvoie le code.
 /// `service` : nom affiché (« Spotify », « Tidal »).
@@ -330,7 +330,7 @@ pub fn create_playlist(http: &Http, conn: &Connection, name: &str) -> Result<Pla
     if name.is_empty() {
         return Err(AppError::InvalidSetting("nom de playlist vide".into()));
     }
-    let body = json!({"name": name, "public": false, "description": "Créée par DJ Library Manager"});
+    let body = json!({"name": name, "public": false, "description": "Créée par Noise"});
     let v = call(http, conn, "POST", &format!("{API}/me/playlists"), Some(&body))?;
     playlist_of(&v).ok_or_else(|| AppError::Network("réponse inattendue de Spotify".into()))
 }

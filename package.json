@@ -1,7 +1,9 @@
 {
-  "name": "dj-library-manager",
+  "name": "noise",
   "private": true,
-  "version": "0.9.37",
+  "version": "0.9.38",
+  "description": "Noise : gestionnaire de bibliothèque audio pour DJ",
+  "author": "Underlight Événementiel",
   "type": "module",
   "scripts": {
     "dev": "vite",

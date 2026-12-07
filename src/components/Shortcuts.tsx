@@ -106,7 +106,7 @@ export function ShortcutsSettings({ values, onSettingChange, onToast }: { values
   const exportProfile = async () => {
     const p = await pickSave(t("shortcuts.export"), "raccourcis.json", "json", "JSON");
     if (!p) return;
-    await writeTextFile(p, JSON.stringify({ app: "DJ Library Manager", shortcuts: currentOverrides() }, null, 2));
+    await writeTextFile(p, JSON.stringify({ app: "Noise", shortcuts: currentOverrides() }, null, 2));
     onToast(t("shortcuts.exported"));
   };
   const importProfile = async () => {

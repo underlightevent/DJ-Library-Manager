@@ -1,5 +1,7 @@
 # Cahier des charges Codex – Gestionnaire audio DJ
 
+> Nom définitif de l'application : **Noise**, créée par **Underlight Événementiel** (décision de l'utilisateur du 07/12/2026, version 0.9.38 ; anciennement « DJ Library Manager »).
+
 Nov 26, 2026 · @Tristan Faudé
 
 ## Mode d'emploi (pour toi)

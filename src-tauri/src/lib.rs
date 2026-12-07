@@ -49,7 +49,7 @@ use tags::write::Changes;
 use library::{Library, RootInfo, VolumeStatus};
 use tasks::{TaskInfo, Tasks};
 
-pub const LOG_FILE_NAME: &str = "dj-library-manager";
+pub const LOG_FILE_NAME: &str = "noise";
 
 /// État partagé du cœur. Si la base n'a pas pu s'ouvrir, l'application démarre
 /// quand même et l'interface affiche l'erreur au lieu de planter.
@@ -1833,6 +1833,72 @@ async fn tidal_connect(app: tauri::AppHandle, state: State<'_, AppState>) -> Res
     .await
 }
 
+/// Comptes SoundCloud et YouTube (0.9.38, D-921) : même principe que Tidal.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountStatus {
+    client_id: String,
+    user: String,
+    has_secret: bool,
+    redirect: &'static str,
+}
+
+fn account_service(service: &str) -> Result<&'static watch::accounts::Service, AppError> {
+    watch::accounts::service(service).ok_or_else(|| AppError::InvalidSetting(format!("service inconnu : {service}")))
+}
+
+#[tauri::command]
+async fn account_status(state: State<'_, AppState>, service: String) -> Result<AccountStatus, AppError> {
+    let s = account_service(&service)?;
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let linked = online::key_get(&watch::accounts::key_refresh(s)).is_some();
+        Ok(AccountStatus {
+            client_id: settings::get(&conn, &format!("{}_client_id", s.id))?.unwrap_or_default(),
+            user: if linked { settings::get(&conn, &format!("{}_user", s.id))?.unwrap_or_default() } else { String::new() },
+            has_secret: online::key_get(&watch::accounts::key_secret(s)).is_some(),
+            redirect: watch::spotify::REDIRECT,
+        })
+    })
+    .await
+}
+
+/// Secret client du compte développeur : rangé dans le trousseau, jamais renvoyé à l'interface.
+#[tauri::command]
+async fn account_set_secret(service: String, secret: String) -> Result<(), AppError> {
+    let s = account_service(&service)?;
+    blocking(move || online::key_set(&watch::accounts::key_secret(s), &secret)).await
+}
+
+#[tauri::command]
+async fn account_connect(app: tauri::AppHandle, state: State<'_, AppState>, service: String) -> Result<String, AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let s = account_service(&service)?;
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        watch::accounts::connect(&online.http, &conn, s, |url| app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string()))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn account_disconnect(state: State<'_, AppState>, service: String) -> Result<(), AppError> {
+    let s = account_service(&service)?;
+    let lib = state.library()?.clone();
+    blocking(move || watch::accounts::disconnect(&db::open_worker(lib.db_path())?, s)).await
+}
+
+#[tauri::command]
+async fn account_playlists(state: State<'_, AppState>, service: String) -> Result<Vec<watch::accounts::Playlist>, AppError> {
+    let s = account_service(&service)?;
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || watch::accounts::playlists(&online.http, &db::open_worker(lib.db_path())?, s)).await
+}
+
 #[tauri::command]
 async fn tidal_disconnect(state: State<'_, AppState>) -> Result<(), AppError> {
     let lib = state.library()?.clone();
@@ -2473,7 +2539,7 @@ pub fn run() {
                 data_dir = PathBuf::from(dir);
             }
             let log_dir = app.path().app_log_dir()?;
-            log::info!("Démarrage de DJ Library Manager {}", env!("CARGO_PKG_VERSION"));
+            log::info!("Démarrage de Noise {}", env!("CARGO_PKG_VERSION"));
             // Fichiers audio passés au lancement (double-clic sur un fichier, « Ouvrir avec »).
             open_with::received(app.handle(), open_with::audio_args(std::env::args(), None));
 
@@ -2771,6 +2837,11 @@ pub fn run() {
             tidal_connect,
             tidal_disconnect,
             tidal_playlists,
+            account_status,
+            account_set_secret,
+            account_connect,
+            account_disconnect,
+            account_playlists,
             spotify_playlists,
             spotify_create_playlist,
             spotify_find,

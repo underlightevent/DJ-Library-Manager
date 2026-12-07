@@ -82,12 +82,12 @@ pub fn download(inst: &Installer, task: &crate::tasks::TaskHandle) -> Result<std
     let Some(expected) = inst.sha256.clone() else {
         return Err(AppError::Network("empreinte de l'installateur absente".into()));
     };
-    let dir = std::env::temp_dir().join("dj-library-manager-update");
+    let dir = std::env::temp_dir().join("noise-update");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(&inst.name);
     let mut resp = agent(1800)
         .get(&inst.url)
-        .header("User-Agent", format!("dj-library-manager/{}", env!("CARGO_PKG_VERSION")))
+        .header("User-Agent", format!("noise/{}", env!("CARGO_PKG_VERSION")))
         .call()
         .map_err(|e| AppError::Network(e.to_string()))?;
     if resp.status() != 200 {
@@ -146,7 +146,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 pub fn check() -> Result<UpdateInfo, AppError> {
     let mut resp = agent(15)
         .get(RELEASES_API)
-        .header("User-Agent", format!("dj-library-manager/{}", env!("CARGO_PKG_VERSION")))
+        .header("User-Agent", format!("noise/{}", env!("CARGO_PKG_VERSION")))
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| AppError::Network(e.to_string()))?;

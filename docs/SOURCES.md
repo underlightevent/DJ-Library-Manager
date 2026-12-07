@@ -31,7 +31,7 @@ Résumé :
 - Débit : **une requête par seconde au plus** (« never make more than ONE call per second »).
 - Usage : « Non-commercial use of this web service is free ». Un usage commercial demande un accord avec la MetaBrainz Foundation.
 - Données : les données de base de MusicBrainz sont publiées sous CC0 (domaine public). *La page de licence n'a pas été relue lors de cette vérification.*
-- Dans l'application : file d'attente à 1 requête/s, en-tête « dj-library-manager/<version> ( contact ) ». **Le contact est un réglage** (voir « Points à confirmer »). Points d'accès : `/ws/2/recording/<MBID>?inc=artist-credits+releases+isrcs+genres`, `/ws/2/recording?query=…`, `/ws/2/isrc/<isrc>`, `/ws/2/artist?query=artist:"…"` (noms latins, lot A2 : alias et nom de tri de l'artiste, une requête par artiste, seulement sur l'action « Générer les noms latins »).
+- Dans l'application : file d'attente à 1 requête/s, en-tête « noise/<version> ( contact ) ». **Le contact est un réglage** (voir « Points à confirmer »). Points d'accès : `/ws/2/recording/<MBID>?inc=artist-credits+releases+isrcs+genres`, `/ws/2/recording?query=…`, `/ws/2/isrc/<isrc>`, `/ws/2/artist?query=artist:"…"` (noms latins, lot A2 : alias et nom de tri de l'artiste, une requête par artiste, seulement sur l'action « Générer les noms latins »).
 
 ## Cover Art Archive
 

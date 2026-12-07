@@ -38,7 +38,8 @@ export function Onboarding(p: Props) {
   return (
     <div className="onboarding" role="dialog" aria-modal aria-labelledby="ob-title">
       <div className="onboarding-card">
-        <img className="onboarding-logo" src={logo} alt={t("app.name")} />
+        <img className="onboarding-logo brand-img" src={logo} alt={t("app.name")} />
+        <p className="onboarding-creator muted small">{t("app.creator")}</p>
         <div className="onboarding-steps" aria-hidden>
           {[0, 1, 2].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}
         </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardCopy, ExternalLink, Link2, Plus, Star, Unlink } from "lucide-react";
 import { isCoreError } from "../core/api";
-import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, tidalConnect, tidalDisconnect, tidalPlaylists, tidalStatus, watchOpenUrl, type SpotifyStatus, type TidalPlaylist } from "../core/watch";
+import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, tidalConnect, tidalDisconnect, tidalPlaylists, tidalStatus, watchOpenUrl, accountConnect, accountDisconnect, accountPlaylists, accountSetSecret, accountStatus, type AccountService, type AccountStatus, type SpotifyStatus, type TidalPlaylist } from "../core/watch";
 
 interface Props {
   values: Record<string, string>;
@@ -207,6 +207,8 @@ export function WatchSettings({ values, onSettingChange, onToast }: Props) {
         </>
       )}
       <TidalAccount onSettingChange={onSettingChange} onToast={onToast} copy={copy} errorText={errorText} />
+      <DevAccount service="soundcloud" dashboard="https://soundcloud.com/you/apps" onSettingChange={onSettingChange} onToast={onToast} copy={copy} errorText={errorText} />
+      <DevAccount service="youtube" dashboard="https://console.cloud.google.com/apis/credentials" onSettingChange={onSettingChange} onToast={onToast} copy={copy} errorText={errorText} />
       <p className="muted small">{t("watch.settings.others")}</p>
     </section>
   );
@@ -317,6 +319,147 @@ function TidalAccount({ onSettingChange, onToast, copy, errorText }: {
             </button>
           </div>
           {connecting && <p className="muted small">{t("watch.tidal.connectingHint")}</p>}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Compte SoundCloud ou YouTube lié (0.9.38, D-921) : identifiant client (réglage) et secret
+ * client (trousseau du système) de l'application créée par l'utilisateur chez le service. */
+function DevAccount({ service, dashboard, onSettingChange, onToast, copy, errorText }: {
+  service: AccountService;
+  dashboard: string;
+  onSettingChange: Props["onSettingChange"];
+  onToast: Props["onToast"];
+  copy: (text: string) => Promise<void>;
+  errorText: (e: unknown) => string;
+}) {
+  const { t } = useTranslation();
+  const k = (key: string, o?: Record<string, unknown>) => t(`watch.accounts.${service}.${key}`, o ?? {});
+  const g = (key: string, o?: Record<string, unknown>) => t(`watch.accounts.${key}`, o ?? {});
+  const [status, setStatus] = useState<AccountStatus | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [lists, setLists] = useState<TidalPlaylist[] | null>(null);
+  useEffect(() => {
+    void accountStatus(service)
+      .then((st) => {
+        setStatus(st);
+        setClientId(st.clientId);
+      })
+      .catch(() => {});
+  }, [service]);
+  const redirect = status?.redirect ?? "http://127.0.0.1:43821/callback";
+  const saveSecret = async () => {
+    try {
+      await accountSetSecret(service, secret.trim());
+      setStatus((x) => (x ? { ...x, hasSecret: secret.trim() !== "" } : x));
+      setSecret("");
+      onToast(g("secretSaved"));
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    }
+  };
+  const connect = async () => {
+    setConnecting(true);
+    try {
+      const user = await accountConnect(service);
+      setStatus((x) => (x ? { ...x, user } : x));
+      onToast(g("linked", { service: k("name"), user }));
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    } finally {
+      setConnecting(false);
+    }
+  };
+  const disconnect = async () => {
+    try {
+      await accountDisconnect(service);
+      setStatus((x) => (x ? { ...x, user: "" } : x));
+      setLists(null);
+      onToast(g("unlinked", { service: k("name") }));
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    }
+  };
+  const showLists = async () => {
+    try {
+      setLists(await accountPlaylists(service));
+    } catch (e) {
+      onToast(errorText(e), undefined, "error");
+    }
+  };
+  const needSecret = service === "soundcloud" && !status?.hasSecret;
+  return (
+    <>
+      <h3 className="form-label">{k("title")}</h3>
+      <p className="hint">{k("hint")}</p>
+      {status?.user ? (
+        <>
+          <div className="folder-actions">
+            <span>{t("watch.settings.linkedAs", { user: status.user })}</span>
+            <button className="btn btn-small" onClick={() => void showLists()}>{g("playlists")}</button>
+            <button className="btn btn-small" onClick={() => void disconnect()}>
+              <Unlink size={14} aria-hidden /> {t("watch.settings.disconnect")}
+            </button>
+          </div>
+          {lists && (lists.length ? (
+            <ul className="small">
+              {lists.map((p) => <li key={p.id}>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span></li>)}
+            </ul>
+          ) : <p className="muted small">{g("noPlaylists")}</p>)}
+        </>
+      ) : (
+        <>
+          <ol className="steps small">
+            <li>
+              {k("step1")}{" "}
+              <button className="link-btn" onClick={() => void watchOpenUrl(dashboard)}>
+                {new URL(dashboard).host} <ExternalLink size={12} aria-hidden />
+              </button>
+            </li>
+            <li>
+              {k("step2")} <code>{redirect}</code>{" "}
+              <button className="icon-btn" aria-label={t("watch.spotify.copy")} title={t("watch.spotify.copy")} onClick={() => void copy(redirect)}>
+                <ClipboardCopy size={14} aria-hidden />
+              </button>
+            </li>
+            <li>{k("step3")}</li>
+          </ol>
+          <div className="folder-actions">
+            <input
+              className="text-input"
+              value={clientId}
+              placeholder={t("watch.settings.clientId")}
+              aria-label={g("clientId", { service: k("name") })}
+              spellCheck={false}
+              onChange={(e) => {
+                setClientId(e.target.value);
+                onSettingChange(`${service}_client_id`, e.target.value.trim());
+              }}
+            />
+          </div>
+          <div className="folder-actions">
+            <input
+              className="text-input"
+              type="password"
+              value={secret}
+              autoComplete="off"
+              placeholder={status?.hasSecret ? g("secretKept") : service === "soundcloud" ? g("secretRequired") : g("secretOptional")}
+              aria-label={g("secret", { service: k("name") })}
+              spellCheck={false}
+              onChange={(e) => setSecret(e.target.value)}
+            />
+            <button className="btn btn-small" disabled={!secret.trim()} onClick={() => void saveSecret()}>{g("saveSecret")}</button>
+          </div>
+          <div className="folder-actions">
+            <button className="btn btn-primary btn-small" disabled={!clientId.trim() || needSecret || connecting} onClick={() => void connect()}>
+              <Link2 size={14} aria-hidden /> {connecting ? t("watch.settings.connecting") : g("connect", { service: k("name") })}
+            </button>
+          </div>
+          {connecting && <p className="muted small">{g("connectingHint", { service: k("name") })}</p>}
         </>
       )}
     </>

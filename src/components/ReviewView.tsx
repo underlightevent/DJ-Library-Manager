@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "../core/keys";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, Globe, ImageOff, Pause, Play, Search, X } from "lucide-react";
+import { Check, CheckCheck, Globe, ImagePlus, ImageOff, PenLine, Pause, Play, Search, X } from "lucide-react";
 import { watchPreview } from "../core/watch";
 import { genreNearest, genresList } from "../core/genres";
 import {
@@ -18,7 +18,7 @@ import {
   type ResultRow,
 } from "../core/online";
 import type { CoverData, EditReport } from "../core/edit";
-import { coverPrepare } from "../core/edit";
+import { coverPrepare, imageData, pickImage } from "../core/edit";
 import type { TagValues } from "../core/rename";
 import { CropEditor } from "./CropEditor";
 import { Modal } from "./Modal";
@@ -40,6 +40,30 @@ export function defaultFields(current: Current, c: Candidate): string[] {
     const n = show(value(c, f));
     return n !== "" && n !== show(value(current, f));
   });
+}
+
+/** « Saisie manuelle » : proposition qui part des informations actuelles du fichier, toujours
+ * offerte en dernier (et seule quand la recherche n'a rien trouvé). Tout se tape à la main. */
+export function manualCandidate(cur: Current): Candidate {
+  return {
+    source: "manual", id: "manual", title: cur.title, version: cur.version, artists: [...cur.artists], album: cur.album,
+    year: cur.year, genre: cur.genre, bpm: cur.bpm, key: cur.key, label: null, isrc: null, durationMs: null, releaseId: null,
+    covers: [], fingerprintScore: null, confirmedBy: [], score: 0, scoreDetail: [],
+  };
+}
+
+/** Image choisie sur l'ordinateur, présentée comme une pochette proposée (source « local »). */
+async function pickLocalCover(title: string): Promise<CoverPreview | null> {
+  const path = await pickImage(title);
+  if (!path) return null;
+  const preview = await imageData(path);
+  const size = await new Promise<{ w: number; h: number }>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => resolve({ w: 0, h: 0 });
+    img.src = preview;
+  });
+  return { url: path, source: "local", width: size.w, height: size.h, preview };
 }
 
 /** Valeur proposée affichée / modifiable d'un champ (texte). */
@@ -95,7 +119,15 @@ export function CandidateCompare(p: {
   return (
     <div className="compare">
       <div className="candidates" role="listbox" aria-label={t("review.candidates")}>
-        {p.candidates.map((cand, i) => (
+        {p.candidates.map((cand, i) => cand.source === "manual" ? (
+          <button key="manual" role="option" aria-selected={i === p.chosen} className={`candidate candidate-manual ${i === p.chosen ? "on" : ""}`} onClick={() => p.onChoose(i)}>
+            <span className="cand-num tabular">{i + 1}</span>
+            <span className="cand-main">
+              <strong><PenLine size={14} aria-hidden /> {t("review.manualEntry")}</strong>
+              <span className="cand-sub muted small">{t("review.manualEntryHint")}</span>
+            </span>
+          </button>
+        ) : (
           <button key={`${cand.source}-${cand.id}-${i}`} role="option" aria-selected={i === p.chosen} className={`candidate ${i === p.chosen ? "on" : ""}`} onClick={() => p.onChoose(i)}>
             <span className="cand-num tabular">{i + 1}</span>
             <span className="cand-main">
@@ -158,8 +190,8 @@ export function CandidateCompare(p: {
                         className="review-edit"
                         aria-label={t("review.editField", { field: t(`fields.${f}`) })}
                         value={prop}
-                        placeholder="—"
                         inputMode={f === "year" || f === "bpm" ? "decimal" : undefined}
+                        placeholder={f === "key" ? t("review.keyPlaceholder") : f === "artists" ? t("review.artistsPlaceholder") : "—"}
                         onChange={(e) => p.onEdit(f, e.target.value)}
                       />
                     )}
@@ -181,6 +213,21 @@ export function CandidateCompare(p: {
         <button className={`cover-choice ${p.cover === "none" ? "on" : ""}`} onClick={() => p.onCover("none")}>
           <span className="cover-none"><ImageOff size={24} aria-hidden /></span>
           <span className="small">{p.hasCover ? t("review.keepCover") : t("review.noCover")}</span>
+        </button>
+        {p.cover && p.cover !== "none" && p.cover.source === "local" && (
+          <button className="cover-choice on" onClick={() => {}}>
+            <img src={p.cover.preview} alt="" />
+            <span className="small tabular">{p.cover.width} × {p.cover.height}</span>
+            <span className="small muted">{t("review.localCover")}</span>
+          </button>
+        )}
+        <button
+          className="cover-choice cover-pick"
+          onClick={() => void pickLocalCover(t("review.pickCover")).then((c) => c && p.onCover(c)).catch(() => {})}
+          title={t("review.pickCoverHint")}
+        >
+          <span className="cover-none"><ImagePlus size={24} aria-hidden /></span>
+          <span className="small">{t("review.pickCover")}</span>
         </button>
         {p.previews.map((pv) => (
           <button key={pv.url} className={`cover-choice ${p.cover !== "none" && p.cover?.url === pv.url ? "on" : ""}`} onClick={() => p.onCover(pv)}>
@@ -276,7 +323,7 @@ async function resolveCover(cover: CoverPreview | "none" | null, openCrop: (src:
   if (!cover || cover === "none") return { url: null, data: null };
   let src: string;
   try {
-    src = await onlineCoverFetch(cover.url, cover.source);
+    src = cover.source === "local" ? cover.preview : await onlineCoverFetch(cover.url, cover.source);
   } catch (e) {
     throw new CoverError(String(e));
   }
@@ -322,7 +369,7 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
   }, [load]);
 
   const row = rows[index] ?? null;
-  const candidates = useMemo(() => (row ? [...(extra[row.trackId] ?? []), ...row.candidates] : []), [row, extra]);
+  const candidates = useMemo(() => (row ? [...(extra[row.trackId] ?? []), ...row.candidates, manualCandidate(row.current)] : []), [row, extra]);
   const st = useCompareState(row?.current ?? null, candidates, (row?.coverCount ?? 0) > 0, `${row?.trackId}-${candidates.length}`);
 
   // Extrait de 30 s du résultat choisi (Deezer ou Apple, selon Réglages › Veille), à comparer au fichier.
@@ -492,7 +539,7 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
                   {playingId === row.trackId && playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
                   {playingId === row.trackId && playing ? t("review.pause") : t("review.listen")}
                 </button>
-                {candidates[st.chosen]?.title && (
+                {candidates[st.chosen]?.title && candidates[st.chosen]?.source !== "manual" && (
                   <button className="btn btn-small" onClick={() => void listenOnline()} disabled={onlineBusy} title={t("review.listenOnlineHint")}>
                     <Globe size={14} aria-hidden />
                     {onlineBusy ? t("review.onlineSearching") : t("review.listenOnline")}
@@ -505,9 +552,8 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
               {row.status === "error" && row.detail && (
                 <p className="text-error small">{t("review.errorDetail", { detail: row.detail })}</p>
               )}
-              {candidates.length === 0 ? (
-                <p className="muted">{t("review.noCandidate")}</p>
-              ) : (
+              {candidates.length === 1 && <p className="muted">{t("review.noCandidate")}</p>}
+              {candidates.length > 0 && (
                 <CandidateCompare edits={st.edits} onEdit={st.edit} current={row.current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={row.coverCount > 0} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
               )}
               {coverError && <p className="text-error small" role="alert">{coverError}</p>}
@@ -615,7 +661,8 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
   const { t } = useTranslation();
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [crop, setCrop] = useState<{ src: string; resolve: (c: CoverData | null) => void } | null>(null);
-  const st = useCompareState(current, candidates ?? [], hasCover, `${trackId}-${candidates?.length ?? 0}`);
+  const withManual = useMemo(() => (candidates ? [...candidates, manualCandidate(current)] : []), [candidates, current]);
+  const st = useCompareState(current, withManual, hasCover, `${trackId}-${candidates?.length ?? 0}`);
   const [busy, setBusy] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
   if (!candidates) {
@@ -641,7 +688,7 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
                 try {
                   const cv = await resolveCover(st.cover, (src) => new Promise((resolve) => setCrop({ src, resolve })));
                   if (!cv) return;
-                  onDone(await onlineAccept(trackId, editedCandidate(candidates[st.chosen], st.edits), st.fields, cv.url, cv.data));
+                  onDone(await onlineAccept(trackId, editedCandidate(withManual[st.chosen], st.edits), st.fields, cv.url, cv.data));
                   onClose();
                 } catch (e) {
                   setCoverError(e instanceof CoverError ? t("review.coverFailed", { detail: e.message }) : String(e));
@@ -655,7 +702,8 @@ export function ManualSearchPanel({ trackId, current, hasCover, onClose, onDone 
           </>
         }
       >
-        <CandidateCompare edits={st.edits} onEdit={st.edit} current={current} candidates={candidates} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={hasCover} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
+        {candidates.length === 0 && <p className="muted">{t("review.noCandidate")}</p>}
+        <CandidateCompare edits={st.edits} onEdit={st.edit} current={current} candidates={withManual} chosen={st.chosen} onChoose={st.setChosen} fields={st.fields} onFields={st.setFields} hasCover={hasCover} cover={st.cover} onCover={st.setCover} previews={st.previews} loadingCovers={st.loadingCovers} />
         {coverError && <p className="text-error small" role="alert">{coverError}</p>}
       </Modal>
       {crop && (

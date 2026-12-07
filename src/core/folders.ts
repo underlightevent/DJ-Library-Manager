@@ -50,7 +50,7 @@ export async function reveal(target: { id?: number; volumeId?: number; rel?: str
 export async function databaseExport(title: string): Promise<boolean> {
   if (!inTauri) return false;
   const { save } = await import("@tauri-apps/plugin-dialog");
-  const path = await save({ title, defaultPath: `dj-library-manager-${new Date().toISOString().slice(0, 10)}.sqlite`, filters: [{ name: "SQLite", extensions: ["sqlite"] }] });
+  const path = await save({ title, defaultPath: `noise-${new Date().toISOString().slice(0, 10)}.sqlite`, filters: [{ name: "SQLite", extensions: ["sqlite"] }] });
   if (!path) return false;
   await invoke("database_export", { path });
   return true;

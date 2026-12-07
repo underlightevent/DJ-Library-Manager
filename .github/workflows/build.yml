@@ -128,7 +128,7 @@ jobs:
         with:
           args: ${{ matrix.args }} ${{ env.HAS_UPDATER_KEY == 'true' && '--config src-tauri/tauri.updater.conf.json' || '' }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-          releaseName: DJ Library Manager ${{ github.ref_name }}
+          releaseName: Noise ${{ github.ref_name }}
           releaseBody: |
             Installateurs de cette version :
             - Windows : fichier `.exe` (recommandé) ou `.msi`

@@ -692,7 +692,7 @@ pub fn export_xml(
         pl.push_str("        </NODE>\n");
     }
     let xml = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DJ_PLAYLISTS Version=\"1.0.0\">\n  <PRODUCT Name=\"dj-library-manager\" Version=\"{}\" Company=\"\"/>\n  <COLLECTION Entries=\"{}\">\n{col}  </COLLECTION>\n  <PLAYLISTS>\n    <NODE Type=\"0\" Name=\"ROOT\" Count=\"1\">\n      <NODE Type=\"0\" Name=\"DJ Library Manager\" Count=\"{}\">\n{pl}      </NODE>\n    </NODE>\n  </PLAYLISTS>\n</DJ_PLAYLISTS>\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DJ_PLAYLISTS Version=\"1.0.0\">\n  <PRODUCT Name=\"Noise\" Version=\"{}\" Company=\"Underlight Événementiel\"/>\n  <COLLECTION Entries=\"{}\">\n{col}  </COLLECTION>\n  <PLAYLISTS>\n    <NODE Type=\"0\" Name=\"ROOT\" Count=\"1\">\n      <NODE Type=\"0\" Name=\"Noise\" Count=\"{}\">\n{pl}      </NODE>\n    </NODE>\n  </PLAYLISTS>\n</DJ_PLAYLISTS>\n",
         env!("CARGO_PKG_VERSION"),
         exported.len(),
         playlists.len()

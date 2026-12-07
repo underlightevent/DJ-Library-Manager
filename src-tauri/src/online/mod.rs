@@ -705,6 +705,8 @@ impl Online {
         text("version", &t.tags.version, &c.version, &mut ch.version);
         text("album", &t.tags.album, &c.album, &mut ch.album);
         text("genre", &t.tags.genre, &c.genre, &mut ch.genre);
+        let key = c.key.as_deref().and_then(crate::tags::text::normalize_key);
+        text("key", &t.tags.key, &key, &mut ch.key);
         if !c.artists.is_empty() && wanted("artists") && !locked("artists") {
             if t.tags.artists.is_empty() || !automatic || s.replace_existing {
                 if t.tags.artists != c.artists {
@@ -1049,6 +1051,20 @@ mod tests {
         assert_eq!(ch.year, Some(Some(2020)));
         assert!(pending, "l'album différent doit partir dans la file À valider");
         assert_eq!(ch.title, None, "titre identique : rien à écrire");
+
+        // Saisie manuelle : tout ce qui est coché est écrit, tonalité comprise (Camelot accepté).
+        let mut m = cand("manual", "Nouveau titre", "Nouvel artiste", Some("Original Mix"));
+        m.key = Some("8A".into());
+        m.bpm = Some(124.0);
+        let fields: Vec<String> = ["title", "artists", "version", "key", "bpm"].iter().map(|s| s.to_string()).collect();
+        let (ch, _) = online.changes_for(&t, &m, &s2, Some(&fields), false);
+        assert_eq!(ch.title, Some(Some("Nouveau titre".into())));
+        assert_eq!(ch.artists, Some(vec!["Nouvel artiste".to_string()]));
+        assert_eq!(ch.key, Some(Some("Am".into())), "8A ramené à la notation interne");
+        assert_eq!(ch.bpm, Some(Some(124.0)));
+        m.key = Some("n'importe quoi".into());
+        let (ch, _) = online.changes_for(&t, &m, &s2, Some(&fields), false);
+        assert_eq!(ch.key, None, "tonalité illisible : rien n'est écrit");
     }
 
     #[test]

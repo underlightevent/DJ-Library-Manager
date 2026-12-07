@@ -101,7 +101,7 @@ pub(crate) fn agent() -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     ureq::Agent::config_builder()
         .tls_config(tls)
-        .user_agent("dj-library-manager (stems)")
+        .user_agent("noise (stems)")
         .timeout_connect(Some(std::time::Duration::from_secs(20)))
         .build()
         .into()
@@ -254,7 +254,7 @@ pub(crate) fn init_runtime_from(lib: &Path) -> Result<(), String> {
     if RUNTIME.get().is_some() {
         return Ok(());
     }
-    ort::init_from(lib).map_err(|e| e.to_string())?.with_name("dj-library-manager").commit();
+    ort::init_from(lib).map_err(|e| e.to_string())?.with_name("noise").commit();
     let _ = RUNTIME.set(());
     Ok(())
 }

@@ -426,7 +426,7 @@ fn rename_in_tree(conn: &Connection, old: &str, new: &str) -> Result<(), AppErro
 
 /// Export de l'arbre (JSON lisible : genre → parent).
 pub fn export_tree(conn: &Connection) -> Result<String, AppError> {
-    serde_json::to_string_pretty(&serde_json::json!({ "format": "dj-library-manager/genre-tree", "version": 1, "tree": tree(conn) }))
+    serde_json::to_string_pretty(&serde_json::json!({ "format": "noise/genre-tree", "version": 1, "tree": tree(conn) }))
         .map_err(|e| AppError::InvalidSetting(e.to_string()))
 }
 

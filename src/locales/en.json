@@ -1,6 +1,10 @@
 {
   "app": {
-    "name": "DJ Library Manager"
+    "name": "Noise",
+    "creator": "Created by Underlight Événementiel",
+    "copyright": "© 2026 Underlight Événementiel. All rights reserved.",
+    "version": "Version {{version}}",
+    "about": "About"
   },
   "common": {
     "cancel": "Cancel",
@@ -682,7 +686,9 @@
     "coverartarchive": "Cover Art Archive",
     "acoustid": "AcoustID",
     "deezer": "Deezer",
-    "itunes": "iTunes"
+    "itunes": "iTunes",
+    "manual": "Manual entry",
+    "local": "Computer"
   },
   "review": {
     "tab": {
@@ -707,7 +713,7 @@
     "noCover": "No artwork",
     "small": "small",
     "applied": "already applied automatically: {{fields}}",
-    "noCandidate": "No suggestion. Try a manual search.",
+    "noCandidate": "No match found. Type the information yourself below, or run a manual search.",
     "manual": "Manual search",
     "manualResults": "Search results",
     "searchAgain": "New search",
@@ -735,7 +741,14 @@
     "onlineSearching": "Looking for the preview…",
     "onlinePlaying": "{{service}} preview playing in the bottom player. Click “Listen” to go back to your file.",
     "noOnlinePreview": "No online preview found for this result.",
-    "onlinePreviewOff": "Previews unavailable (no connection, or previews turned off in Settings › Watch)."
+    "onlinePreviewOff": "Previews unavailable (no connection, or previews turned off in Settings › Watch).",
+    "manualEntry": "Manual entry",
+    "manualEntryHint": "Type all the information yourself (starts from the file's)",
+    "keyPlaceholder": "8A or Am",
+    "artistsPlaceholder": "Artist 1, Artist 2",
+    "pickCover": "Image from computer…",
+    "pickCoverHint": "Pick an image on this computer as the cover (crop offered if it is not square).",
+    "localCover": "Chosen image"
   },
   "crop": {
     "title": "Crop artwork",
@@ -1352,7 +1365,7 @@
       "offline": "No internet connection. The wishlist remains usable.",
       "network": "The service did not answer correctly. Try again later.",
       "invalid_setting": "This source is disabled or a setting is missing (Settings › Releases).",
-      "not_linked": "The account (Spotify or Tidal) is no longer linked: expired or revoked. Reconnect it in Settings › Releases.",
+      "not_linked": "The streaming account is no longer linked: expired or revoked. Reconnect it in Settings › Releases.",
       "keyring": "The system keychain is not accessible: the account cannot be linked."
     },
     "spotify": {
@@ -1384,7 +1397,7 @@
       "deezer": "charts by genre (country inferred by Deezer from your connection).",
       "musicbrainz": "new releases of a label or a country (free database).",
       "spotify": "Spotify account (optional)",
-      "spotifyHint": "Linking your account lets you add wishlist titles to a Spotify playlist. Spotify requires you to create a free “app” in your name (Premium subscription required by Spotify). No password is typed into DJ Library Manager: you sign in in your browser, and the token is stored in the system keychain.",
+      "spotifyHint": "Linking your account lets you add wishlist titles to a Spotify playlist. Spotify requires you to create a free “app” in your name (Premium subscription required by Spotify). No password is typed into Noise: you sign in in your browser, and the token is stored in the system keychain.",
       "step1": "Sign in to the Spotify developer site and create an app (“Create app”, tick “Web API”):",
       "step2": "In “Redirect URIs”, add exactly:",
       "step3": "Save, then copy the app's “Client ID” and paste it below.",
@@ -1395,7 +1408,7 @@
       "connectingHint": "Finish signing in on the Spotify page opened in your browser (3 minutes at most).",
       "linkedAs": "Linked to Spotify account “{{user}}”.",
       "disconnect": "Disconnect",
-      "others": "Other platforms: Tidal is being studied; Deezer no longer accepts new apps, Apple Music requires a paid developer membership, Beatport and Shazam offer no public access.",
+      "others": "Other platforms: Deezer no longer accepts new apps; Amazon Music, Beatport and Qobuz only give access to selected partners; Apple Music (paid Apple developer program) will be offered once checked on a real account.",
       "previewTitle": "Previews",
       "previewHint": "The ▶ button plays a 30-second preview in the application. The preview is requested from the service only when you click, then played straight from its servers: nothing is downloaded or kept.",
       "previewLabel": "Previews",
@@ -1451,6 +1464,37 @@
       "unlinked": "Tidal account unlinked.",
       "playlists": "Show my playlists",
       "noPlaylists": "No playlists on this account."
+    },
+    "accounts": {
+      "playlists": "Show my playlists",
+      "noPlaylists": "No playlists on this account.",
+      "clientId": "{{service}} client ID",
+      "secret": "{{service}} client secret",
+      "secretRequired": "Client secret, required",
+      "secretOptional": "Client secret, if Google asks for it",
+      "secretKept": "Client secret saved (type to replace it)",
+      "saveSecret": "Save secret",
+      "secretSaved": "Client secret stored in the system keychain.",
+      "connect": "Link my {{service}} account",
+      "connectingHint": "Finish signing in on the {{service}} page that just opened in your browser (3 minutes at most).",
+      "linked": "{{service}} account linked: {{user}}",
+      "unlinked": "{{service}} account unlinked.",
+      "soundcloud": {
+        "name": "SoundCloud",
+        "title": "SoundCloud account",
+        "hint": "Optional; requires a paid SoundCloud Artist Pro subscription, SoundCloud's only way to get developer access. Linking lets you see your SoundCloud playlists in the app (more uses will follow). Your password is never typed here.",
+        "step1": "With your Artist Pro account, open your SoundCloud apps page and create an app:",
+        "step2": "As redirect URI, enter exactly:",
+        "step3": "Copy the Client ID and Client Secret below, then click “Link my SoundCloud account”."
+      },
+      "youtube": {
+        "name": "YouTube",
+        "title": "YouTube (and YouTube Music) account",
+        "hint": "Optional and free (Google account). YouTube Music playlists are your YouTube account's playlists. Linking lets you see them in the app (read-only; more uses will follow). Your password is never typed here.",
+        "step1": "In the Google Cloud console, create a project, enable “YouTube Data API v3”, then create an “OAuth client ID” credential of type “Desktop app”:",
+        "step2": "Nothing to declare as redirect address (Google accepts the app's for this type); for reference:",
+        "step3": "Copy the client ID (and the client secret if Google shows one) below. While your project is “in testing”, add your Google address under “Test users”, then click “Link my YouTube account”."
+      }
     }
   },
   "sets": {
@@ -2772,7 +2816,7 @@
   "exports": {
     "title": "Export {{count}} track(s)",
     "name": "Playlist name",
-    "defaultName": "DJ Library Manager selection",
+    "defaultName": "Noise selection",
     "chooseHint": "The software offered is chosen in the settings.",
     "openSettings": "Choose my software…",
     "traktorSave": "Traktor playlist (NML)",
@@ -3622,8 +3666,8 @@
     "hint": "Double-click an audio file on your computer to listen to it here. If it is in your library, it plays as usual; otherwise it plays directly, without being changed or added.",
     "win1": "Click “Choose default apps” below.",
     "win2": "Scroll down to “Choose default apps by file type”.",
-    "win3": "For .mp3, .wav, .flac, .aiff, .m4a…, choose “DJ Library Manager”.",
-    "mac": "In Finder: right-click an audio file › Get Info › Open with: choose DJ Library Manager, then “Change All…”. Repeat for each type (.mp3, .wav, .aiff…).",
+    "win3": "For .mp3, .wav, .flac, .aiff, .m4a…, choose “Noise”.",
+    "mac": "In Finder: right-click an audio file › Get Info › Open with: choose Noise, then “Change All…”. Repeat for each type (.mp3, .wav, .aiff…).",
     "open": "Choose default apps…",
     "cantOpen": "Could not open Windows settings: open Settings › Apps › Default apps.",
     "outside": "“{{title}}”: file outside your library, played directly.",

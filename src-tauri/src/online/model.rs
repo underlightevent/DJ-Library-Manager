@@ -26,6 +26,9 @@ pub struct Candidate {
     pub year: Option<i32>,
     pub genre: Option<String>,
     pub bpm: Option<f64>,
+    /// Tonalité : jamais fournie par les sources, seulement par la saisie manuelle (« 8A », « Am »…).
+    #[serde(default)]
+    pub key: Option<String>,
     pub label: Option<String>,
     pub isrc: Option<String>,
     pub duration_ms: Option<u64>,
