@@ -113,6 +113,27 @@ export async function pickImage(title: string): Promise<string | null> {
   return typeof r === "string" ? r : null;
 }
 
+/** Remet des morceaux de dossiers cloud « en ligne seulement » (0.9.40). */
+export async function cloudFree(ids: number[]): Promise<number> {
+  if (!inTauri) return 0;
+  return invoke<number>("cloud_free", { ids });
+}
+
+/** Image d'une adresse web (copiée depuis un navigateur), en base64. */
+export async function coverFromUrl(url: string): Promise<string> {
+  return invoke<string>("cover_from_url", { url });
+}
+
+/** Adresse d'image du presse-papiers (texte commençant par http), sinon null. */
+export async function clipboardImageUrl(): Promise<string | null> {
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    return /^https?:\/\/\S+$/i.test(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Image du presse-papiers (base64), si le presse-papiers contient une image. */
 export async function clipboardImage(): Promise<string | null> {
   try {

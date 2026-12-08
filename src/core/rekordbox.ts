@@ -286,7 +286,7 @@ export async function playlistTrackIds(id: number): Promise<number[]> {
 // ---------- Conversion WAV → AIFF ----------
 /** Format voulu (phase 8) : AIFF ou WAV, profondeur gardée (null) ou 16 / 24 bits. */
 export interface ConvertTarget {
-  format: "aiff" | "wav";
+  format: "aiff" | "wav" | "flac";
   bits: 16 | 24 | null;
 }
 

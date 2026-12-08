@@ -1,6 +1,6 @@
 [package]
 name = "dj-library-manager"
-version = "0.9.39"
+version = "0.9.40"
 description = "Noise : gestionnaire de bibliothèque audio pour DJ"
 authors = ["Underlight Événementiel"]
 edition = "2021"

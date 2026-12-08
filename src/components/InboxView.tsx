@@ -10,16 +10,19 @@ import { Modal } from "./Modal";
 interface Props {
   roots: RootInfo[];
   lastTarget: string;
+  /** Règle « après validation, déplacer vers » : « disque|dossier », vide = désactivée. */
+  autoTarget: string;
+  onAutoTarget: (value: string) => void;
   onAddInbox: () => void;
   onDone: (r: EditReport, key: string) => void;
 }
 
 /** Inbox : nouveaux fichiers du dossier d'arrivée, traités automatiquement, puis rangés à la main. */
-export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
+export function InboxView({ roots, lastTarget, autoTarget, onAutoTarget, onAddInbox, onDone }: Props) {
   const { t } = useTranslation();
   const [items, setItems] = useState<{ row: TrackRow; state: string; verdict: string | null }[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<false | "file" | "auto">(false);
   const inboxRoots = roots.filter((r) => r.kind === "inbox");
 
   const load = useCallback(async () => {
@@ -54,7 +57,13 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
   const chosen = selected.size ? [...selected] : ready;
   const [lastVol, lastRel] = lastTarget.includes("|") ? [Number(lastTarget.split("|")[0]), lastTarget.split("|").slice(1).join("|")] : [null, ""];
 
+  const autoRel = autoTarget.includes("|") ? autoTarget.split("|").slice(1).join("|") : "";
   const file = async (f: FolderTarget) => {
+    if (picking === "auto") {
+      setPicking(false);
+      onAutoTarget(`${f.volumeId}|${f.relPath}`);
+      return;
+    }
     setPicking(false);
     onDone(await inboxFile(chosen, f.volumeId, f.relPath), "inbox.filed");
     setSelected(new Set());
@@ -70,9 +79,16 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
         <button className="btn" disabled={selected.size === 0} onClick={() => void onlineSearch([...selected])}>
           <RefreshCw size={16} aria-hidden /> {t("inbox.searchAgain")}
         </button>
-        <button className="btn btn-primary" disabled={chosen.length === 0} onClick={() => setPicking(true)}>
+        <button className="btn btn-primary" disabled={chosen.length === 0} onClick={() => setPicking("file")}>
           <FolderInput size={16} aria-hidden /> {t("inbox.file", { count: chosen.length })}
         </button>
+        <label className="check-row inbox-auto">
+          <input type="checkbox" checked={!!autoRel} onChange={(e) => (e.target.checked ? setPicking("auto") : onAutoTarget(""))} />{" "}
+          {autoRel ? t("inbox.autoOn", { name: autoRel.split("/").pop() }) : t("inbox.autoOff")}
+          {autoRel && (
+            <button className="link-btn" onClick={() => setPicking("auto")}>{t("inbox.autoChange")}</button>
+          )}
+        </label>
         {lastVol != null && chosen.length > 0 && (
           <button className="btn" onClick={() => void file({ volumeId: lastVol, relPath: lastRel, name: lastRel.split("/").pop() ?? "" })}>
             {t("inbox.fileLast", { name: lastRel.split("/").pop() })}
@@ -113,8 +129,8 @@ export function InboxView({ roots, lastTarget, onAddInbox, onDone }: Props) {
         </ul>
       )}
       {picking && (
-        <Modal title={t("inbox.pickTarget")} onClose={() => setPicking(false)}>
-          <p className="hint small">{t("inbox.pickHint")}</p>
+        <Modal title={picking === "auto" ? t("inbox.autoPick") : t("inbox.pickTarget")} onClose={() => setPicking(false)}>
+          <p className="hint small">{picking === "auto" ? t("inbox.autoHint") : t("inbox.pickHint")}</p>
           <FolderTree
             roots={roots}
             current={null}

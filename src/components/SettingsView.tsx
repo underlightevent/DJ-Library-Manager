@@ -9,6 +9,7 @@ import { RekordboxSettings } from "./RekordboxSettings";
 import { WatchSettings } from "./WatchSettings";
 import { ToolsSettings } from "./ToolsSettings";
 import { TitleFormatSettings } from "./TitleFormatSettings";
+import { CharTableSettings } from "./CharTableSettings";
 import { GenresSettings } from "./GenresSettings";
 import { DjSoftwareSettings } from "./ExportDialog";
 import { ShortcutsSettings } from "./Shortcuts";
@@ -148,6 +149,16 @@ export function SettingsView(p: SettingsProps) {
             { id: "comfortable", label: t("settings.densityComfortable") },
           ]}
         />
+        <label className="check-row">
+          <input type="checkbox" checked={p.values.waveform_on_index === "true"} onChange={(e) => p.onSettingChange("waveform_on_index", String(e.target.checked))} />{" "}
+          {t("settings.waveformOnIndex")}
+        </label>
+        <p className="hint small">{t("settings.waveformOnIndexHint")}</p>
+        <label className="check-row">
+          <input type="checkbox" checked={p.values.cloud_free_after_play === "true"} onChange={(e) => p.onSettingChange("cloud_free_after_play", String(e.target.checked))} />{" "}
+          {t("settings.cloudFreeAfterPlay")}
+        </label>
+        <p className="hint small">{t("settings.cloudFreeAfterPlayHint")}</p>
       </section>
 
       <section>
@@ -180,6 +191,7 @@ export function SettingsView(p: SettingsProps) {
           </label>
         </div>
         <TitleFormatSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
+        <CharTableSettings value={p.values.char_replacements} onChange={(v) => p.onSettingChange("char_replacements", v)} />
         <h3 className="form-label">{t("settings.artistSeparator")}</h3>
         <Segmented
           label={t("settings.artistSeparator")}
@@ -224,6 +236,14 @@ export function SettingsView(p: SettingsProps) {
           onChange={(v) => p.onSettingChange("low_bitrate", v)}
           options={["128", "160", "192", "256", "320"].map((s) => ({ id: s as "320", label: `${s} kbit/s` }))}
         />
+        <h3 className="form-label">{t("settings.minCover")}</h3>
+        <Segmented
+          label={t("settings.minCover")}
+          value={(p.values.min_cover ?? "500") as "500"}
+          onChange={(v) => p.onSettingChange("min_cover", v)}
+          options={["300", "500", "600", "800", "1000", "1400"].map((s) => ({ id: s as "500", label: `${s} px` }))}
+        />
+        <p className="hint small">{t("settings.minCoverHint")}</p>
       </section>
 
       <DjSoftwareSettings values={p.values} onSettingChange={p.onSettingChange} />

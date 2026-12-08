@@ -7580,3 +7580,53 @@ img.cover-thumb:hover {
 .camelot-table tbody tr:hover {
   background: var(--color-surface-hover);
 }
+
+/* Morceau en cours de lecture dans le tableau (0.9.40) : barres animées à gauche et texte
+   en gras, sans la couleur d'accent (réservée à la sélection). */
+.tr.now-playing {
+  font-weight: 600;
+}
+.np-mark {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 10px;
+  pointer-events: none;
+}
+.np-mark i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: var(--color-text);
+  transform-origin: bottom;
+}
+.np-playing .np-mark i {
+  animation: np-bar 0.9s ease-in-out infinite;
+}
+.np-playing .np-mark i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.np-playing .np-mark i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.np-paused .np-mark i {
+  transform: scaleY(0.4);
+}
+@keyframes np-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-playing .np-mark i { animation: none; transform: scaleY(0.8); }
+}
+
+/* Table des caractères interdits (0.9.40) */
+.char-table table { border-collapse: collapse; margin: 6px 0 8px; }
+.char-table th, .char-table td { text-align: left; padding: 2px 10px 2px 0; }
+.char-table td.mono { font-family: var(--font-mono, monospace); font-size: 1.05rem; width: 4em; }
+.char-table input { width: 8em; }
+.char-table input.invalid { border-color: var(--color-danger, #c0392b); }

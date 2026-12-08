@@ -81,6 +81,8 @@ export interface MixOpts {
   mixBpm?: number;
   afterBpm?: number;
   leadBars?: number;
+  /** Échange des basses au milieu du mélange (0.9.40). */
+  bassSwap?: boolean;
 }
 
 /** Origine du son d'un extrait : morceau complet, ou piste séparée. */

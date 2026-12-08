@@ -325,7 +325,8 @@
     "overlaySetting": "Show task progress in the middle of the screen",
     "update": "Downloading the update",
     "showOverlay": "Show progress again",
-    "duplicatesDeep": "Deep duplicate search"
+    "duplicatesDeep": "Deep duplicate search",
+    "waveforms": "Computing waveforms"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -403,7 +404,23 @@
     "qualityHint": "How to pick the file to keep among duplicates, and when a bitrate counts as low.",
     "duplicateOrder": "Order of lossless formats",
     "duplicateOrderHint": "Lossy files come next, from highest to lowest bitrate. A suspicious file goes behind a genuine MP3 320.",
-    "lowBitrate": "Bitrate counts as low below"
+    "lowBitrate": "Bitrate counts as low below",
+    "waveformOnIndex": "Compute waveforms while indexing",
+    "waveformOnIndexHint": "Waveforms are prepared in the background for the whole library instead of at first play. Takes longer the first time (a few seconds per file); files are only read.",
+    "chars": {
+      "title": "Forbidden characters in file names",
+      "hint": "These characters are not allowed in a Windows file name: choose what replaces them when renaming (leave empty to remove them). A replacement cannot itself contain a forbidden character.",
+      "char": "Character",
+      "default": "Default",
+      "replacement": "Replaced by",
+      "replacementFor": "Replacement for {{char}}",
+      "invalid": "This replacement contains a forbidden character: it will not be kept.",
+      "reset": "Back to the default table"
+    },
+    "minCover": "Minimum cover size",
+    "minCoverHint": "Below this width, the dashboard counts the cover as “too small”.",
+    "cloudFreeAfterPlay": "Cloud folders: free up space after listening",
+    "cloudFreeAfterPlayHint": "When you move to the next track, the one just played goes back to “online only” (OneDrive and compatible services on Windows, iCloud Drive on Mac). The file stays in the cloud and is never changed."
   },
   "languages": {
     "fr": "Français",
@@ -476,12 +493,13 @@
     "selectFirst": "Select one or more tracks first.",
     "coverNotSquare": "The image is not square: it was kept whole. Cropping is coming in phase 2.",
     "coverUnreadable": "This image could not be read. Try a JPEG or PNG file.",
-    "noImageInClipboard": "The clipboard does not contain an image.",
+    "noImageInClipboard": "The clipboard contains no image or image address.",
     "locked": "Field “{{field}}” locked: no automation will change it",
     "unlocked": "Field “{{field}}” unlocked",
     "tagsCopied": "Tags copied: select other tracks, then “Paste tags”",
     "badYear": "Invalid year (for example: 2024).",
-    "badBpm": "Invalid BPM (between 20 and 400)."
+    "badBpm": "Invalid BPM (between 20 and 400).",
+    "coverUrlFailed": "The image at this address could not be downloaded."
   },
   "writeErrors": {
     "read_only": "the file or drive is read-only. Check that it is not write-protected.",
@@ -546,7 +564,11 @@
     "continuous": "Start continuous play",
     "importPlaylist": "Import a playlist…",
     "update": "Check for updates…",
-    "analyzeQS": "Analyze quality and structure"
+    "analyzeQS": "Analyze quality and structure",
+    "cloudFree": "Free up space (cloud folder)",
+    "cloudFreed_one": "{{count}} track set back to “online only”: the service will remove the local copy.",
+    "cloudFreed_other": "{{count}} tracks set back to “online only”: the service will remove the local copies.",
+    "cloudFreeNone": "No track from a cloud folder in the selection (or unsupported service)."
   },
   "rename": {
     "title_one": "Rename {{count}} file",
@@ -793,7 +815,12 @@
     "qualityAuto": "Every new track automatically goes through the quality check.",
     "zipOpened_one": "Archive “{{name}}” opened: {{count}} track added to the Inbox. The archive is kept in “Archives ouvertes”.",
     "zipOpened_other": "Archive “{{name}}” opened: {{count}} tracks added to the Inbox. The archive is kept in “Archives ouvertes”.",
-    "zipHint": ".zip archives (Bandcamp albums…) dropped in the arrival folder are opened automatically; the archive is kept aside."
+    "zipHint": ".zip archives (Bandcamp albums…) dropped in the arrival folder are opened automatically; the archive is kept aside.",
+    "autoOff": "After validation, automatically file into a folder (off)",
+    "autoOn": "After validation, automatically file into “{{name}}”",
+    "autoChange": "Change",
+    "autoPick": "Automatic filing folder",
+    "autoHint": "Each validated track (automatically or in “To review”) will be moved into this folder, as with “File…”. Undoable; no file is ever overwritten; a track in Rekordbox stays in place when protected mode is on."
   },
   "palette": {
     "title": "Command palette",
@@ -986,7 +1013,7 @@
     "openList": "Show these tracks",
     "keys": {
       "no_cover": "No cover",
-      "small_cover": "Cover too small (under 500 px)",
+      "small_cover": "Cover too small (see Settings)",
       "no_year": "No year",
       "no_genre": "No genre",
       "no_rating": "No rating",
@@ -1290,7 +1317,8 @@
     "sources": {
       "apple": "Apple Music",
       "deezer": "Deezer",
-      "musicbrainz": "MusicBrainz"
+      "musicbrainz": "MusicBrainz",
+      "discogs": "Discogs"
     },
     "noSource": "No source is enabled. Enable one in settings: only the country, genre or label you look for is sent.",
     "openSettings": "Open settings",
@@ -1497,6 +1525,18 @@
         "step3": "Copy the client ID (and the client secret if Google shows one) below. While your project is “in testing”, add your Google address under “Test users”, then click “Link my YouTube account”."
       },
       "linkedAs": "Linked to {{service}} account “{{user}}”."
+    },
+    "discogs": {
+      "hint": "Optional: with a personal Discogs token (free), new releases by label are completed with Discogs (only label names are sent). The token is stored in the system keychain.",
+      "getToken": "Get a token",
+      "label": "Personal Discogs token",
+      "placeholder": "Paste your token here",
+      "placeholderSaved": "Token saved (paste another one to replace it)",
+      "save": "Save",
+      "remove": "Remove token",
+      "saved": "Discogs token saved.",
+      "removed": "Discogs token removed.",
+      "error": "The token could not be saved in the keychain."
     }
   },
   "sets": {
@@ -2104,7 +2144,11 @@
         "ready": "Drums ready: instant listening. They will be deleted when the window closes.",
         "failed": "Preparing the drums failed."
       },
-      "retry": "Retry"
+      "retry": "Retry",
+      "firstBeat": "First beat is here",
+      "firstBeatHint": "Aligns the bar grid on the start of the selection (when the track does not start on a bar). The grid is saved in the track's structure analysis; the file is not changed.",
+      "firstBeatDone": "Grid aligned on the start of the selection.",
+      "firstBeatFailed": "The grid could not be saved."
     },
     "createdHidden_one": "The new file is selected, but hidden by the current search or filters.",
     "createdHidden_other": "The {{count}} new files are selected, but hidden by the current search or filters.",
@@ -2272,7 +2316,8 @@
     "lyricsNever": "Not searched yet",
     "lyricsIsInstrumental": "Instrumental track (no lyrics)",
     "lyricsInstrumental": "{{count}} instrumental track(s).",
-    "lyricsOffline": "Cannot search lyrics: no internet connection."
+    "lyricsOffline": "Cannot search lyrics: no internet connection.",
+    "rbSetCues": "Sets: export transitions as memory cues (“Mix → …” on the outgoing track, “Entrée ← …” on the incoming one)"
   },
   "rowMenu": {
     "label": "Track actions",
@@ -2813,7 +2858,10 @@
     "chainHint": "Plays every transition in a row (end of track A, the mix, start of track B), with the settings saved for each.",
     "chainStop": "Stop (transition {{n}} of {{total}})",
     "chainDone": "End of the set: all transitions were played.",
-    "chainSkipped": "Transition {{n}} skipped: {{detail}}"
+    "chainSkipped": "Transition {{n}} skipped: {{detail}}",
+    "bassSwapCap": "Bass",
+    "bassSwap": "Bass swap",
+    "bassSwapHint": "Bass swap: the incoming track's bass stays cut during the first half of the mix, then the outgoing track's bass is cut. Avoids two bass lines on top of each other. Listening only (files are not changed)."
   },
   "exports": {
     "title": "Export {{count}} track(s)",
@@ -3446,7 +3494,16 @@
     "showPlaylists": "Show my playlists",
     "importThis": "Import",
     "noPlaylists": "No playlists on this account.",
-    "accountError": "The account's playlists could not be read."
+    "accountError": "The account's playlists could not be read.",
+    "follow": "Follow this playlist",
+    "followHint": "Every 6 hours (while the app is open), the playlist is read again: its new tracks already in your library are added to the playlist created here. A track you removed by hand is not added back.",
+    "followedTitle": "Followed playlists",
+    "unfollow": "Unfollow",
+    "checkedAt": "read on {{date}}",
+    "followedNews_one": "Followed playlist “{{name}}”: {{count}} track added.",
+    "followedNews_other": "Followed playlist “{{name}}”: {{count}} tracks added.",
+    "followedNew_one": "Followed playlist “{{name}}”: {{count}} new track, not in your library yet.",
+    "followedNew_other": "Followed playlist “{{name}}”: {{count}} new tracks, not in your library yet."
   },
   "setlist": {
     "title": "New set list",

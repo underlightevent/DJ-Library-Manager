@@ -72,6 +72,47 @@ pub fn is_online_only(meta: &std::fs::Metadata) -> bool {
     }
 }
 
+/// « Libérer de l'espace » (0.9.40) : demande au service cloud de remettre le fichier « en
+/// ligne seulement ». Seuls les attributs du fichier changent (Windows : « non épinglé »,
+/// comme le menu de l'Explorateur) ; le contenu n'est jamais ouvert ni modifié. Le service
+/// retire la copie locale quand il le peut (le fichier reste dans le cloud).
+#[cfg(windows)]
+pub fn free_up(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{GetFileAttributesW, SetFileAttributesW, INVALID_FILE_ATTRIBUTES};
+    const PINNED: u32 = 0x0008_0000;
+    const UNPINNED: u32 = 0x0010_0000;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    // SAFETY : chaîne terminée par un zéro, valide pendant les deux appels.
+    let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
+    if attrs == INVALID_FILE_ATTRIBUTES {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    if attrs & ONLINE_ONLY_ATTRS != 0 {
+        return Ok(());
+    }
+    let ok = unsafe { SetFileAttributesW(wide.as_ptr(), (attrs & !PINNED) | UNPINNED) };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(())
+}
+
+/// macOS : iCloud Drive seulement (commande système « brctl evict »).
+#[cfg(not(windows))]
+pub fn free_up(path: &Path) -> Result<(), String> {
+    let p = path.to_string_lossy();
+    if !cfg!(target_os = "macos") || !p.contains("Mobile Documents") {
+        return Err("service non pris en charge".into());
+    }
+    let st = std::process::Command::new("brctl").arg("evict").arg(path).status().map_err(|e| e.to_string())?;
+    if st.success() {
+        Ok(())
+    } else {
+        Err(format!("brctl : {st}"))
+    }
+}
+
 /// Identifiant du dossier partagé (le même sur tous les ordinateurs) : lu dans
 /// `.djlm/racine.json`, créé au premier ajout.
 pub fn ensure_share(dir: &Path) -> Result<String, AppError> {

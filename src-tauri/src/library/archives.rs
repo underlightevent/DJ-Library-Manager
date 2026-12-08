@@ -6,7 +6,7 @@
 //! ne pas être ouverte deux fois. Une archive incomplète (téléchargement en cours) ou abîmée
 //! n'est pas touchée : elle sera réessayée au prochain changement.
 //!
-//! Lecteur ZIP minimal (méthodes « stocké » et « deflate », sans chiffrement ni ZIP64), fondé
+//! Lecteur ZIP minimal (méthodes « stocké » et « deflate », ZIP64 depuis 0.9.40, sans chiffrement), fondé
 //! sur flate2 déjà utilisé par l'application : pas de dépendance en plus.
 
 use std::io::{Read, Seek, SeekFrom};
@@ -37,6 +37,34 @@ fn u16_at(b: &[u8], i: usize) -> u16 {
 fn u32_at(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]])
 }
+fn u64_at(b: &[u8], i: usize) -> u64 {
+    u64::from_le_bytes(b[i..i + 8].try_into().unwrap_or([0; 8]))
+}
+
+/// Table des fichiers au plus (64 Mio) : au-delà, l'archive est refusée.
+const MAX_CD: u64 = 64 << 20;
+
+/// Champ supplémentaire ZIP64 (identifiant 1) d'une entrée : tailles et position sur 8 octets,
+/// présentes seulement pour les valeurs marquées 0xFFFFFFFF dans la table, dans cet ordre.
+fn zip64_extra(extra: &[u8], size: &mut u64, comp: &mut u64, offset: &mut u64) {
+    let mut i = 0;
+    while i + 4 <= extra.len() {
+        let id = u16_at(extra, i);
+        let len = u16_at(extra, i + 2) as usize;
+        let body = &extra[(i + 4).min(extra.len())..(i + 4 + len).min(extra.len())];
+        if id == 0x0001 {
+            let mut k = 0;
+            for v in [size, comp, offset] {
+                if *v == 0xFFFF_FFFF && k + 8 <= body.len() {
+                    *v = u64_at(body, k);
+                    k += 8;
+                }
+            }
+            return;
+        }
+        i += 4 + len;
+    }
+}
 
 /// Lit la table des fichiers (répertoire central) de l'archive.
 fn entries(f: &mut std::fs::File) -> Result<Vec<Entry>, String> {
@@ -50,19 +78,39 @@ fn entries(f: &mut std::fs::File) -> Result<Vec<Entry>, String> {
     let mut tail = vec![0u8; tail_len as usize];
     f.read_exact(&mut tail).map_err(|e| e.to_string())?;
     let eocd = (0..=tail.len() - 22).rev().find(|&i| u32_at(&tail, i) == 0x0605_4b50).ok_or("archive incomplète ou abîmée")?;
-    let count = u16_at(&tail, eocd + 10) as usize;
-    let cd_size = u32_at(&tail, eocd + 12) as u64;
-    let cd_offset = u32_at(&tail, eocd + 16) as u64;
-    if count == 0xFFFF || cd_offset == 0xFFFF_FFFF {
-        return Err("archive ZIP64 (très grande) non prise en charge".into());
+    let mut count = u16_at(&tail, eocd + 10) as u64;
+    let mut cd_size = u32_at(&tail, eocd + 12) as u64;
+    let mut cd_offset = u32_at(&tail, eocd + 16) as u64;
+    if count == 0xFFFF || cd_size == 0xFFFF_FFFF || cd_offset == 0xFFFF_FFFF {
+        // ZIP64 (archive de plus de 4 Go ou de plus de 65 535 fichiers) : le « localisateur »
+        // juste avant la fin indique où lire les vraies valeurs.
+        if eocd < 20 || u32_at(&tail, eocd - 20) != 0x0706_4b50 {
+            return Err("archive incomplète ou abîmée".into());
+        }
+        let z_off = u64_at(&tail, eocd - 12);
+        if z_off.saturating_add(56) > len {
+            return Err("archive incomplète ou abîmée".into());
+        }
+        let mut z = [0u8; 56];
+        f.seek(SeekFrom::Start(z_off)).map_err(|e| e.to_string())?;
+        f.read_exact(&mut z).map_err(|e| e.to_string())?;
+        if u32_at(&z, 0) != 0x0606_4b50 {
+            return Err("archive incomplète ou abîmée".into());
+        }
+        count = u64_at(&z, 32);
+        cd_size = u64_at(&z, 40);
+        cd_offset = u64_at(&z, 48);
     }
-    if cd_offset + cd_size > len {
+    if cd_size > MAX_CD || count > cd_size / 46 + 1 {
+        return Err("table des fichiers trop grande".into());
+    }
+    if cd_offset.saturating_add(cd_size) > len {
         return Err("archive incomplète ou abîmée".into());
     }
     f.seek(SeekFrom::Start(cd_offset)).map_err(|e| e.to_string())?;
     let mut cd = vec![0u8; cd_size as usize];
     f.read_exact(&mut cd).map_err(|e| e.to_string())?;
-    let mut out = Vec::with_capacity(count);
+    let mut out = Vec::with_capacity(count as usize);
     let mut i = 0usize;
     for _ in 0..count {
         if i + 46 > cd.len() || u32_at(&cd, i) != 0x0201_4b50 {
@@ -71,13 +119,16 @@ fn entries(f: &mut std::fs::File) -> Result<Vec<Entry>, String> {
         let flags = u16_at(&cd, i + 8);
         let method = u16_at(&cd, i + 10);
         let crc = u32_at(&cd, i + 16);
-        let comp_size = u32_at(&cd, i + 20) as u64;
-        let size = u32_at(&cd, i + 24) as u64;
+        let mut comp_size = u32_at(&cd, i + 20) as u64;
+        let mut size = u32_at(&cd, i + 24) as u64;
         let name_len = u16_at(&cd, i + 28) as usize;
         let extra_len = u16_at(&cd, i + 30) as usize;
         let comment_len = u16_at(&cd, i + 32) as usize;
-        let local_offset = u32_at(&cd, i + 42) as u64;
+        let mut local_offset = u32_at(&cd, i + 42) as u64;
         let raw = cd.get(i + 46..i + 46 + name_len).ok_or("table des fichiers abîmée")?;
+        if let Some(extra) = cd.get(i + 46 + name_len..i + 46 + name_len + extra_len) {
+            zip64_extra(extra, &mut size, &mut comp_size, &mut local_offset);
+        }
         // Bit 11 : nom en UTF-8 ; sinon, ancien codage (CP437) lu au mieux.
         let name = if flags & 0x0800 != 0 { String::from_utf8_lossy(raw).into_owned() } else { raw.iter().map(|&c| if c < 0x80 { c as char } else { cp437(c) }).collect() };
         out.push(Entry { name, method, flags, crc, comp_size, size, local_offset });
@@ -325,6 +376,83 @@ mod tests {
         assert!(!folder.join("notes.txt").exists());
         assert!(!zip.exists() && opened.join("Artiste - Album.zip").exists(), "archive gardée, rangée à part");
         assert!(pending_zips(dir.path()).is_empty(), "jamais ouverte deux fois");
+    }
+
+    /// Même archive écrite au format ZIP64 (tailles et positions dans les champs 64 bits).
+    fn make_zip64(name: &str, data: &[u8]) -> Vec<u8> {
+        let mut crc = flate2::Crc::new();
+        crc.update(data);
+        let mut out = Vec::new();
+        let mut z64 = Vec::new();
+        z64.extend(1u16.to_le_bytes());
+        z64.extend(24u16.to_le_bytes());
+        z64.extend((data.len() as u64).to_le_bytes());
+        z64.extend((data.len() as u64).to_le_bytes());
+        z64.extend(0u64.to_le_bytes());
+        out.extend(0x0403_4b50u32.to_le_bytes());
+        out.extend(45u16.to_le_bytes());
+        out.extend(0x0800u16.to_le_bytes());
+        out.extend(0u16.to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(crc.sum().to_le_bytes());
+        out.extend(0xFFFF_FFFFu32.to_le_bytes());
+        out.extend(0xFFFF_FFFFu32.to_le_bytes());
+        out.extend((name.len() as u16).to_le_bytes());
+        out.extend((z64.len() as u16 - 8).to_le_bytes());
+        out.extend(name.as_bytes());
+        out.extend(&z64[..z64.len() - 8]);
+        out.extend(data);
+        let mut cd = Vec::new();
+        cd.extend(0x0201_4b50u32.to_le_bytes());
+        cd.extend(45u16.to_le_bytes());
+        cd.extend(45u16.to_le_bytes());
+        cd.extend(0x0800u16.to_le_bytes());
+        cd.extend(0u16.to_le_bytes());
+        cd.extend([0u8; 4]);
+        cd.extend(crc.sum().to_le_bytes());
+        cd.extend(0xFFFF_FFFFu32.to_le_bytes());
+        cd.extend(0xFFFF_FFFFu32.to_le_bytes());
+        cd.extend((name.len() as u16).to_le_bytes());
+        cd.extend((z64.len() as u16).to_le_bytes());
+        cd.extend([0u8; 10]);
+        cd.extend(0xFFFF_FFFFu32.to_le_bytes());
+        cd.extend(name.as_bytes());
+        cd.extend(&z64);
+        let cd_offset = out.len() as u64;
+        out.extend(&cd);
+        let z_off = out.len() as u64;
+        out.extend(0x0606_4b50u32.to_le_bytes());
+        out.extend(44u64.to_le_bytes());
+        out.extend(45u16.to_le_bytes());
+        out.extend(45u16.to_le_bytes());
+        out.extend([0u8; 8]);
+        out.extend(1u64.to_le_bytes());
+        out.extend(1u64.to_le_bytes());
+        out.extend((cd.len() as u64).to_le_bytes());
+        out.extend(cd_offset.to_le_bytes());
+        out.extend(0x0706_4b50u32.to_le_bytes());
+        out.extend(0u32.to_le_bytes());
+        out.extend(z_off.to_le_bytes());
+        out.extend(1u32.to_le_bytes());
+        out.extend(0x0605_4b50u32.to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(0xFFFFu16.to_le_bytes());
+        out.extend(0xFFFFu16.to_le_bytes());
+        out.extend(0xFFFF_FFFFu32.to_le_bytes());
+        out.extend(0xFFFF_FFFFu32.to_le_bytes());
+        out.extend(0u16.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn archive_zip64_ouverte() {
+        let dir = tempfile::tempdir().unwrap();
+        let wav = crate::testdata::wav_from_samples(&crate::testdata::samples(4410, 3));
+        let zip = dir.path().join("Grand album.zip");
+        std::fs::write(&zip, make_zip64("Piste 01.wav", &wav)).unwrap();
+        let r = open_zip(&zip, &dir.path().join(OPENED_DIR)).unwrap();
+        assert_eq!(r.audio, 1);
+        assert_eq!(std::fs::read(dir.path().join("Grand album").join("Piste 01.wav")).unwrap(), wav, "contenu identique");
     }
 
     #[test]

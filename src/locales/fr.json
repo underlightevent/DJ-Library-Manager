@@ -325,7 +325,8 @@
     "overlaySetting": "Afficher la progression des tâches au milieu de l'écran",
     "update": "Téléchargement de la mise à jour",
     "showOverlay": "Réafficher la progression",
-    "duplicatesDeep": "Recherche approfondie des doublons"
+    "duplicatesDeep": "Recherche approfondie des doublons",
+    "waveforms": "Calcul des formes d'onde"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -403,7 +404,23 @@
     "qualityHint": "Comment choisir le fichier à garder parmi des doublons, et à partir de quand un débit est jugé faible.",
     "duplicateOrder": "Ordre des formats sans perte",
     "duplicateOrderHint": "Viennent ensuite les fichiers avec perte, du débit le plus élevé au plus faible. Un fichier suspect passe derrière un vrai MP3 320.",
-    "lowBitrate": "Débit jugé faible en dessous de"
+    "lowBitrate": "Débit jugé faible en dessous de",
+    "waveformOnIndex": "Calculer les formes d'onde dès l'indexation",
+    "waveformOnIndexHint": "Les formes d'onde sont préparées en tâche de fond pour toute la bibliothèque, au lieu d'attendre la première écoute. Plus long au premier lancement (quelques secondes par fichier), les fichiers sont seulement lus.",
+    "chars": {
+      "title": "Caractères interdits dans les noms de fichiers",
+      "hint": "Ces caractères ne sont pas permis dans un nom de fichier sous Windows : choisissez par quoi les remplacer lors du renommage (laisser vide pour les retirer). Un remplacement ne peut pas contenir lui-même un caractère interdit.",
+      "char": "Caractère",
+      "default": "Par défaut",
+      "replacement": "Remplacé par",
+      "replacementFor": "Remplacement de {{char}}",
+      "invalid": "Ce remplacement contient un caractère interdit : il ne sera pas gardé.",
+      "reset": "Revenir à la table par défaut"
+    },
+    "minCover": "Taille minimale d'une pochette",
+    "minCoverHint": "En dessous de cette largeur, le tableau de bord classe la pochette « trop petite ».",
+    "cloudFreeAfterPlay": "Dossiers cloud : libérer l'espace après l'écoute",
+    "cloudFreeAfterPlayHint": "Quand vous passez au morceau suivant, celui qui vient d'être écouté redevient « en ligne seulement » (OneDrive et les services compatibles sous Windows, iCloud Drive sur Mac). Le fichier reste dans le cloud et n'est jamais modifié."
   },
   "languages": {
     "fr": "Français",
@@ -476,12 +493,13 @@
     "selectFirst": "Sélectionnez d'abord un ou plusieurs morceaux.",
     "coverNotSquare": "L'image n'est pas carrée : elle a été gardée entière. Le recadrage arrivera en phase 2.",
     "coverUnreadable": "Cette image n'a pas pu être lue. Essayez un fichier JPEG ou PNG.",
-    "noImageInClipboard": "Le presse-papiers ne contient pas d'image.",
+    "noImageInClipboard": "Le presse-papiers ne contient ni image ni adresse d'image.",
     "locked": "Champ « {{field}} » verrouillé : aucune automatisation ne le modifiera",
     "unlocked": "Champ « {{field}} » déverrouillé",
     "tagsCopied": "Tags copiés : sélectionnez d'autres morceaux puis « Coller les tags »",
     "badYear": "Année non valable (exemple : 2024).",
-    "badBpm": "BPM non valable (entre 20 et 400)."
+    "badBpm": "BPM non valable (entre 20 et 400).",
+    "coverUrlFailed": "L'image de cette adresse n'a pas pu être téléchargée."
   },
   "writeErrors": {
     "read_only": "le fichier ou le disque est en lecture seule. Vérifiez qu'il n'est pas protégé en écriture.",
@@ -546,7 +564,11 @@
     "continuous": "Lancer en lecture continue",
     "importPlaylist": "Importer une playlist…",
     "update": "Rechercher une mise à jour…",
-    "analyzeQS": "Analyser la qualité et la structure"
+    "analyzeQS": "Analyser la qualité et la structure",
+    "cloudFree": "Libérer de l'espace (dossier cloud)",
+    "cloudFreed_one": "{{count}} morceau remis « en ligne seulement » : le service retirera la copie locale.",
+    "cloudFreed_other": "{{count}} morceaux remis « en ligne seulement » : le service retirera les copies locales.",
+    "cloudFreeNone": "Aucun morceau d'un dossier cloud dans la sélection (ou service non pris en charge)."
   },
   "rename": {
     "title_one": "Renommer {{count}} fichier",
@@ -793,7 +815,12 @@
     "qualityAuto": "Chaque nouveau morceau passe automatiquement au contrôle qualité.",
     "zipOpened_one": "Archive « {{name}} » ouverte : {{count}} morceau ajouté à l'Inbox. L'archive est gardée dans « Archives ouvertes ».",
     "zipOpened_other": "Archive « {{name}} » ouverte : {{count}} morceaux ajoutés à l'Inbox. L'archive est gardée dans « Archives ouvertes ».",
-    "zipHint": "Les archives .zip (albums Bandcamp…) déposées dans le dossier d'arrivée sont ouvertes automatiquement ; l'archive est gardée à part."
+    "zipHint": "Les archives .zip (albums Bandcamp…) déposées dans le dossier d'arrivée sont ouvertes automatiquement ; l'archive est gardée à part.",
+    "autoOff": "Après validation, ranger automatiquement dans un dossier (désactivé)",
+    "autoOn": "Après validation, ranger automatiquement dans « {{name}} »",
+    "autoChange": "Changer",
+    "autoPick": "Dossier de rangement automatique",
+    "autoHint": "Chaque morceau validé (automatiquement ou dans « À valider ») sera déplacé dans ce dossier, comme avec « Ranger… ». Annulable ; aucun fichier n'est jamais écrasé ; un morceau présent dans Rekordbox reste en place si le mode protégé est actif."
   },
   "palette": {
     "title": "Palette de commandes",
@@ -986,7 +1013,7 @@
     "openList": "Voir la liste de ces morceaux",
     "keys": {
       "no_cover": "Sans pochette",
-      "small_cover": "Pochette trop petite (moins de 500 px)",
+      "small_cover": "Pochette trop petite (voir Réglages)",
       "no_year": "Sans année",
       "no_genre": "Sans genre",
       "no_rating": "Sans note",
@@ -1290,7 +1317,8 @@
     "sources": {
       "apple": "Apple Music",
       "deezer": "Deezer",
-      "musicbrainz": "MusicBrainz"
+      "musicbrainz": "MusicBrainz",
+      "discogs": "Discogs"
     },
     "noSource": "Aucune source n'est activée. Activez-en une dans les réglages : seuls le pays, le genre ou le label recherchés sont envoyés.",
     "openSettings": "Ouvrir les réglages",
@@ -1497,6 +1525,18 @@
         "step3": "Copiez l'ID client (et le code secret du client si Google l'affiche) ci-dessous. Tant que votre projet est « en test », ajoutez votre adresse Google dans « Utilisateurs test », puis cliquez « Lier mon compte YouTube »."
       },
       "linkedAs": "Lié au compte {{service}} « {{user}} »."
+    },
+    "discogs": {
+      "hint": "Facultatif : avec un jeton personnel Discogs (gratuit), les nouveautés par label sont complétées par Discogs (seuls les noms des labels sont envoyés). Le jeton est rangé dans le trousseau du système.",
+      "getToken": "Obtenir un jeton",
+      "label": "Jeton personnel Discogs",
+      "placeholder": "Collez votre jeton ici",
+      "placeholderSaved": "Jeton enregistré (collez-en un autre pour le remplacer)",
+      "save": "Enregistrer",
+      "remove": "Retirer le jeton",
+      "saved": "Jeton Discogs enregistré.",
+      "removed": "Jeton Discogs retiré.",
+      "error": "Le jeton n'a pas pu être enregistré dans le trousseau."
     }
   },
   "sets": {
@@ -2104,7 +2144,11 @@
         "ready": "Batterie prête : écoutes instantanées. Elle sera effacée à la fermeture de la fenêtre.",
         "failed": "La préparation de la batterie a échoué."
       },
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "firstBeat": "Le premier temps est ici",
+      "firstBeatHint": "Cale la grille des mesures sur le début de la sélection (à faire quand le morceau ne commence pas sur une mesure). La grille est enregistrée dans l'analyse de structure du morceau ; le fichier n'est pas modifié.",
+      "firstBeatDone": "Grille recalée sur le début de la sélection.",
+      "firstBeatFailed": "La grille n'a pas pu être enregistrée."
     },
     "createdHidden_one": "Le nouveau fichier est sélectionné, mais masqué par la recherche ou les filtres en cours.",
     "createdHidden_other": "Les {{count}} nouveaux fichiers sont sélectionnés, mais masqués par la recherche ou les filtres en cours.",
@@ -2272,7 +2316,8 @@
     "lyricsNever": "Pas encore cherchées",
     "lyricsIsInstrumental": "Morceau instrumental (sans paroles)",
     "lyricsInstrumental": "{{count}} morceau(x) instrumental(aux).",
-    "lyricsOffline": "Recherche des paroles impossible : pas de connexion internet."
+    "lyricsOffline": "Recherche des paroles impossible : pas de connexion internet.",
+    "rbSetCues": "Sets : exporter les enchaînements comme repères mémoire (« Mix → … » sur le morceau qui sort, « Entrée ← … » sur celui qui entre)"
   },
   "rowMenu": {
     "label": "Actions sur les morceaux",
@@ -2813,7 +2858,10 @@
     "chainHint": "Joue toutes les transitions à la suite (fin du morceau A, mélange, début du morceau B), avec les réglages enregistrés pour chacune.",
     "chainStop": "Arrêter (transition {{n}} sur {{total}})",
     "chainDone": "Fin du set : toutes les transitions ont été jouées.",
-    "chainSkipped": "Transition {{n}} passée : {{detail}}"
+    "chainSkipped": "Transition {{n}} passée : {{detail}}",
+    "bassSwapCap": "Basses",
+    "bassSwap": "Échange des basses",
+    "bassSwapHint": "« Bass swap » : les basses du morceau qui entre restent coupées pendant la première moitié du mélange, puis on coupe celles du morceau qui sort. Évite que les deux lignes de basse se superposent. Seulement à l'écoute (les fichiers ne changent pas)."
   },
   "exports": {
     "title": "Exporter {{count}} morceau(x)",
@@ -3446,7 +3494,16 @@
     "showPlaylists": "Voir mes playlists",
     "importThis": "Importer",
     "noPlaylists": "Aucune playlist sur ce compte.",
-    "accountError": "Les playlists du compte n'ont pas pu être lues."
+    "accountError": "Les playlists du compte n'ont pas pu être lues.",
+    "follow": "Suivre cette playlist",
+    "followHint": "Toutes les 6 heures (application ouverte), la playlist est relue : ses nouveaux morceaux déjà présents dans votre bibliothèque sont ajoutés à la playlist créée ici. Un morceau retiré à la main n'est pas remis.",
+    "followedTitle": "Playlists suivies",
+    "unfollow": "Ne plus suivre",
+    "checkedAt": "relue le {{date}}",
+    "followedNews_one": "Playlist suivie « {{name}} » : {{count}} morceau ajouté.",
+    "followedNews_other": "Playlist suivie « {{name}} » : {{count}} morceaux ajoutés.",
+    "followedNew_one": "Playlist suivie « {{name}} » : {{count}} nouveau morceau, pas encore dans votre bibliothèque.",
+    "followedNew_other": "Playlist suivie « {{name}} » : {{count}} nouveaux morceaux, pas encore dans votre bibliothèque."
   },
   "setlist": {
     "title": "Nouvelle set list",

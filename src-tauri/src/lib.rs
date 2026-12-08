@@ -109,6 +109,12 @@ fn get_settings(state: State<'_, AppState>) -> Result<BTreeMap<String, String>, 
 fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Result<(), AppError> {
     state.with_db(|conn| settings::set(conn, &key, &value))?;
     log::info!("Réglage modifié : {key} = {value}");
+    // Formes d'onde dès l'indexation : le calcul démarre aussitôt l'option activée.
+    if key == "waveform_on_index" && value == "true" {
+        if let Ok(lib) = state.library() {
+            lib.spawn_waveforms();
+        }
+    }
     Ok(())
 }
 
@@ -494,6 +500,20 @@ async fn studio_export(state: State<'_, AppState>, id: i64, path: String) -> Res
 
 // ---------- Import de playlists externes (lot D1) ----------
 
+/// Suivre une playlist importée (nouveaux morceaux ajoutés à la playlist locale) ou ne plus
+/// la suivre (`playlist_id` absent).
+#[tauri::command]
+async fn import_follow(state: State<'_, AppState>, source: String, name: String, playlist_id: Option<i64>, known: Vec<i64>) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || library::plimport::set_followed(&db::open_worker(lib.db_path())?, &source, &name, playlist_id, &known)).await
+}
+
+#[tauri::command]
+async fn import_followed(state: State<'_, AppState>) -> Result<Vec<library::plimport::Followed>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || Ok(library::plimport::followed(&db::open_worker(lib.db_path())?))).await
+}
+
 /// Lien de playlist (Deezer, YouTube, Spotify, Apple Music), liste collée, fichier
 /// CSV / TXT / M3U, ou playlist d'un compte de streaming lié (`service` + `playlist_id`).
 #[tauri::command]
@@ -851,6 +871,17 @@ async fn image_data(path: String) -> Result<String, AppError> {
     .await
 }
 
+/// Image d'une adresse web (copiée depuis un navigateur), en base64, pour en faire la pochette.
+#[tauri::command]
+async fn cover_from_url(state: State<'_, AppState>, url: String) -> Result<String, AppError> {
+    let o = state.online()?.clone();
+    blocking(move || {
+        let bytes = o.fetch_web_image(&url).map_err(AppError::Network)?;
+        Ok(util::b64_encode(&bytes))
+    })
+    .await
+}
+
 /// Image d'une pochette en ligne en taille réelle (pour l'éditeur de recadrage).
 #[tauri::command]
 async fn online_cover_fetch(state: State<'_, AppState>, url: String, source: String) -> Result<String, AppError> {
@@ -866,6 +897,48 @@ async fn online_cover_fetch(state: State<'_, AppState>, url: String, source: Str
 async fn online_cover_previews(state: State<'_, AppState>, candidates: Vec<online::model::Candidate>) -> Result<Vec<online::CoverPreview>, AppError> {
     let o = state.online()?.clone();
     blocking(move || Ok(o.cover_previews(&candidates))).await
+}
+
+/// « Libérer de l'espace » (0.9.40) : remet les morceaux des dossiers cloud « en ligne
+/// seulement ». Les morceaux hors dossier cloud et celui en cours de lecture sont laissés.
+/// Renvoie le nombre de morceaux libérés.
+#[tauri::command]
+async fn cloud_free(state: State<'_, AppState>, ids: Vec<i64>) -> Result<usize, AppError> {
+    let lib = state.library()?.clone();
+    let playing = state.player.snapshot().track_id;
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let mut n = 0;
+        for id in ids {
+            if Some(id) == playing {
+                continue;
+            }
+            let in_cloud: bool = conn
+                .query_row("SELECT r.cloud IS NOT NULL FROM tracks t JOIN roots r ON r.id = t.root_id WHERE t.id = ?1 AND t.status = 'ok'", [id], |r| r.get(0))
+                .unwrap_or(false);
+            if !in_cloud {
+                continue;
+            }
+            let Some(path) = lib.track_path(&conn, id)? else { continue };
+            match library::cloud::free_up(&path) {
+                Ok(()) => n += 1,
+                Err(e) => log::warn!("Libérer l'espace de {} : {e}", path.display()),
+            }
+        }
+        Ok(n)
+    })
+    .await
+}
+
+/// Jeton personnel Discogs (0.9.40) : rangé dans le trousseau du système, vide pour l'effacer.
+#[tauri::command]
+async fn discogs_key_set(value: String) -> Result<(), AppError> {
+    blocking(move || online::key_set(watch::sources::DISCOGS_KEY, &value)).await
+}
+
+#[tauri::command]
+async fn discogs_key_status() -> Result<bool, AppError> {
+    blocking(|| Ok(online::key_get(watch::sources::DISCOGS_KEY).is_some())).await
 }
 
 /// Clés AcoustID : rangées dans le trousseau du système, jamais dans la base ni dans le code.
@@ -1513,19 +1586,29 @@ async fn rekordbox_export_xml(state: State<'_, AppState>, ids: Option<Vec<i64>>,
             Some(v) => v,
             None => all_track_ids(&conn)?,
         };
+        let all = settings::get_all(&conn)?;
+        let set_cues = all.get("rb_export_set_cues").map(|v| v == "true").unwrap_or(false);
+        let mut extra = rekordbox::ExtraMarks::new();
         let mut pls = Vec::new();
         for pid in playlist_ids {
             let p = playlists::get(&conn, pid)?;
-            pls.push(rekordbox::ExportPlaylist { ids: playlists::track_ids(&conn, &p)?, name: p.name });
+            let tids = playlists::track_ids(&conn, &p)?;
+            // Sets : repères d'enchaînement (début du mélange, entrée du morceau suivant).
+            if set_cues && p.kind == "set" {
+                let short = |id: i64| prep::commands::short_title(&conn, id);
+                for (id, ms, name) in prep::transition::set_marks(&conn, pid, &tids, &short) {
+                    extra.entry(id).or_default().push((ms, name));
+                }
+            }
+            pls.push(rekordbox::ExportPlaylist { ids: tids, name: p.name });
         }
         let ws = library::edit::write_settings(&conn);
-        let all = settings::get_all(&conn)?;
         let extras = rekordbox::XmlExtras {
             cues: all.get("rb_export_cues").map(|v| v != "off").unwrap_or(false),
             hot_cues: all.get("rb_export_cues").map(|v| v == "memory_hot").unwrap_or(false),
             tags_in_comment: all.get("rb_export_tags_comment").map(|v| v == "true").unwrap_or(false),
         };
-        let (xml, n, skipped) = rekordbox::export_xml(&conn, &lib.mounts(), &ids, &pls, ws.version_in_title, ws.artist_in_title, extras)?;
+        let (xml, n, skipped) = rekordbox::export_xml(&conn, &lib.mounts(), &ids, &pls, ws.version_in_title, ws.artist_in_title, extras, &extra)?;
         write_export(&path, &xml)?;
         Ok((n, skipped))
     })
@@ -1708,6 +1791,18 @@ async fn watch_releases(state: State<'_, AppState>, labels: Vec<String>, country
         let conn = db::open_worker(lib.db_path())?;
         watch_enabled(&conn, "musicbrainz")?;
         let mut items = watch::sources::musicbrainz_releases(&online.http, &labels, country.as_deref(), days, &db::today())?;
+        // Discogs (0.9.40, si un jeton est enregistré) : complète les sorties par label.
+        if country.is_none() && !labels.is_empty() {
+            if let Some(token) = online::key_get(watch::sources::DISCOGS_KEY) {
+                match watch::sources::discogs_releases(&online.http, &token, &labels, days, &db::today()) {
+                    Ok(more) => {
+                        let mut seen: std::collections::HashSet<String> = items.iter().map(|i| watch::match_key(&i.artists, &i.title)).collect();
+                        items.extend(more.into_iter().filter(|i| seen.insert(watch::match_key(&i.artists, &i.title))));
+                    }
+                    Err(e) => log::warn!("Discogs : {e}"),
+                }
+            }
+        }
         watch::mark(&conn, &mut items)?;
         Ok(items)
     })
@@ -2631,6 +2726,9 @@ pub fn run() {
                     (None, data_dir.join("library.sqlite"), Some(ErrorInfo::from(&e)))
                 }
             };
+            if let Some(Ok(Some(t))) = db.as_ref().map(|c| settings::get(c, "char_replacements")) {
+                rename::template::set_user_replacements(&t);
+            }
             let library = db.as_ref().map(|_| Library::new(db_path.clone(), tasks.clone(), Some(app.handle().clone())));
             if let Some(lib) = &library {
                 let lib = lib.clone();
@@ -2670,6 +2768,7 @@ pub fn run() {
             let online = library.as_ref().map(|lib| online::Online::new(lib.clone(), data_dir.clone(), Some(app.handle().clone())));
             if let Some(o) = &online {
                 o.start_worker();
+                o.start_follow();
             }
             let continuous = library.as_ref().map(|lib| audio::queue::Continuous::spawn(lib.clone(), Some(app.handle().clone())));
             let studio = library.as_ref().map(|lib| audio::studio_ctl::Studio::new(lib.clone()));
@@ -2710,6 +2809,11 @@ pub fn run() {
             studio_transitions,
             studio_export,
             playlist_import,
+            discogs_key_set,
+            cloud_free,
+            discogs_key_status,
+            import_follow,
+            import_followed,
             streaming_accounts,
             streaming_playlists,
             youtube_key_set,
@@ -2746,6 +2850,7 @@ pub fn run() {
             online_manual_search,
             online_cover_previews,
             online_cover_fetch,
+            cover_from_url,
             image_data,
             online_set_key,
             online_key_status,

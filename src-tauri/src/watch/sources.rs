@@ -175,6 +175,62 @@ pub fn parse_musicbrainz(v: &Value) -> Vec<Item> {
     out
 }
 
+// ---------- Discogs (0.9.40) ----------
+
+/// Nom du jeton personnel Discogs dans le trousseau du système.
+pub const DISCOGS_KEY: &str = "discogs_token";
+
+/// Sorties récentes des labels `labels` sur Discogs (jeton personnel gratuit, envoyé dans
+/// l'en-tête, jamais dans l'adresse). Discogs ne donne que l'année : sont gardées les sorties
+/// de l'année de début de la période et après.
+pub fn discogs_releases(http: &Http, token: &str, labels: &[String], days: u32, today: &str) -> Result<Vec<Item>, NetError> {
+    let auth = format!("Discogs token={token}");
+    let h = [("Authorization", auth.as_str())];
+    let from_year: i64 = days_before(today, days.clamp(1, 365)).get(..4).and_then(|y| y.parse().ok()).unwrap_or(0);
+    let mut out = Vec::new();
+    for label in labels.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).take(10) {
+        let url = format!("https://api.discogs.com/database/search?type=label&per_page=5&q={}", encode(label));
+        let found = http.get_json_ttl("discogs", &url, &h, RELEASES_TTL)?;
+        let Some(id) = discogs_label_id(&found, label) else { continue };
+        let url = format!("https://api.discogs.com/labels/{id}/releases?sort=year&sort_order=desc&per_page=50");
+        let v = http.get_json_ttl("discogs", &url, &h, RELEASES_TTL)?;
+        out.extend(parse_discogs(&v, label, from_year));
+    }
+    Ok(out)
+}
+
+/// Identifiant du label dont le nom correspond (sans tenir compte de la casse), sinon le premier.
+pub fn discogs_label_id(v: &Value, label: &str) -> Option<i64> {
+    let res = v.get("results")?.as_array()?;
+    let exact = res.iter().find(|r| s(r, "title").map(|t| t.eq_ignore_ascii_case(label)).unwrap_or(false));
+    exact.or(res.first())?.get("id")?.as_i64()
+}
+
+pub fn parse_discogs(v: &Value, label: &str, from_year: i64) -> Vec<Item> {
+    let Some(rel) = v.get("releases").and_then(|r| r.as_array()) else { return vec![] };
+    rel.iter()
+        .filter(|r| r.get("year").and_then(|y| y.as_i64()).unwrap_or(0) >= from_year)
+        .filter_map(|r| {
+            let id = r.get("id")?.as_i64()?;
+            let artists = s(r, "artist").map(|a| clean_discogs_artist(&a)).unwrap_or_default();
+            let mut it = Item::new("discogs", "album", &s(r, "title")?, "");
+            it.artists = artists;
+            it.release_date = r.get("year").and_then(|y| y.as_i64()).map(|y| y.to_string());
+            it.label = Some(label.to_string());
+            // Seules les fiches de sorties (pas les « masters ») ont une page /release/.
+            it.source_url = Some(if s(r, "type").as_deref() == Some("master") { format!("https://www.discogs.com/master/{id}") } else { format!("https://www.discogs.com/release/{id}") });
+            it.cover_url = s(r, "thumb").filter(|u| u.starts_with("https://"));
+            Some(it)
+        })
+        .collect()
+}
+
+/// « Artiste (2) » (homonymes chez Discogs) → « Artiste » ; « A & B » reste tel quel.
+fn clean_discogs_artist(a: &str) -> Vec<String> {
+    let re = regex::Regex::new(r"\s*\(\d+\)$").expect("motif");
+    vec![re.replace(a.trim(), "").to_string()].into_iter().filter(|x| !x.is_empty() && x != "Various").collect()
+}
+
 /// Date « AAAA-MM-JJ » `days` jours avant `today` (calendrier grégorien).
 pub fn days_before(today: &str, days: u32) -> String {
     let p: Vec<i64> = today.split('-').filter_map(|x| x.parse().ok()).collect();
@@ -211,6 +267,24 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sorties_discogs() {
+        let search = serde_json::json!({ "results": [{ "id": 1, "title": "Drumcode Ltd" }, { "id": 2, "title": "Drumcode" }] });
+        assert_eq!(discogs_label_id(&search, "drumcode"), Some(2));
+        assert_eq!(discogs_label_id(&serde_json::json!({ "results": [] }), "x"), None);
+        let v = serde_json::json!({ "releases": [
+            { "id": 10, "title": "Nouveau EP", "artist": "Artiste (2)", "year": 2026, "type": "release", "thumb": "https://i.discogs.com/a.jpg" },
+            { "id": 11, "title": "Vieux", "artist": "Autre", "year": 2019 },
+            { "id": 12, "title": "Compil", "artist": "Various", "year": 2026, "type": "master", "thumb": "http://non-sur" }
+        ]});
+        let r = parse_discogs(&v, "Drumcode", 2026);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0].artists, vec!["Artiste".to_string()]);
+        assert_eq!(r[0].source_url.as_deref(), Some("https://www.discogs.com/release/10"));
+        assert!(r[1].artists.is_empty() && r[1].cover_url.is_none());
+        assert_eq!(r[1].source_url.as_deref(), Some("https://www.discogs.com/master/12"));
+    }
     use serde_json::json;
 
     #[test]

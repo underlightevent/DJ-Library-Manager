@@ -14,6 +14,20 @@ use crate::history::{self, PathState};
 use crate::rename::template::{is_reserved, sanitize};
 use crate::tags::text::nfc;
 
+/// État d'un déplacement entre disques (historique) : le morceau `id` en `(vol, rel)`, l'autre
+/// fichier (`qid`, en quarantaine) venant de `(other_vol, other_rel)`.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct AcrossState {
+    pub id: i64,
+    pub qid: i64,
+    pub vol: i64,
+    pub rel: String,
+    pub root: Option<i64>,
+    pub other_vol: i64,
+    pub other_rel: String,
+    pub other_root: Option<i64>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DirInfo {
@@ -256,7 +270,11 @@ impl Library {
             if it.status == "copy" {
                 let to_rel = it.new_name.clone().unwrap_or_default();
                 match self.move_across(&conn, it.id, volume_id, &mount, &to_rel) {
-                    Ok(()) => report.ok += 1,
+                    Ok((before, after)) => {
+                        // Annulable par Ctrl+Z (0.9.40) : les deux fichiers échangent leur place.
+                        history::record(&conn, batch, "move_across", Some(it.id), &serde_json::to_string(&before).unwrap_or_default(), &serde_json::to_string(&after).unwrap_or_default())?;
+                        report.ok += 1
+                    }
                     Err(e) => report.failures.push(EditFailure { track_id: it.id, file_name: it.old_name, code: "rename_io".into(), message: e.to_string() }),
                 }
                 continue;
@@ -289,9 +307,9 @@ impl Library {
 
     /// Déplacement vers un autre disque : copie, vérification octet par octet, puis l'original
     /// part en quarantaine sur son disque (jamais effacé). La fiche du morceau (playlists, notes,
-    /// historique de jeu) suit le fichier. Pas d'annulation par Ctrl+Z : l'original reste
-    /// récupérable dans la Quarantaine.
-    fn move_across(&self, conn: &Connection, id: i64, to_vol: i64, to_mount: &Path, to_rel: &str) -> Result<(), AppError> {
+    /// historique de jeu) suit le fichier. Annulable par Ctrl+Z depuis 0.9.40 (voir
+    /// [`Library::restore_across`]). Renvoie les états avant et après, pour l'historique.
+    fn move_across(&self, conn: &Connection, id: i64, to_vol: i64, to_mount: &Path, to_rel: &str) -> Result<(AcrossState, AcrossState), AppError> {
         let io = |m: String| AppError::Io(std::io::Error::other(m));
         let (from_vol, from_rel, root_rel): (i64, String, Option<String>) = conn.query_row(
             "SELECT t.volume_id, t.rel_path, r.rel_path FROM tracks t LEFT JOIN roots r ON r.id = t.root_id AND r.volume_id = t.volume_id WHERE t.id = ?1",
@@ -312,7 +330,8 @@ impl Library {
         let tmp = to.with_file_name(format!(".djlm-copie-{id}-{}.{ext}", std::process::id()));
         let copied = (|| -> Result<(), AppError> {
             std::fs::copy(&from, &tmp)?;
-            std::fs::File::open(&tmp)?.sync_all()?;
+            // Écriture forcée sur le disque (Windows : le fichier doit être ouvert en écriture).
+            std::fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
             if !same_bytes(&from, &tmp)? {
                 return Err(io("la copie ne correspond pas à l'original".into()));
             }
@@ -339,7 +358,7 @@ impl Library {
             return Err(e);
         }
         // 3. Base : la fiche suit la copie ; une fiche en quarantaine garde la trace de l'original.
-        let res = (|| -> Result<(), AppError> {
+        let res = (|| -> Result<(i64, Option<i64>, Option<i64>), AppError> {
             let to_root: Option<i64> = conn
                 .query_row(
                     "SELECT id FROM roots WHERE volume_id = ?1 AND (rel_path = '' OR ?2 = rel_path OR ?2 LIKE rel_path || '/%') ORDER BY length(rel_path) DESC LIMIT 1",
@@ -364,16 +383,95 @@ impl Library {
                 params![qid, from_vol, from_rel, qrel, qsize],
             )?;
             conn.execute("DELETE FROM inbox_items WHERE track_id = ?1", [qid]).ok();
+            Ok((qid, from_root, to_root))
+        })();
+        let (qid, from_root, to_root) = match res {
+            Ok(v) => v,
+            Err(e) => {
+                log::error!("Déplacement entre disques : base non mise à jour ({e}) ; retour en arrière");
+                let _ = std::fs::rename(&qpath, &from);
+                let _ = std::fs::remove_file(&to);
+                return Err(e);
+            }
+        };
+        crate::rekordbox::journal(conn, id, &from, &to);
+        log::info!("Déplacé vers un autre disque : {from_rel} → {to_rel} (original en quarantaine : {qrel})");
+        let before = AcrossState { id, qid, vol: from_vol, rel: from_rel.clone(), root: from_root, other_vol: to_vol, other_rel: to_rel.to_string(), other_root: to_root };
+        let after = AcrossState { id, qid, vol: to_vol, rel: to_rel.to_string(), root: to_root, other_vol: from_vol, other_rel: from_rel, other_root: from_root };
+        Ok((before, after))
+    }
+
+    /// Annule (ou rétablit) un déplacement entre disques : le morceau doit se retrouver en
+    /// `(vol, rel)`. Le fichier en place part en quarantaine sur son disque, l'autre fichier
+    /// (gardé en quarantaine) revient à sa place : uniquement des renommages sur un même disque,
+    /// rien n'est effacé ni recopié. La fiche du morceau (playlists, notes) suit.
+    pub(crate) fn restore_across(&self, conn: &Connection, state_json: &str) -> Result<(), EditFailure> {
+        let fail = |id: i64, code: &str, m: String| EditFailure { track_id: id, file_name: String::new(), code: code.into(), message: m };
+        let s: AcrossState = serde_json::from_str(state_json).map_err(|e| fail(0, "internal", e.to_string()))?;
+        let db = |e: rusqlite::Error| fail(s.id, "internal", e.to_string());
+        let (cur_vol, cur_rel): (i64, String) = conn.query_row("SELECT volume_id, rel_path FROM tracks WHERE id = ?1", [s.id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db)?;
+        if (cur_vol, cur_rel.as_str()) == (s.vol, s.rel.as_str()) {
+            return Ok(());
+        }
+        if (cur_vol, cur_rel.as_str()) != (s.other_vol, s.other_rel.as_str()) {
+            return Err(fail(s.id, "missing", "le morceau a été déplacé depuis".into()));
+        }
+        let (q_vol, q_rel): (i64, String) = conn
+            .query_row("SELECT volume_id, quar_rel FROM quarantine WHERE track_id = ?1", [s.qid], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(|_| fail(s.id, "missing", "l'autre fichier n'est plus dans la Quarantaine".into()))?;
+        if q_vol != s.vol {
+            return Err(fail(s.id, "missing", "l'autre fichier n'est plus dans la Quarantaine".into()));
+        }
+        let mounts = self.mounts();
+        let (Some(m_live), Some(m_q)) = (mounts.get(&s.other_vol), mounts.get(&s.vol)) else { return Err(fail(s.id, "offline", "disque déconnecté".into())) };
+        let live = volumes::join_rel(m_live, &s.other_rel);
+        let q = volumes::join_rel(m_q, &q_rel);
+        let dest = volumes::join_rel(m_q, &s.rel);
+        if dest.exists() {
+            return Err(fail(s.id, "exists", format!("« {} » existe déjà", s.rel)));
+        }
+        if !live.exists() || !q.exists() {
+            return Err(fail(s.id, "missing", "fichier introuvable".into()));
+        }
+        let other_root_rel: String = s.other_root.and_then(|r| conn.query_row("SELECT rel_path FROM roots WHERE id = ?1", [r], |x| x.get(0)).ok()).unwrap_or_default();
+        let q2_rel = crate::library::quarantine::free_target(m_live, &other_root_rel, &s.other_rel);
+        let q2 = volumes::join_rel(m_live, &q2_rel);
+        let io = |e: std::io::Error| fail(s.id, "io", crate::tags::write::classify_io(e).to_string());
+        if let Some(p) = q2.parent() {
+            std::fs::create_dir_all(p).map_err(io)?;
+        }
+        if let Some(p) = dest.parent() {
+            std::fs::create_dir_all(p).map_err(io)?;
+        }
+        std::fs::rename(&live, &q2).map_err(io)?;
+        if let Err(e) = std::fs::rename(&q, &dest) {
+            let _ = std::fs::rename(&q2, &live);
+            return Err(io(e));
+        }
+        let file_name = |r: &str| r.rsplit('/').next().unwrap_or(r).to_string();
+        let res = (|| -> Result<(), rusqlite::Error> {
+            conn.execute("DELETE FROM tracks WHERE volume_id = ?1 AND rel_path IN (?2, ?3) AND id NOT IN (?4, ?5) AND status = 'missing'", params![s.vol, s.rel, q2_rel, s.id, s.qid])?;
+            conn.execute(
+                "UPDATE tracks SET volume_id = ?2, rel_path = ?3, file_name = ?4, root_id = ?5, status = 'ok' WHERE id = ?1",
+                params![s.id, s.vol, s.rel, file_name(&s.rel), s.root],
+            )?;
+            conn.execute(
+                "UPDATE tracks SET volume_id = ?2, rel_path = ?3, file_name = ?4, root_id = ?5, status = 'quarantined' WHERE id = ?1",
+                params![s.qid, s.other_vol, q2_rel, file_name(&q2_rel), s.other_root],
+            )?;
+            conn.execute(
+                "UPDATE quarantine SET volume_id = ?2, orig_rel = ?3, quar_rel = ?4, added_at = unixepoch() WHERE track_id = ?1",
+                params![s.qid, s.other_vol, s.other_rel, q2_rel],
+            )?;
             Ok(())
         })();
         if let Err(e) = res {
-            log::error!("Déplacement entre disques : base non mise à jour ({e}) ; retour en arrière");
-            let _ = std::fs::rename(&qpath, &from);
-            let _ = std::fs::remove_file(&to);
-            return Err(e);
+            let _ = std::fs::rename(&dest, &q);
+            let _ = std::fs::rename(&q2, &live);
+            return Err(db(e));
         }
-        crate::rekordbox::journal(conn, id, &from, &to);
-        log::info!("Déplacé vers un autre disque : {from_rel} → {to_rel} (original en quarantaine : {qrel})");
+        crate::rekordbox::journal(conn, s.id, &live, &dest);
+        self.notify_changed(true);
         Ok(())
     }
 
@@ -450,6 +548,36 @@ mod tests {
         lib.apply_history(r.batch_id.unwrap(), true).unwrap();
         assert!(music.join("b.mp3").exists());
         let _ = ids;
+    }
+
+    /// Déplacement « entre disques » (copie vérifiée), essayé ici sur un seul disque :
+    /// Ctrl+Z remet l'original intact à sa place, rétablir refait le déplacement.
+    #[test]
+    fn deplacement_entre_disques_annulable() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("m");
+        std::fs::create_dir_all(&music).unwrap();
+        let bytes = crate::testdata::wav_bytes(4);
+        crate::testdata::write(&music, "a.wav", &bytes);
+        let (lib, ids) = library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let (vol, root_rel): (i64, String) = conn.query_row("SELECT volume_id, rel_path FROM roots", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let mount = lib.mounts()[&vol].clone();
+        let to_rel = format!("{root_rel}/Autre/a.wav");
+        let (before, after) = lib.move_across(&conn, ids[0], vol, &mount, &to_rel).unwrap();
+        assert!(!music.join("a.wav").exists() && music.join("Autre").join("a.wav").exists());
+        lib.restore_across(&conn, &serde_json::to_string(&before).unwrap()).unwrap();
+        assert_eq!(std::fs::read(music.join("a.wav")).unwrap(), bytes, "original remis en place");
+        assert!(!music.join("Autre").join("a.wav").exists(), "la copie part en quarantaine");
+        let p: String = conn.query_row("SELECT rel_path FROM tracks WHERE id = ?1", [ids[0]], |r| r.get(0)).unwrap();
+        assert!(p.ends_with("/a.wav") && !p.contains("Autre"), "{p}");
+        lib.restore_across(&conn, &serde_json::to_string(&after).unwrap()).unwrap();
+        assert_eq!(std::fs::read(music.join("Autre").join("a.wav")).unwrap(), bytes);
+        assert!(!music.join("a.wav").exists());
+        // Rejouer le même état ne change rien.
+        lib.restore_across(&conn, &serde_json::to_string(&after).unwrap()).unwrap();
+        let q: i64 = conn.query_row("SELECT count(*) FROM quarantine", [], |r| r.get(0)).unwrap();
+        assert_eq!(q, 1);
     }
 }
 

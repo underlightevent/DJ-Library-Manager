@@ -405,6 +405,28 @@ impl Online {
     }
 
     /// Fil de travail : traite la file un morceau à la fois.
+    /// Playlists suivies (0.9.40) : relues 2 minutes après le lancement puis toutes les 6 heures.
+    /// Les nouveaux morceaux déjà présents dans la bibliothèque rejoignent la playlist locale.
+    pub fn start_follow(self: &Arc<Self>) {
+        let me = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(120));
+            loop {
+                if !me.offline.load(Ordering::Relaxed) {
+                    if let Ok(conn) = me.conn() {
+                        let done = crate::library::plimport::refresh_all(&conn, &me.http);
+                        let changed: Vec<_> = done.into_iter().filter(|(_, added, new)| *added > 0 || *new > 0).collect();
+                        if !changed.is_empty() {
+                            me.lib.notify_changed(true);
+                            me.emit("imports:followed", changed);
+                        }
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
+            }
+        });
+    }
+
     pub fn start_worker(self: &Arc<Self>) {
         let me = self.clone();
         std::thread::Builder::new()
@@ -781,6 +803,23 @@ impl Online {
         covers::fetch(&self.http, &self.cover_dir, url, source)
     }
 
+    /// Image d'une adresse web collée par l'utilisateur (0.9.40) : http(s) seulement, 20 Mo au plus,
+    /// et le contenu doit être une image lisible.
+    pub fn fetch_web_image(&self, url: &str) -> Result<Vec<u8>, String> {
+        let u = url.trim();
+        if !(u.starts_with("https://") || u.starts_with("http://")) || u.len() > 2000 {
+            return Err("adresse non prise en charge".into());
+        }
+        let bytes = self.http.get("web", u, &[("Accept", "image/*")], false).map_err(|e| e.to_string())?;
+        if bytes.len() > 20 * 1024 * 1024 {
+            return Err("image trop lourde".into());
+        }
+        if covers::dimensions(&bytes).is_none() {
+            return Err("ce n'est pas une image".into());
+        }
+        Ok(bytes)
+    }
+
     pub fn accept(
         &self,
         id: i64,
@@ -821,6 +860,30 @@ impl Online {
 
     /// Après application dans l'Inbox : pochette manquante, renommage selon le réglage.
     fn after_inbox_apply(&self, conn: &Connection, id: i64, s: &OnlineSettings) {
+        self.inbox_rename(conn, id, s);
+        self.inbox_auto_file(conn, id);
+    }
+
+    /// Règle « Après validation, déplacer vers [dossier] » (0.9.40, désactivée par défaut) :
+    /// le morceau validé quitte l'Inbox pour le dossier choisi, comme avec « Ranger… »
+    /// (annulable, jamais d'écrasement). Le mode protégé de Rekordbox est respecté.
+    fn inbox_auto_file(&self, conn: &Connection, id: i64) {
+        let target = crate::settings::get(conn, "inbox_auto_target").ok().flatten().unwrap_or_default();
+        let Some((vol, rel)) = target.split_once('|').and_then(|(v, r)| Some((v.parse::<i64>().ok()?, r.to_string()))) else { return };
+        if crate::rekordbox::protected(conn) && crate::rekordbox::in_rekordbox(conn, id) {
+            return;
+        }
+        match self.lib.move_tracks(&[id], vol, &rel) {
+            Ok(r) if r.ok == 1 => {
+                let _ = conn.execute("DELETE FROM inbox_items WHERE track_id = ?1", [id]);
+                log::info!("Inbox : morceau {id} rangé automatiquement dans {rel}");
+            }
+            Ok(r) => log::warn!("Inbox : rangement automatique du morceau {id} impossible : {:?}", r.failures.first().map(|f| &f.message)),
+            Err(e) => log::warn!("Inbox : rangement automatique du morceau {id} impossible : {e}"),
+        }
+    }
+
+    fn inbox_rename(&self, conn: &Connection, id: i64, s: &OnlineSettings) {
         if s.auto_rename == "never" {
             return;
         }

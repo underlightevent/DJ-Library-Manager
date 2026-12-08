@@ -123,7 +123,7 @@ pub async fn setlist_load(state: State<'_, AppState>, id: i64) -> Result<Option<
 }
 
 /// Titre court d'un morceau (« Artiste – Titre »).
-fn short_title(conn: &rusqlite::Connection, id: i64) -> String {
+pub fn short_title(conn: &rusqlite::Connection, id: i64) -> String {
     conn.query_row("SELECT coalesce(main_artist, ''), coalesce(title, file_name) FROM tracks WHERE id = ?1", [id], |r| {
         let (a, t): (String, String) = (r.get(0)?, r.get(1)?);
         Ok(if a.is_empty() { t } else { format!("{a} – {t}") })

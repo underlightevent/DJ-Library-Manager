@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Check } from "lucide-react";
 import type { SortKey, TrackRow } from "../../core/library";
+import { useNowPlaying } from "../../core/nowPlaying";
 import { COLUMNS, loadColumnState, saveColumnState, type ColumnState, type RenderCtx } from "./columns";
 
 interface Props {
@@ -155,12 +156,14 @@ interface RowProps {
 /** Une ligne du tableau. Mémorisée : le défilement ne redessine pas les lignes inchangées. */
 const Row = memo(function Row(p: RowProps) {
   const { row } = p;
-  const cls = ["tr", p.selected ? "selected" : "", row && !row.online ? "offline" : "", row?.status === "missing" ? "missing" : "", p.index % 2 ? "odd" : ""].join(" ");
+  const np = useNowPlaying(p.id);
+  const cls = ["tr", p.selected ? "selected" : "", np ? `now-playing np-${np}` : "", row && !row.online ? "offline" : "", row?.status === "missing" ? "missing" : "", p.index % 2 ? "odd" : ""].join(" ");
   return (
     <div
       role="row"
       aria-rowindex={p.index + 2}
       aria-selected={p.selected}
+      aria-current={np ? "true" : undefined}
       aria-disabled={row && !row.online ? true : undefined}
       className={cls}
       style={{ transform: `translateY(${p.top}px)`, height: p.height, gridTemplateColumns: p.template, width: p.width }}
@@ -181,6 +184,13 @@ const Row = memo(function Row(p: RowProps) {
       }
       onContextMenu={p.onContext}
     >
+      {np && (
+        <span className="np-mark" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+      )}
       {row ? (
         p.visible.map(({ state, def }) => (
           <div

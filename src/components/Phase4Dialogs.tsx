@@ -49,6 +49,7 @@ export function ConvertDialog({ ids, onClose, onDone }: { ids: number[]; onClose
           <select value={target.format} onChange={(e) => setTarget({ ...target, format: e.target.value as ConvertTarget["format"] })}>
             <option value="aiff">AIFF</option>
             <option value="wav">WAV</option>
+            <option value="flac">FLAC</option>
           </select>
         </label>
         <label className="chip-select">

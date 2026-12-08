@@ -227,7 +227,7 @@ pub fn conditions(conn: &Connection, q: &Query, skip: &str) -> Result<Cond, AppE
         args.push(root.into());
     }
     if let Some(key) = &q.health {
-        match crate::quality::health_sql(key, crate::quality::low_bitrate_setting(conn)) {
+        match crate::quality::health_sql(key, crate::quality::low_bitrate_setting(conn), crate::quality::min_cover_setting(conn)) {
             Some(cond) => wheres.push(format!("({cond})")),
             None => {
                 c.computed = Some(crate::quality::computed_ids(conn, key)?.unwrap_or_default().into_iter().collect());

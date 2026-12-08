@@ -33,6 +33,8 @@ pub fn min_interval(source: &str) -> Duration {
         "itunes" => Duration::from_millis(3100),
         "spotify" => Duration::from_millis(200),
         "tidal" => Duration::from_millis(300),
+        // Discogs : 60 requêtes par minute avec un jeton.
+        "discogs" => Duration::from_millis(1100),
         "soundcloud" | "youtube" => Duration::from_millis(300),
         _ => Duration::from_millis(1000),
     }

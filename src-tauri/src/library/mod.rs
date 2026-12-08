@@ -65,6 +65,7 @@ pub struct Library {
     watcher: Mutex<Option<notify::RecommendedWatcher>>,
     scan_lock: Mutex<()>,
     hashing: AtomicBool,
+    waving: AtomicBool,
     last_changed_emit: AtomicU64,
     started: Instant,
     /// Dernière synchronisation de la bibliothèque partagée.
@@ -82,6 +83,7 @@ impl Library {
             watcher: Mutex::new(None),
             scan_lock: Mutex::new(()),
             hashing: AtomicBool::new(false),
+            waving: AtomicBool::new(false),
             last_changed_emit: AtomicU64::new(0),
             started: Instant::now(),
             sync_status: Mutex::new(cloud::SyncStatus::default()),
@@ -411,6 +413,60 @@ impl Library {
             }
             me.hashing.store(false, Ordering::SeqCst);
             me.notify_changed(true);
+            me.spawn_waveforms();
+        });
+    }
+
+    /// Option (0.9.40) : formes d'onde calculées dès l'indexation, en tâche de fond, un fichier
+    /// à la fois, au lieu d'attendre la première écoute. Les fichiers sont seulement lus.
+    pub fn spawn_waveforms(self: &Arc<Self>) {
+        let enabled = self.conn().ok().and_then(|c| crate::settings::get(&c, "waveform_on_index").ok().flatten()).as_deref() == Some("true");
+        if !enabled || self.waving.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let me = self.clone();
+        std::thread::spawn(move || {
+            let result = (|| -> Result<(), AppError> {
+                let conn = me.conn()?;
+                let mounts = me.mounts();
+                if mounts.is_empty() {
+                    return Ok(());
+                }
+                let list = mounts.keys().map(|v| v.to_string()).collect::<Vec<_>>().join(",");
+                let pending: Vec<(i64, i64, String)> = {
+                    let mut st = conn.prepare(&format!(
+                        "SELECT t.id, t.volume_id, t.rel_path FROM tracks t
+                         LEFT JOIN waveforms w ON w.track_id = t.id AND w.size = t.size AND w.mtime = t.mtime
+                         WHERE w.track_id IS NULL AND t.status = 'ok' AND t.volume_id IN ({list})"
+                    ))?;
+                    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+                    rows.collect::<Result<_, _>>()?
+                };
+                if pending.is_empty() {
+                    return Ok(());
+                }
+                let task = me.tasks.start("tasks.waveforms", None);
+                task.set_total(pending.len() as u64);
+                for (n, (id, vol, rel)) in pending.into_iter().enumerate() {
+                    if task.is_cancelled() {
+                        break;
+                    }
+                    if let Some(mount) = mounts.get(&vol) {
+                        let path = volumes::join_rel(mount, &rel);
+                        match crate::audio::waveform::compute(&path) {
+                            Ok(w) => crate::audio::waveform::store(&conn, id, &w)?,
+                            Err(e) => log::debug!("Forme d'onde impossible pour {} : {e}", path.display()),
+                        }
+                    }
+                    task.progress(n as u64 + 1);
+                }
+                task.finish();
+                Ok(())
+            })();
+            if let Err(e) = result {
+                log::warn!("Calcul des formes d'onde interrompu : {e}");
+            }
+            me.waving.store(false, Ordering::SeqCst);
         });
     }
 

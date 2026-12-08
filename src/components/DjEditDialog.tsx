@@ -17,6 +17,7 @@ import {
   djeditWaveform,
   stemsStatus,
   structureGet,
+  structureSave,
   structureRun,
   type Clip,
   type ClipSource,
@@ -788,6 +789,26 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                     <Hand size={14} aria-hidden /> {t("prep.arr.tap")} {kbd(sc("djedit.tap"))}
                   </button>
                   {tapN > 0 && tapN < 4 && <span className="small muted">{t("prep.arr.tapMore", { n: 4 - tapN })}</span>}
+                  {/* 0.9.40 : caler la grille à la main, le premier temps au début de la sélection. */}
+                  <button
+                    className="btn btn-small"
+                    disabled={!st || !sel || Math.abs((sel?.startMs ?? 0) - (st?.firstBeatMs ?? 0)) < 1}
+                    title={t("prep.djedit.firstBeatHint")}
+                    onClick={() => {
+                      if (!st || !sel) return;
+                      const bar = 240_000 / st.bpm;
+                      // Le premier temps est ramené dans la première mesure du morceau.
+                      const first = ((sel.startMs % bar) + bar) % bar;
+                      void structureSave(row.id, { ...st, firstBeatMs: first, edited: true })
+                        .then((s) => {
+                          setSt(s);
+                          onToast(t("prep.djedit.firstBeatDone"));
+                        })
+                        .catch(() => onToast(t("prep.djedit.firstBeatFailed"), undefined, "error"));
+                    }}
+                  >
+                    {t("prep.djedit.firstBeat")}
+                  </button>
                   {bpmEdit != null && st && (
                     <button className="btn btn-small" onClick={() => { setBpmEdit(null); taps.current = []; setTapN(0); }}>
                       <RotateCcw size={14} aria-hidden /> {t("prep.arr.bpmReset", { bpm: nf(st.bpm, 2) })}

@@ -165,6 +165,48 @@ pub fn default_replacements() -> Vec<(char, &'static str)> {
     vec![(':', " - "), ('/', "-"), ('\\', "-"), ('"', "'"), ('?', ""), ('*', ""), ('<', ""), ('>', ""), ('|', "-")]
 }
 
+/// Remplacements choisis par l'utilisateur (0.9.40), appliqués par-dessus la table par défaut.
+static USER_TABLE: std::sync::RwLock<Vec<(char, String)>> = std::sync::RwLock::new(Vec::new());
+
+/// Lit le réglage « char_replacements » (JSON { "caractère": "remplacement" }). Seuls les
+/// caractères interdits sont acceptés, et un remplacement ne peut pas contenir de caractère
+/// interdit ni de caractère de contrôle (le nom resterait invalide).
+pub fn parse_replacements(json: &str) -> Result<Vec<(char, String)>, String> {
+    let map: std::collections::BTreeMap<String, String> = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let forbidden: Vec<char> = default_replacements().iter().map(|(c, _)| *c).collect();
+    let mut out = Vec::new();
+    for (k, v) in map {
+        let mut it = k.chars();
+        let (Some(c), None) = (it.next(), it.next()) else { return Err(format!("« {k} » n'est pas un seul caractère")) };
+        if !forbidden.contains(&c) {
+            return Err(format!("« {c} » n'est pas un caractère interdit"));
+        }
+        if v.chars().any(|x| forbidden.contains(&x) || x.is_control()) || v.chars().count() > 10 {
+            return Err(format!("remplacement de « {c} » invalide"));
+        }
+        out.push((c, v));
+    }
+    Ok(out)
+}
+
+/// Applique la table de l'utilisateur (au démarrage et à chaque modification du réglage).
+pub fn set_user_replacements(json: &str) {
+    if let Ok(t) = parse_replacements(json) {
+        if let Ok(mut w) = USER_TABLE.write() {
+            *w = t;
+        }
+    }
+}
+
+/// Table effective : celle par défaut, modifiée par les choix de l'utilisateur.
+pub fn replacements() -> Vec<(char, String)> {
+    let user = USER_TABLE.read().map(|t| t.clone()).unwrap_or_default();
+    default_replacements()
+        .into_iter()
+        .map(|(c, d)| (c, user.iter().find(|(k, _)| *k == c).map(|(_, v)| v.clone()).unwrap_or_else(|| d.to_string())))
+        .collect()
+}
+
 pub fn is_reserved(stem: &str) -> bool {
     let base = stem.split('.').next().unwrap_or(stem).trim().to_ascii_uppercase();
     RESERVED.contains(&base.as_str())
@@ -173,7 +215,7 @@ pub fn is_reserved(stem: &str) -> bool {
 /// Rend un nom sûr : caractères interdits remplacés, caractères de contrôle retirés,
 /// espaces doubles réduits, espaces et points de fin retirés, NFC, 200 caractères au plus.
 pub fn sanitize(stem: &str) -> String {
-    let table = default_replacements();
+    let table = replacements();
     let mut s = String::with_capacity(stem.len());
     for c in stem.chars() {
         if let Some((_, rep)) = table.iter().find(|(k, _)| *k == c) {
@@ -203,6 +245,17 @@ pub fn sanitize(stem: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn table_des_caracteres_modifiable() {
+        assert!(parse_replacements(r#"{":": " "}"#).is_ok());
+        assert!(parse_replacements(r#"{"a": "-"}"#).is_err());
+        assert!(parse_replacements(r#"{":": "/"}"#).is_err());
+        assert!(parse_replacements(r#"{"::": "-"}"#).is_err());
+        assert!(parse_replacements("pas du json").is_err());
+        let t = parse_replacements(r#"{":": " "}"#).unwrap();
+        assert_eq!(t, vec![(':', " ".to_string())]);
+    }
 
     fn vals() -> Values {
         Values {

@@ -573,6 +573,26 @@ pub struct XmlExtras {
     pub tags_in_comment: bool,
 }
 
+/// Repères mémoire supplémentaires par morceau (enchaînements des sets) : (position ms, nom).
+pub type ExtraMarks = HashMap<i64, Vec<(f64, String)>>;
+
+fn extra_marks_xml(extra: &ExtraMarks, id: i64) -> String {
+    let Some(list) = extra.get(&id) else { return String::new() };
+    let mut seen: Vec<i64> = Vec::new();
+    let mut x = String::new();
+    for (ms, name) in list {
+        // Un même repère (même position à 10 ms près) n'est écrit qu'une fois.
+        let k = (ms / 10.0).round() as i64;
+        if *ms < 0.0 || seen.contains(&k) {
+            continue;
+        }
+        seen.push(k);
+        x.push_str(&format!("      <POSITION_MARK Name=\"{}\" Type=\"0\" Start=\"{:.3}\" Num=\"-1\"/>
+", esc(name), ms / 1000.0));
+    }
+    x
+}
+
 /// Grille et repères d'un morceau, au format Rekordbox (enfants de TRACK).
 fn cue_marks(conn: &Connection, id: i64, hot: bool) -> String {
     let Ok(Some(st)) = crate::prep::structure::get(conn, id) else { return String::new() };
@@ -625,6 +645,7 @@ pub fn export_xml(
     version_in_title: bool,
     artist_in_title: bool,
     extras: XmlExtras,
+    extra: &ExtraMarks,
 ) -> Result<(String, usize, usize), AppError> {
     let mut all: Vec<i64> = ids.to_vec();
     for p in playlists {
@@ -675,7 +696,8 @@ pub fn export_xml(
             esc(r.label.as_deref().unwrap_or("")),
             esc(r.version.as_deref().unwrap_or("")),
         ));
-        let marks = if extras.cues { cue_marks(conn, r.id, extras.hot_cues) } else { String::new() };
+        let mut marks = if extras.cues { cue_marks(conn, r.id, extras.hot_cues) } else { String::new() };
+        marks.push_str(&extra_marks_xml(extra, r.id));
         if marks.is_empty() {
             col.push_str("/>\n");
         } else {
@@ -726,6 +748,16 @@ mod tests {
         }
         s.push_str("</COLLECTION><PLAYLISTS><NODE Type=\"0\" Name=\"ROOT\" Count=\"0\"></NODE></PLAYLISTS></DJ_PLAYLISTS>");
         s
+    }
+
+    #[test]
+    fn reperes_des_enchainements() {
+        let mut e = ExtraMarks::new();
+        e.insert(7, vec![(61_000.0, "Mix → B & C".into()), (61_004.0, "doublon".into()), (-5.0, "négatif".into())]);
+        let x = extra_marks_xml(&e, 7);
+        assert_eq!(x.matches("POSITION_MARK").count(), 1);
+        assert!(x.contains("Name=\"Mix → B &amp; C\" Type=\"0\" Start=\"61.000\" Num=\"-1\""));
+        assert!(extra_marks_xml(&e, 8).is_empty());
     }
 
     #[test]
@@ -805,7 +837,7 @@ mod tests {
         let conn = crate::db::open_worker(lib.db_path()).unwrap();
         conn.execute("UPDATE tracks SET rating = 4, title = 'Titre \"x\"', version = 'Extended Mix', musical_key = 'Am'", []).unwrap();
         let pls = vec![ExportPlaylist { name: "Soirée <1>".into(), ids: vec![ids[1]] }];
-        let (xml, n, skipped) = export_xml(&conn, &lib.mounts(), &[ids[0]], &pls, true, false, XmlExtras::default()).unwrap();
+        let (xml, n, skipped) = export_xml(&conn, &lib.mounts(), &[ids[0]], &pls, true, false, XmlExtras::default(), &ExtraMarks::new()).unwrap();
         assert_eq!((n, skipped), (2, 0));
         assert!(xml.contains("Rating=\"204\""));
         assert!(xml.contains("Mix=\"Extended Mix\""));

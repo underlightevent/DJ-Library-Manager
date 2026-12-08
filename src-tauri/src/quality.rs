@@ -362,16 +362,16 @@ pub const HEALTH_KEYS: &[&str] = &[
     "long_silence",
 ];
 
-/// Largeur minimale d'une pochette correcte.
+/// Largeur minimale d'une pochette correcte (par défaut ; réglable depuis 0.9.40).
 pub const SMALL_COVER_PX: i64 = 500;
 pub const LOSSY_FORMATS: &str = "('mp3', 'm4a', 'ogg', 'opus')";
 
 /// Condition SQL d'un compteur (sur la table `tracks t`), pour ceux qui s'expriment en SQL.
-pub fn health_sql(key: &str, low_bitrate: i64) -> Option<String> {
+pub fn health_sql(key: &str, low_bitrate: i64, min_cover: i64) -> Option<String> {
     let ok = "t.status = 'ok'";
     Some(match key {
         "no_cover" => format!("{ok} AND t.cover_count = 0"),
-        "small_cover" => format!("{ok} AND t.cover_count > 0 AND coalesce(t.cover_width, 0) < {SMALL_COVER_PX}"),
+        "small_cover" => format!("{ok} AND t.cover_count > 0 AND coalesce(t.cover_width, 0) < {min_cover}"),
         "no_year" => format!("{ok} AND t.year IS NULL"),
         "no_genre" => format!("{ok} AND (t.genre IS NULL OR t.genre = '')"),
         "no_rating" => format!("{ok} AND t.rating = 0"),
@@ -461,6 +461,11 @@ pub struct HealthReport {
     pub quarantined: i64,
 }
 
+/// Largeur en dessous de laquelle une pochette est « trop petite » (réglage, 500 px par défaut).
+pub fn min_cover_setting(conn: &Connection) -> i64 {
+    crate::settings::get(conn, "min_cover").ok().flatten().and_then(|v| v.parse().ok()).unwrap_or(SMALL_COVER_PX)
+}
+
 pub fn low_bitrate_setting(conn: &Connection) -> i64 {
     crate::settings::get(conn, "low_bitrate").ok().flatten().and_then(|v| v.parse().ok()).unwrap_or(320)
 }
@@ -468,9 +473,10 @@ pub fn low_bitrate_setting(conn: &Connection) -> i64 {
 pub fn health(conn: &Connection) -> Result<HealthReport, AppError> {
     crate::duplicates::prune(conn)?;
     let lb = low_bitrate_setting(conn);
+    let mc = min_cover_setting(conn);
     let mut counters = Vec::new();
     for key in HEALTH_KEYS {
-        let count = match health_sql(key, lb) {
+        let count = match health_sql(key, lb, mc) {
             Some(cond) => conn.query_row(&format!("SELECT count(*) FROM tracks t WHERE {cond}"), [], |r| r.get(0))?,
             None => computed_ids(conn, key)?.map(|v| v.len() as i64).unwrap_or(0),
         };

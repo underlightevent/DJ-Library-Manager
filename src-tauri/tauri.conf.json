@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Noise",
   "mainBinaryName": "noise",
-  "version": "0.9.39",
+  "version": "0.9.40",
   "identifier": "com.dj-library-manager.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -131,7 +131,16 @@
     },
     "macOS": {
       "minimumSystemVersion": "12.0",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "files": {
+        "Resources/mp3.icns": "icons/filetypes/mp3.icns",
+        "Resources/wav.icns": "icons/filetypes/wav.icns",
+        "Resources/flac.icns": "icons/filetypes/flac.icns",
+        "Resources/aiff.icns": "icons/filetypes/aiff.icns",
+        "Resources/m4a.icns": "icons/filetypes/m4a.icns",
+        "Resources/ogg.icns": "icons/filetypes/ogg.icns",
+        "Resources/opus.icns": "icons/filetypes/opus.icns"
+      }
     },
     "resources": {
       "icons/filetypes/mp3.ico": "filetypes/mp3.ico",

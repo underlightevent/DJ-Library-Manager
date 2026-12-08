@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardCopy, ExternalLink, Link2, Plus, Star, Unlink } from "lucide-react";
 import { isCoreError } from "../core/api";
+import { DiscogsSettings } from "./DiscogsSettings";
 import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, tidalConnect, tidalDisconnect, tidalPlaylists, tidalStatus, watchOpenUrl, accountConnect, accountDisconnect, accountPlaylists, accountSetSecret, accountStatus, openAccountImport, type AccountService, type AccountStatus, type SpotifyStatus, type TidalPlaylist } from "../core/watch";
 
 interface Props {
@@ -107,6 +108,7 @@ export function WatchSettings({ values, onSettingChange, onToast }: Props) {
           </label>
         ))}
       </div>
+      <DiscogsSettings onToast={onToast} />
 
       <h3 className="form-label">{t("watch.settings.previewTitle")}</h3>
       <p className="hint">{t("watch.settings.previewHint")}</p>

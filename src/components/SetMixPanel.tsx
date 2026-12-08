@@ -188,6 +188,12 @@ export function SetMixPanel({
             </div>
           </div>
           <div className="dje-group">
+            <span className="dje-cap" title={t("mix.bassSwapHint")}>{t("mix.bassSwapCap")}</span>
+            <label className="check-row" title={t("mix.bassSwapHint")}>
+              <input type="checkbox" checked={!!opts.bassSwap} onChange={(e) => set({ bassSwap: e.target.checked || undefined })} /> {t("mix.bassSwap")}
+            </label>
+          </div>
+          <div className="dje-group">
             <span className="dje-cap">&nbsp;</span>
             <button className="btn btn-small" onClick={() => setOpts({})} title={t("mix.resetHint")}>
               <RotateCcw size={14} aria-hidden /> {t("mix.reset")}

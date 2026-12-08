@@ -28,7 +28,26 @@ interface ImportResult {
   addedSince: string[];
   removedSince: string[];
   reimport: boolean;
+  /** Identifiant de la source (pour la suivre). */
+  source?: string;
   hint: string | null;
+}
+
+/** Playlist externe suivie (0.9.40). */
+interface Followed {
+  source: string;
+  name: string;
+  playlistId: number;
+  checkedAt: number;
+}
+const followable = (s?: string) => !!s && /^(account:|https?:\/\/)/.test(s);
+async function importFollow(source: string, name: string, playlistId: number | null, known: number[] = []): Promise<void> {
+  if (!inTauri) return;
+  await invoke("import_follow", { source, name, playlistId, known });
+}
+async function importFollowed(): Promise<Followed[]> {
+  if (!inTauri) return [];
+  return invoke<Followed[]>("import_followed");
 }
 
 type ImportArgs = { url?: string; text?: string; path?: string; service?: string; playlistId?: string };
@@ -69,6 +88,9 @@ export function ImportPlaylistDialog({ initialUrl, initialAccount, onClose, onTo
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<ImportResult | null>(null);
+  const [follow, setFollow] = useState(true);
+  const [followedList, setFollowedList] = useState<Followed[]>([]);
+  useEffect(() => void importFollowed().then(setFollowedList).catch(() => {}), []);
   const [ytKey, setYtKey] = useState("");
   const [fix, setFix] = useState<number | null>(null);
   const [fixSearch, setFixSearch] = useState("");
@@ -142,8 +164,13 @@ export function ImportPlaylistDialog({ initialUrl, initialAccount, onClose, onTo
   const toPlaylist = async () => {
     const name = window.prompt(t("plImport.playlistName"), res?.name || t("plImport.defaultName"));
     if (!name?.trim()) return;
-    await playlistCreate(name.trim(), null, present.map((i) => i.match.trackId!));
+    const ids = present.map((i) => i.match.trackId!);
+    const pid = await playlistCreate(name.trim(), null, ids);
     onToast(t("plImport.playlistCreated", { name: name.trim(), count: present.length }));
+    if (follow && followable(res?.source)) {
+      await importFollow(res!.source!, name.trim(), pid, ids);
+      setFollowedList(await importFollowed());
+    }
   };
   const report = async () => {
     const p = await pickSave(t("plImport.report"), `${res?.name || "rapport"}.csv`, "csv", "CSV");
@@ -259,12 +286,41 @@ export function ImportPlaylistDialog({ initialUrl, initialAccount, onClose, onTo
             </div>
             <div className="dialog-actions">
               <button className="btn" onClick={() => void report()}>{t("plImport.report")}</button>
+              {followable(res.source) && !followedList.some((f) => f.source === res.source) && (
+                <label className="check-row" title={t("plImport.followHint")}>
+                  <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> {t("plImport.follow")}
+                </label>
+              )}
               <button className="btn" disabled={!present.length} onClick={() => void toPlaylist()}>{t("plImport.createPlaylist", { count: present.length })}</button>
               <button className="btn btn-primary" disabled={!missing.length} onClick={() => void toWishlist()}>{t("plImport.toWishlist", { count: missing.length })}</button>
             </div>
           </>
         )}
         {!res && <p className="hint small">{t("plImport.intro")}</p>}
+        {followedList.length > 0 && (
+          <section className="pl-followed">
+            <h3 className="form-label">{t("plImport.followedTitle")}</h3>
+            <p className="hint small">{t("plImport.followHint")}</p>
+            <ul>
+              {followedList.map((f) => (
+                <li key={f.source}>
+                  <strong>{f.name}</strong>
+                  {f.checkedAt > 0 && <span className="small muted"> · {t("plImport.checkedAt", { date: new Date(f.checkedAt * 1000).toLocaleString() })}</span>}{" "}
+                  <button
+                    className="link-btn"
+                    onClick={() =>
+                      void importFollow(f.source, f.name, null)
+                        .then(importFollowed)
+                        .then(setFollowedList)
+                    }
+                  >
+                    {t("plImport.unfollow")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </Modal>
   );

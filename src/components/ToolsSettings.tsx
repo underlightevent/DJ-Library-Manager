@@ -167,6 +167,11 @@ export function ToolsSettings({ values, onSettingChange, onToast }: Props) {
             <input type="checkbox" checked={values.rb_export_tags_comment === "true"} onChange={(e) => onSettingChange("rb_export_tags_comment", e.target.checked ? "true" : "false")} /> {t("prep.rbTagsComment")}
           </span>
         </label>
+        <label className="checks">
+          <span>
+            <input type="checkbox" checked={values.rb_export_set_cues === "true"} onChange={(e) => onSettingChange("rb_export_set_cues", e.target.checked ? "true" : "false")} /> {t("prep.rbSetCues")}
+          </span>
+        </label>
       </div>
       <p className="hint small">{t("prep.rbCuesHint")}</p>
 

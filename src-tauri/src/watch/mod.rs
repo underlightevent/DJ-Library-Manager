@@ -315,6 +315,7 @@ pub fn allowed_url(url: &str) -> bool {
         "https://music.apple.com/",
         "https://www.deezer.com/",
         "https://musicbrainz.org/",
+        "https://www.discogs.com/",
         "https://open.spotify.com/",
         "https://developer.spotify.com/",
         "https://www.youtube.com/",

@@ -73,6 +73,8 @@ pub struct ImportResult {
     pub added_since: Vec<String>,
     pub removed_since: Vec<String>,
     pub reimport: bool,
+    /// Identifiant de la source (lien, « account:service:id »…), pour la suivre (0.9.40).
+    pub source: String,
     /// Explication quand le service ne permet pas l'import (« spotify_forbidden »,
     /// « spotify_not_linked », « apple_no_token », « youtube_no_key », « offline »…).
     pub hint: Option<String>,
@@ -282,7 +284,7 @@ pub fn finish(conn: &Connection, service: &str, source: &str, name: String, line
         let m = match_ext(conn, &Ext { title: l.title.clone(), artists: l.artists.clone(), version: l.version.clone(), isrc: l.isrc.clone(), duration_ms: l.duration_ms })?;
         items.push(ImportItem { line: l, matched: m });
     }
-    let mut r = ImportResult { service: service.into(), name, ..Default::default() };
+    let mut r = ImportResult { service: service.into(), name, source: source.into(), ..Default::default() };
     if !source.is_empty() {
         let prev: Option<String> = conn.query_row("SELECT items FROM playlist_imports WHERE source = ?1", [source], |x| x.get(0)).optional()?;
         let now: Vec<Line> = items.iter().map(|i| i.line.clone()).collect();
@@ -302,6 +304,93 @@ pub fn finish(conn: &Connection, service: &str, source: &str, name: String, line
     }
     r.items = items;
     Ok(r)
+}
+
+// ---------- Playlists suivies (0.9.40) ----------
+
+/// Playlist externe suivie : relue régulièrement, ses nouveaux morceaux présents dans la
+/// bibliothèque sont ajoutés à la playlist locale `playlist_id`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Followed {
+    pub source: String,
+    pub name: String,
+    pub playlist_id: i64,
+    /// Morceaux déjà ajoutés (un morceau retiré à la main n'est pas remis).
+    pub known: Vec<i64>,
+    pub checked_at: i64,
+}
+
+/// Seules les sources relisables sont suivies : liens web et playlists des comptes liés.
+pub fn followable(source: &str) -> bool {
+    source.starts_with("account:") || source.starts_with("https://") || source.starts_with("http://")
+}
+
+pub fn followed(conn: &Connection) -> Vec<Followed> {
+    crate::settings::get(conn, "followed_imports").ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+}
+
+fn save_followed(conn: &Connection, list: &[Followed]) -> Result<(), AppError> {
+    crate::settings::set(conn, "followed_imports", &serde_json::to_string(list).unwrap_or_else(|_| "[]".into()))
+}
+
+/// Suivre (ou ne plus suivre, `playlist_id` absent) une playlist importée.
+pub fn set_followed(conn: &Connection, source: &str, name: &str, playlist_id: Option<i64>, known: &[i64]) -> Result<(), AppError> {
+    let mut list = followed(conn);
+    list.retain(|f| f.source != source);
+    if let Some(pid) = playlist_id {
+        if !followable(source) {
+            return Err(AppError::InvalidSetting("cette source ne peut pas être suivie".into()));
+        }
+        list.push(Followed { source: source.into(), name: name.into(), playlist_id: pid, known: known.to_vec(), checked_at: crate::library::cloud::now() });
+    }
+    save_followed(conn, &list)
+}
+
+/// Relit une playlist suivie ; renvoie (morceaux ajoutés à la playlist locale, nouveaux
+/// morceaux de la playlist externe depuis la dernière lecture).
+pub fn refresh_followed(conn: &Connection, http: &Http, f: &mut Followed) -> Result<(usize, usize), AppError> {
+    let r = if let Some(rest) = f.source.strip_prefix("account:") {
+        let (service, id) = rest.split_once(':').ok_or_else(|| AppError::InvalidSetting("source inconnue".into()))?;
+        from_account(conn, http, service, id)?
+    } else {
+        from_link(conn, http, &f.source)?
+    };
+    if let Some(h) = r.hint {
+        return Err(AppError::Network(h));
+    }
+    f.checked_at = crate::library::cloud::now();
+    let exists: bool = conn.query_row("SELECT count(*) FROM playlists WHERE id = ?1 AND kind = 'static'", [f.playlist_id], |x| x.get::<_, i64>(0))? > 0;
+    if !exists {
+        return Err(AppError::InvalidSetting("playlist locale supprimée".into()));
+    }
+    let new: Vec<i64> = r.items.iter().filter(|i| i.matched.status == "present").filter_map(|i| i.matched.track_id).filter(|id| !f.known.contains(id)).collect();
+    let added = if new.is_empty() { 0 } else { crate::playlists::add_tracks(conn, f.playlist_id, &new)? };
+    f.known.extend(new);
+    Ok((added, r.added_since.len()))
+}
+
+/// Relit toutes les playlists suivies et enregistre où on en est.
+pub fn refresh_all(conn: &Connection, http: &Http) -> Vec<(String, usize, usize)> {
+    let mut list = followed(conn);
+    let mut out = Vec::new();
+    for f in list.iter_mut() {
+        match refresh_followed(conn, http, f) {
+            Ok((added, new)) => out.push((f.name.clone(), added, new)),
+            Err(e) => log::warn!("Playlist suivie « {} » : {e}", f.name),
+        }
+    }
+    // La liste a pu changer pendant la lecture (suivi ajouté ou retiré) : seules les entrées
+    // encore suivies sont mises à jour.
+    let mut now = followed(conn);
+    for n in now.iter_mut() {
+        if let Some(f) = list.iter().find(|f| f.source == n.source) {
+            n.known = f.known.clone();
+            n.checked_at = f.checked_at;
+        }
+    }
+    let _ = save_followed(conn, &now);
+    out
 }
 
 /// Lecture d'une playlist par son lien.

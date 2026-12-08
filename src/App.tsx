@@ -14,6 +14,9 @@ import { emptyQuery, latinGenerate, libraryAddRoot, libraryRows, onEvent, pickFo
 import {
   clipboardImage,
   coverPrepare,
+  coverFromUrl,
+  cloudFree,
+  clipboardImageUrl,
   imageData,
   historyApply,
   isImagePath,
@@ -38,6 +41,7 @@ import { ReviewView, ManualSearchPanel } from "./components/ReviewView";
 import { BusyIndicator } from "./components/BusyIndicator";
 import { DjEditView, SilenceView, StructureView } from "./components/ToolViews";
 import { CamelotView } from "./components/CamelotView";
+import { setNowPlaying } from "./core/nowPlaying";
 import { InboxView } from "./components/InboxView";
 import { CropEditor } from "./components/CropEditor";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
@@ -412,10 +416,18 @@ export default function App() {
         s.review + s.unidentified + s.error > 0 ? { label: t("online.view"), run: () => setView("review") } : undefined,
       ),
     );
+    // Playlists suivies (0.9.40) : [nom, morceaux ajoutés, nouveaux morceaux de la source].
+    const d = onEvent<[string, number, number][]>("imports:followed", (list) => {
+      for (const [name, added, fresh] of list) {
+        if (added > 0) toast.show(t("plImport.followedNews", { name, count: added }));
+        else if (fresh > 0) toast.show(t("plImport.followedNew", { name, count: fresh }));
+      }
+    });
     return () => {
       a();
       b();
       c();
+      d();
     };
   }, [toast, t]);
 
@@ -460,8 +472,16 @@ export default function App() {
 
   const pasteCover = useCallback(async () => {
     const data = await clipboardImage();
-    if (data) await setCoverFrom({ data });
-    else toast.show(t("edit.noImageInClipboard"));
+    if (data) return void (await setCoverFrom({ data }));
+    // Adresse d'image copiée depuis un navigateur : l'image est téléchargée.
+    const url = await clipboardImageUrl();
+    if (!url) return void toast.show(t("edit.noImageInClipboard"));
+    try {
+      await setCoverFrom({ data: await coverFromUrl(url) });
+    } catch (e) {
+      logMessage("warn", `Pochette depuis une adresse : ${JSON.stringify(e)}`);
+      toast.show(t("edit.coverUrlFailed"), undefined, "error");
+    }
   }, [setCoverFrom, toast, t]);
 
   // ---------- Renommage, nettoyage, tags depuis le nom ----------
@@ -728,6 +748,15 @@ export default function App() {
     { id: "copy", label: t("actions.copyTags"), disabled: selection.size !== 1, run: copyTags },
     { id: "paste", label: t("actions.pasteTags"), disabled: selection.size === 0 || !copiedTags, run: () => copiedTags && void applyEdit([...selection], copiedTags) },
     { id: "reveal", label: t("actions.reveal"), disabled: selection.size !== 1, run: () => void revealSelected() },
+    {
+      id: "cloud-free",
+      label: t("actions.cloudFree"),
+      disabled: selection.size === 0,
+      run: async () => {
+        const n = await cloudFree([...selection]).catch(() => 0);
+        toast.show(n > 0 ? t("actions.cloudFreed", { count: n }) : t("actions.cloudFreeNone"));
+      },
+    },
     {
       id: "quarantine",
       label: t("actions.quarantine"),
@@ -999,6 +1028,15 @@ export default function App() {
   useEffect(() => {
     void playOpenedFiles();
   }, []);
+  useEffect(() => setNowPlaying(player.trackId ?? null, !!player.playing), [player.trackId, player.playing]);
+  // Dossiers cloud (0.9.40, en option) : le morceau écouté redevient « en ligne seulement »
+  // quand on passe au suivant.
+  const prevTrack = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevTrack.current;
+    prevTrack.current = player.trackId ?? null;
+    if (prev != null && prev !== player.trackId && settingsValues.cloud_free_after_play === "true") void cloudFree([prev]).catch(() => {});
+  }, [player.trackId, settingsValues.cloud_free_after_play]);
   const playTrack = useCallback(
     async (id: number) => {
       // Lecture continue active : rien ne la coupe ; un petit menu propose de l'ajouter à la file.
@@ -1550,6 +1588,11 @@ export default function App() {
             <InboxView
               roots={lib.roots}
               lastTarget={settingsValues.inbox_last_target ?? ""}
+              autoTarget={settingsValues.inbox_auto_target ?? ""}
+              onAutoTarget={(v) => {
+                save("inbox_auto_target", v);
+                setSettingsValues((s) => ({ ...s, inbox_auto_target: v }));
+              }}
               onAddInbox={async () => {
                 const p = await pickFolder(t("onboarding.inboxPick"));
                 if (p) {
@@ -1744,7 +1787,7 @@ export default function App() {
             { id: "play", label: t("rowMenu.play"), disabled: selection.size !== 1, run: () => void playTrack([...selection][0]) },
             { id: "search-online", label: t("topbar.searchOnline"), disabled: selection.size === 0, run: () => void searchOnline() },
             "sep",
-            ...["playlist-add", "tags", "usb", "reveal"].map((id) => moreActions.find((a) => a.id === id)!),
+            ...["playlist-add", "tags", "usb", "reveal", "cloud-free"].map((id) => moreActions.find((a) => a.id === id)!),
             "sep",
             moreActions.find((a) => a.id === "analyze-qs")!,
             ...["similar", "transition", "remaster", "djedit", "stems"].map((id) => moreActions.find((a) => a.id === id)!),

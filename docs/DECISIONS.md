@@ -851,3 +851,57 @@ Outil à part (barre de gauche), dessiné par l'application (SVG, sans biblioth�
 
 ### D-922 · Saisie manuelle dans À valider
 Plutôt qu'un formulaire à part, la saisie manuelle est une proposition comme les autres (« Saisie manuelle », score 0), pré-remplie avec les valeurs du fichier : elle passe par le même tableau de comparaison, les mêmes cadenas et la même écriture vérifiée. Elle est toujours présente, y compris quand la recherche ne trouve rien. La tonalité, jusque-là jamais fournie par les services en ligne, devient un champ proposable ; elle est normalisée (notation Camelot ou Open Key acceptée) et une valeur illisible n'est jamais écrite. La pochette peut venir d'une image de l'ordinateur, préparée comme une pochette trouvée en ligne.
+
+
+## Grosse mise à jour (version 0.9.40)
+
+### D-927 · ⌘ sur Mac dans les textes
+Les traductions écrivent les raccourcis « Ctrl+… ». Plutôt que de doubler chaque texte, l'interface les transforme au chargement sur Mac (« Ctrl+Z » → « ⌘Z », « Ctrl+clic » → « ⌘-clic ») : `core/platformText.ts`. Les raccourcis eux-mêmes étaient déjà ceux du système (`core/keys.ts`).
+
+### D-928 · Morceau en cours de lecture dans le tableau
+Le morceau joué est partagé par un petit magasin (`core/nowPlaying.ts`, `useSyncExternalStore`) : seules les deux lignes concernées (ancienne et nouvelle) se redessinent, pas tout le tableau. Repère sans couleur d'accent (gras et barres animées de la couleur du texte), immobile si l'utilisateur a demandé moins d'animations.
+
+### D-929 · Formes d'onde à l'indexation
+Option désactivée par défaut (le premier calcul lit chaque fichier en entier, long sur un disque USB). Le calcul suit celui des empreintes audio, un fichier à la fois, en tâche annulable, et reprend la même mise en cache (taille et date du fichier) que le calcul à la première écoute. Lecture seule.
+
+### D-930 · Table des caractères interdits
+Seuls les 9 caractères interdits sous Windows sont réglables ; un remplacement ne peut contenir ni caractère interdit ni caractère de contrôle, 10 caractères au plus (sinon le nom resterait invalide) : vérifié par l'interface et par le cœur, qui refuse un réglage invalide. La table est gardée en mémoire (`rename::template::replacements`), chargée au démarrage et à chaque modification.
+
+### D-931 · Pochette depuis un navigateur
+Le glisser-déposer d'une image depuis un navigateur n'est pas possible tel quel : le glisser-déposer natif de Tauri (nécessaire pour les fichiers de l'Explorateur et du Finder) ne transmet pas les images ni les adresses venant d'une page web. Deux chemins couvrent le besoin : « Copier l'image » dans le navigateur puis Coller (existait déjà), et maintenant « Copier l'adresse de l'image » puis Coller : l'application télécharge l'adresse (http/https seulement, 20 Mo au plus, contenu vérifié comme image lisible) puis la prépare comme toute pochette.
+
+### D-932 · Enchaînements des sets en repères Rekordbox
+Option désactivée par défaut. Pour chaque paire de morceaux d'un set exporté, le calage de l'écoute (réglages enregistrés, sinon automatique) donne deux repères mémoire : début du mélange sur le morceau qui sort, entrée sur celui qui entre. Seules les analyses de structure déjà faites sont utilisées (l'export n'analyse rien). Un même repère n'est écrit qu'une fois. Repères mémoire seulement, pour ne jamais occuper les repères directs (A, B, C…) de l'utilisateur.
+
+### D-933 · Conversion FLAC
+Le codeur FLAC était déjà dans l'application (export des DJ Edit). La conversion vers FLAC suit le même chemin qu'AIFF/WAV : fichier provisoire, tags et pochette réécrits, son comparé échantillon par échantillon à l'original, puis l'original en Quarantaine, le tout annulable. Profondeur gardée (16 ou 24 bits ; un fichier 32 bits devient 24 bits, arrondi vérifié).
+
+### D-934 · Archives ZIP64 ; archives protégées écartées
+ZIP64 ajouté au petit lecteur ZIP maison (pas de nouvelle dépendance) : « localisateur » de fin, tailles et positions sur 64 bits, table des fichiers limitée à 64 Mio. Archives protégées par mot de passe : écartées de cette version. Il faudrait demander le mot de passe pour chaque archive (l'Inbox les ouvre sans personne devant l'écran), et le chiffrement AES demande plusieurs dépendances de cryptographie ; aucune boutique de musique connue ne livre d'archives protégées. Elles restent laissées telles quelles, avec un message.
+
+### D-935 · Ctrl+Z de la suppression du silence et du déplacement entre disques
+Annulation par échange de place : le fichier en place part en Quarantaine et l'autre revient, par simples renommages sur un même disque (aucune copie, rien d'effacé). La fiche du morceau (playlists, notes, historique de jeu) suit le fichier remis en place ; l'analyse de structure d'avant est remise. Rétablir refait l'échange. Si l'un des fichiers a été déplacé ou restauré entre-temps depuis la Quarantaine, l'annulation est refusée avec un message (rien ne bouge). En écrivant le test, un défaut ancien est apparu : la copie vers un autre disque était forcée sur le disque avec un fichier ouvert en lecture seule, ce que Windows refuse (« Accès refusé ») ; le déplacement entre disques échouait donc toujours sous Windows, sans rien abîmer. Corrigé (ouverture en écriture).
+
+### D-936 · Inbox : rangement automatique après validation
+Désactivé par défaut (cahier des charges : rien n'est déplacé automatiquement sans l'accord de l'utilisateur ; ici l'utilisateur l'active et choisit le dossier). Même déplacement que « Ranger… » (annulable, jamais d'écrasement, copie vérifiée vers un autre disque), après le renommage automatique éventuel. Le mode protégé de Rekordbox est respecté.
+
+### D-937 · Premier temps à la main dans DJ Edit
+« Le premier temps est ici » recale la grille de l'analyse de structure sur le début de la sélection (ramené dans la première mesure). La grille est marquée « modifiée à la main » : une nouvelle analyse automatique ne l'écrase pas. Le fichier n'est pas touché. La détection automatique du premier temps et des changements de tempo reste à faire (voir IDEES).
+
+### D-938 · Échange des basses (bass swap)
+Option par enchaînement, enregistrée avec ses autres réglages. Séparation des basses par un filtre passe-bas du 2e ordre à 160 Hz : basses + reste redonnent exactement le signal, si bien qu'un morceau dont on garde les basses n'est pas modifié. Basculement au milieu du mélange, en douceur (4 % du mélange) pour éviter un clic. Écoute seulement.
+
+### D-939 · Playlists suivies
+Seules les sources relisables peuvent être suivies (liens web, playlists des comptes liés). La liste est un réglage (JSON) : source, playlist locale, morceaux déjà ajoutés. Relecture 2 minutes après le lancement puis toutes les 6 heures, hors ligne sautée. Seuls les morceaux présents dans la bibliothèque sont ajoutés ; un morceau retiré à la main n'est jamais remis (liste des morceaux déjà ajoutés). Si la playlist locale a été supprimée, rien n'est recréé.
+
+### D-940 · Discogs
+Jeton personnel (gratuit, compte Discogs), rangé dans le trousseau, envoyé dans l'en-tête et jamais dans l'adresse (les adresses sont gardées en cache). Discogs complète MusicBrainz pour les nouveautés par label (10 labels au plus par recherche, 1 requête par seconde) ; Discogs ne donnant que l'année, sont gardées les sorties de l'année de début de la période. Les doublons avec MusicBrainz sont retirés. Les pages ouvertes sont limitées à www.discogs.com.
+
+### D-941 · Libérer l'espace des dossiers cloud
+Windows : l'application change seulement l'attribut « épinglé / non épinglé » du fichier, comme le menu « Libérer de l'espace » de l'Explorateur ; OneDrive (et les services qui utilisent le même mécanisme de Windows) retire la copie locale quand il le peut. Mac : iCloud Drive seulement (`brctl evict`, commande du système). Le contenu du fichier n'est jamais ouvert ni modifié ; le morceau en cours de lecture et les morceaux hors dossier cloud sont laissés. Google Drive et Dropbox n'offrent pas ce réglage à une autre application : non pris en charge (message).
+
+### D-942 · Icônes Mac par format
+Tauri ne sait pas donner une icône par type de document. Un `Info.plist` (fusionné par Tauri à celui qu'il écrit) déclare la liste complète des types (extensions, rôle, rang, icône) et `bundle.macOS.files` place les fichiers .icns (produits par `tauri icon` depuis les icônes Windows) dans l'application. À garder en accord avec `bundle.fileAssociations`. Non vérifié sur un vrai Mac (noté dans IDEES).
+
+### D-943 · Écartés de cette grosse mise à jour
+Système de clés de licence (demande des choix et un service en ligne, et le code devrait devenir privé) ; Apple Music (programme développeur payant) ; export direct Engine DJ (pas de format d'import officiel) ; playlists intelligentes de Rekordbox (format non documenté) ; détection automatique des changements de tempo, du premier temps et modèle de tonalité entraîné (travail de recherche) ; séparation des pistes par la carte graphique ; barre de titre intégrée sous Windows (limite de Tauri) ; suppression du silence pour M4A / OGG / OPUS (coupe sans réencodage dans ces conteneurs) ; ajout à des playlists Tidal, SoundCloud ou YouTube (demande des droits d'écriture, de relier les comptes, et un essai sur de vrais comptes) ; archives protégées par mot de passe (D-934) ; renommage « Noise.app » sur Mac et vérifications sur un vrai Mac ; retrait d'étiquettes partagé entre ordinateurs.

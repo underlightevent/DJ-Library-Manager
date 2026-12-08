@@ -33,6 +33,8 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     // Phase 8 : export XML vers Rekordbox (repères et étiquettes), dossier surveillé.
     ("rb_export_cues", &["off", "memory", "memory_hot"], "off"),
     ("rb_export_tags_comment", &["true", "false"], "false"),
+    // 0.9.40 : enchaînements des sets exportés comme repères mémoire.
+    ("rb_export_set_cues", &["true", "false"], "false"),
     ("downloads_watch", &["true", "false"], "false"),
     ("language", &["fr", "en"], "fr"),
     ("onboarding_done", &["true", "false"], "false"),
@@ -44,6 +46,10 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     ("bpm_decimals", &["true", "false"], "false"),
     ("single_cover", &["true", "false"], "true"),
     ("cover_size", &["500", "600", "1000", "1400"], "1000"),
+    // 0.9.40 : formes d'onde calculées dès l'indexation (sinon à la première écoute).
+    ("waveform_on_index", &["true", "false"], "false"),
+    // 0.9.40 : dossiers cloud, remettre « en ligne seulement » un morceau après son écoute.
+    ("cloud_free_after_play", &["true", "false"], "false"),
     // Recherche en ligne (docs/SOURCES.md : Deezer et iTunes désactivés par défaut)
     ("src_musicbrainz", &["true", "false"], "true"),
     ("src_coverartarchive", &["true", "false"], "true"),
@@ -61,6 +67,8 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
         "wav,aiff,flac",
     ),
     ("low_bitrate", &["128", "160", "192", "256", "320"], "320"),
+    // 0.9.40 : largeur minimale d'une pochette correcte.
+    ("min_cover", &["300", "500", "600", "800", "1000", "1400"], "500"),
     // Rekordbox et mises à jour (phase 4)
     ("rekordbox_protected", &["true", "false"], "true"),
     ("update_check", &["true", "false"], "true"),
@@ -87,6 +95,10 @@ const FREE_TEXT: &[(&str, &str)] = &[
     ("clean_rules", ""),
     ("online_contact", ""),
     ("inbox_last_target", ""),
+    // 0.9.40 : « Après validation, déplacer vers [dossier] » (« disque|dossier », vide = désactivé).
+    ("inbox_auto_target", ""),
+    // 0.9.40 : playlists importées suivies (liste JSON).
+    ("followed_imports", "[]"),
     ("spotify_client_id", ""),
     ("spotify_user", ""),
     ("watch_last", ""),
@@ -106,10 +118,18 @@ const FREE_TEXT: &[(&str, &str)] = &[
     ("shortcuts", "{}"),
     ("audio_main_output", ""),
     ("audio_headphone_output", ""),
+    // 0.9.40 : remplacements des caractères interdits choisis par l'utilisateur (JSON).
+    ("char_replacements", "{}"),
 ];
 const MAX_FREE_TEXT: usize = 100_000;
 
 fn validate(key: &str, value: &str) -> Result<(), AppError> {
+    if key == "char_replacements" {
+        crate::rename::template::parse_replacements(value).map_err(AppError::InvalidSetting)?;
+    }
+    if key == "inbox_auto_target" && !value.is_empty() && value.split_once('|').and_then(|(v, _)| v.parse::<i64>().ok()).is_none() {
+        return Err(AppError::InvalidSetting(format!("{key} = {value}")));
+    }
     if FREE_TEXT.iter().any(|(k, _)| *k == key) {
         return if value.len() <= MAX_FREE_TEXT { Ok(()) } else { Err(AppError::InvalidSetting(format!("{key} trop long"))) };
     }
@@ -151,6 +171,9 @@ pub fn set(conn: &Connection, key: &str, value: &str) -> Result<(), AppError> {
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
         params![key, value],
     )?;
+    if key == "char_replacements" {
+        crate::rename::template::set_user_replacements(value);
+    }
     Ok(())
 }
 

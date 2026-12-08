@@ -788,12 +788,15 @@ pub fn apply(lib: &Library, conn: &Connection, id: i64, threshold_db: f64, keep_
     }
     // 3. Base : même fiche pour le nouveau fichier ; une fiche en quarantaine pour l'original,
     //    restaurable à côté sous « … (Avec silence).ext ».
+    let structure_before = structure_row(conn, id);
+    let mut quar_id = 0;
     let res = (|| -> Result<(), AppError> {
         let (size, mtime) = mtime_of(&src);
         index::store(conn, loc.vol, loc.root_id, &loc.rel, size, mtime, crate::tags::read::read_file(&src, &exceptions))?;
         let (qsize, qmtime) = mtime_of(&qpath);
         let qid = index::store(conn, loc.vol, loc.root_id, &qrel, qsize, qmtime, crate::tags::read::read_file(&qpath, &exceptions))?;
         let back = free_beside(&loc.mount, &loc.rel, "Avec silence");
+        quar_id = qid;
         conn.execute("UPDATE tracks SET status = 'quarantined' WHERE id = ?1", [qid])?;
         conn.execute(
             "INSERT INTO quarantine (track_id, volume_id, orig_rel, quar_rel, size, reason) VALUES (?1, ?2, ?3, ?4, ?5, 'silence')
@@ -815,9 +818,93 @@ pub fn apply(lib: &Library, conn: &Connection, id: i64, threshold_db: f64, keep_
         return Err(e);
     }
     let _: Option<i64> = conn.query_row("SELECT id FROM tracks WHERE id = ?1", [id], |r| r.get(0)).optional()?;
+    // Annulation (Ctrl+Z, 0.9.40) : les deux fichiers échangent leur place ; la fiche du morceau
+    // (playlists, notes) suit le fichier remis en place.
+    let state = |structure: Option<StructureRow>| SwapState { volume_id: loc.vol, root_id: loc.root_id, live_rel: loc.rel.clone(), quar_rel: qrel.clone(), live_id: id, quar_id, structure };
+    let batch = crate::history::begin_batch(conn, "history.silence", None)?;
+    crate::history::record(
+        conn,
+        batch,
+        "silence_swap",
+        Some(id),
+        &serde_json::to_string(&state(structure_before)).unwrap_or_default(),
+        &serde_json::to_string(&state(structure_row(conn, id))).unwrap_or_default(),
+    )?;
     log::info!("Silence retiré : {} (original en quarantaine : {qrel})", loc.rel);
     lib.notify_changed(true);
     Ok(Applied { track_id: id, file_name: src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), removed_ms, quarantined: true })
+}
+
+/// Ligne d'analyse de structure d'un morceau (taille, date, données, silences début et fin).
+type StructureRow = (i64, i64, String, Option<i64>, Option<i64>);
+
+fn structure_row(conn: &Connection, id: i64) -> Option<StructureRow> {
+    conn.query_row("SELECT size, mtime, data, lead_silence_ms, tail_silence_ms FROM structure WHERE track_id = ?1", [id], |r| {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+    })
+    .ok()
+}
+
+/// État d'une suppression du silence « à la place de l'original », pour l'annuler.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub struct SwapState {
+    pub volume_id: i64,
+    pub root_id: Option<i64>,
+    pub live_rel: String,
+    pub quar_rel: String,
+    pub live_id: i64,
+    pub quar_id: i64,
+    pub structure: Option<StructureRow>,
+}
+
+/// Annule (ou rétablit) une suppression du silence : le fichier en place et celui en quarantaine
+/// échangent leur place, par simples renommages sur le même disque (aucune copie, aucun
+/// fichier effacé). En cas d'échec à mi-chemin, tout revient comme avant.
+pub fn restore_swap(lib: &Library, conn: &Connection, state_json: &str) -> Result<(), crate::library::edit::EditFailure> {
+    let fail = |id: i64, code: &str, m: String| crate::library::edit::EditFailure { track_id: id, file_name: String::new(), code: code.into(), message: m };
+    let s: SwapState = serde_json::from_str(state_json).map_err(|e| fail(0, "internal", e.to_string()))?;
+    let mount = lib.mounts().get(&s.volume_id).cloned().ok_or_else(|| fail(s.live_id, "offline", "disque déconnecté".into()))?;
+    let live = volumes::join_rel(&mount, &s.live_rel);
+    let quar = volumes::join_rel(&mount, &s.quar_rel);
+    if !live.exists() || !quar.exists() {
+        return Err(fail(s.live_id, "missing", "fichier introuvable (déplacé ou restauré depuis la Quarantaine ?)".into()));
+    }
+    let tmp = live.with_file_name(format!(".djlm-swap-{}-{}", s.live_id, std::process::id()));
+    let io = |e: std::io::Error| fail(s.live_id, "io", crate::tags::write::classify_io(e).to_string());
+    std::fs::rename(&live, &tmp).map_err(io)?;
+    if let Err(e) = std::fs::rename(&quar, &live) {
+        let _ = std::fs::rename(&tmp, &live);
+        return Err(io(e));
+    }
+    if let Err(e) = std::fs::rename(&tmp, &quar) {
+        let _ = std::fs::rename(&live, &quar);
+        let _ = std::fs::rename(&tmp, &live);
+        return Err(io(e));
+    }
+    let exceptions = index::artist_exceptions(conn).unwrap_or_default();
+    let db = (|| -> Result<(), AppError> {
+        let (size, mtime) = mtime_of(&live);
+        index::store(conn, s.volume_id, s.root_id, &s.live_rel, size, mtime, crate::tags::read::read_file(&live, &exceptions))?;
+        let (qsize, qmtime) = mtime_of(&quar);
+        index::store(conn, s.volume_id, s.root_id, &s.quar_rel, qsize, qmtime, crate::tags::read::read_file(&quar, &exceptions))?;
+        conn.execute("UPDATE tracks SET status = 'quarantined' WHERE id = ?1", [s.quar_id])?;
+        conn.execute("UPDATE quarantine SET size = ?2 WHERE track_id = ?1", params![s.quar_id, qsize])?;
+        match &s.structure {
+            Some((sz, mt, data, lead, tail)) => {
+                conn.execute(
+                    "INSERT OR REPLACE INTO structure (track_id, size, mtime, data, lead_silence_ms, tail_silence_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![s.live_id, sz, mt, data, lead, tail],
+                )?;
+            }
+            None => {
+                conn.execute("DELETE FROM structure WHERE track_id = ?1", [s.live_id])?;
+            }
+        }
+        Ok(())
+    })();
+    db.map_err(|e| fail(s.live_id, "internal", e.to_string()))?;
+    lib.notify_changed(true);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -933,6 +1020,19 @@ mod tests {
         assert_eq!(kept, bytes, "l'original est gardé intact en quarantaine");
         let dur: i64 = conn.query_row("SELECT duration_ms FROM tracks WHERE id = ?1", [x], |r| r.get(0)).unwrap();
         assert!((dur - 1020).abs() < 5, "{dur}");
+
+        // Ctrl+Z : l'original revient à sa place, intact, sous la même fiche ; puis rétablir.
+        let trimmed = std::fs::read(music.join("x.wav")).unwrap();
+        let batch = crate::history::list(&conn, 1).unwrap().first().unwrap().id;
+        let u = lib.apply_history(batch, true).unwrap();
+        assert!(u.failures.is_empty(), "{:?}", u.failures);
+        assert_eq!(std::fs::read(music.join("x.wav")).unwrap(), bytes, "original remis en place");
+        assert_eq!(std::fs::read(lib.mounts().values().next().unwrap().join(&qrel)).unwrap(), trimmed, "version coupée en quarantaine");
+        let dur: i64 = conn.query_row("SELECT duration_ms FROM tracks WHERE id = ?1", [x], |r| r.get(0)).unwrap();
+        assert!((dur - 3000).abs() < 5, "{dur}");
+        let redo = lib.apply_history(batch, false).unwrap();
+        assert!(redo.failures.is_empty(), "{:?}", redo.failures);
+        assert_eq!(std::fs::read(music.join("x.wav")).unwrap(), trimmed);
 
         // Garder les deux : l'original ne bouge pas.
         let r = apply(&lib, &conn, y, DEFAULT_THRESHOLD_DB, true, "Sans silence").unwrap();

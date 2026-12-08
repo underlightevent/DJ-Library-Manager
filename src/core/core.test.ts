@@ -39,3 +39,14 @@ describe("raccourcis du navigateur désactivés", () => {
     expect(isBrowserShortcut(k(" "))).toBe(false);
   });
 });
+
+describe("textes sur Mac", async () => {
+  const { macText, macDict } = await import("./platformText");
+  it("Ctrl devient ⌘", () => {
+    expect(macText("Ctrl+Z annule.")).toBe("⌘Z annule.");
+    expect(macText("Rechercher en ligne (Ctrl+L)")).toBe("Rechercher en ligne (⌘L)");
+    expect(macText("copiez-les (Ctrl+C / Cmd+C)")).toBe("copiez-les (⌘C)");
+    expect(macText("Ctrl+clic pour plusieurs")).toBe("⌘-clic pour plusieurs");
+    expect(macDict({ a: { b: "Ctrl+R" }, c: ["Ctrl+F"] })).toEqual({ a: { b: "⌘R" }, c: ["⌘F"] });
+  });
+});

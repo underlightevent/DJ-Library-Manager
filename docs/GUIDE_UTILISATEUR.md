@@ -533,6 +533,23 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
+## Nouveautés 0.9.40 : où les trouver
+
+- **Morceau en cours de lecture** : repéré dans le tableau (gras et petites barres animées).
+- **Réglages › Densité du tableau** : **Calculer les formes d'onde dès l'indexation** et **Dossiers cloud : libérer l'espace après l'écoute**.
+- **Réglages › Écriture** : **Caractères interdits dans les noms de fichiers** (remplacement de chaque caractère, retour à la table par défaut).
+- **Réglages › Qualité** : **Taille minimale d'une pochette**.
+- **Pochette depuis un navigateur** : clic droit sur l'image dans le navigateur, « Copier l'image » ou « Copier l'adresse de l'image », puis **Coller la pochette** dans le panneau de détail.
+- **Conversion vers FLAC** : clic droit › Convertir, format **FLAC**.
+- **Ctrl+Z** annule la suppression du silence et le déplacement vers un autre disque.
+- **Inbox** : case **Après validation, ranger automatiquement dans…** (choisissez le dossier ; décochez pour arrêter).
+- **DJ Edit** : sélectionnez à partir du premier temps d'une mesure, puis **Le premier temps est ici**.
+- **Sets › réglages d'un enchaînement** : case **Échange des basses**.
+- **Réglages › Outils du DJ › Rekordbox** : **Sets : exporter les enchaînements comme repères mémoire**.
+- **Importer une playlist** : case **Suivre cette playlist** avant « Créer une playlist » ; la liste **Playlists suivies** (avec « Ne plus suivre ») est en bas de la fenêtre d'import.
+- **Réglages › Sorties › Discogs** : collez votre jeton personnel (bouton « Obtenir un jeton ») ; les nouveautés par label sont complétées par Discogs.
+- **Dossiers cloud** : clic droit sur des morceaux › **Libérer de l'espace (dossier cloud)**.
+
 ## Raccourcis clavier
 
 Chaque action de l'application a un ou deux raccourcis, modifiables dans **Réglages › Raccourcis clavier** :

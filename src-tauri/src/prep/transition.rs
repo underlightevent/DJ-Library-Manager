@@ -56,6 +56,8 @@ pub struct Plan {
     /// Durée totale de l'écoute (ms).
     pub total_ms: f64,
     pub bars: usize,
+    /// Échange des basses au milieu du mélange (0.9.40).
+    pub bass_swap: bool,
 }
 
 /// Réglages d'un enchaînement (tous facultatifs : sans réglage, calage automatique).
@@ -76,6 +78,9 @@ pub struct MixOpts {
     pub after_bpm: Option<f64>,
     /// Mesures de A écoutées avant le mélange (0 : 8).
     pub lead_bars: u32,
+    /// « Bass swap » (0.9.40) : les basses de B restent coupées pendant la première moitié du
+    /// mélange, puis celles de A sont coupées (jamais les deux en même temps).
+    pub bass_swap: bool,
 }
 
 /// Tempo de `bpm` ramené le plus près de `target` (demi / double tempo compris).
@@ -159,10 +164,32 @@ pub fn plan_with(a_path: PathBuf, a: &Structure, b_path: PathBuf, b: &Structure,
         b_speed,
         total_ms: mix_out_ms + mix_out + after_out,
         bars,
+        bass_swap: o.bass_swap,
     })
 }
 
 /// Calcule l'enchaînement automatique. `bars` : longueur du mélange (16 ou 32 mesures).
+/// Repères d'enchaînement d'un set (0.9.40), pour l'export vers les logiciels DJ : pour chaque
+/// paire A → B, le début du mélange dans A et l'entrée de B, avec les réglages enregistrés
+/// (sinon le calage automatique). Seules les analyses de structure déjà faites sont utilisées :
+/// l'export n'analyse rien. Résultat : (morceau, position en ms, nom du repère).
+pub fn set_marks(conn: &rusqlite::Connection, set_id: i64, ids: &[i64], short: &dyn Fn(i64) -> String) -> Vec<(i64, f64, String)> {
+    let mut out = Vec::new();
+    for w in ids.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (Ok(Some(sa)), Ok(Some(sb))) = (super::structure::get(conn, a), super::structure::get(conn, b)) else { continue };
+        let opts: MixOpts = conn
+            .query_row("SELECT opts FROM set_mixes WHERE playlist_id = ?1 AND a_id = ?2 AND b_id = ?3", [set_id, a, b], |r| r.get::<_, String>(0))
+            .ok()
+            .and_then(|r| serde_json::from_str(&r).ok())
+            .unwrap_or_default();
+        let Ok(p) = plan_with(PathBuf::new(), &sa, PathBuf::new(), &sb, &opts) else { continue };
+        out.push((a, p.mix_at_ms, format!("Mix → {}", short(b))));
+        out.push((b, p.b_from_ms, format!("Entrée ← {}", short(a))));
+    }
+    out
+}
+
 pub fn plan(a_path: PathBuf, a: &Structure, b_path: PathBuf, b: &Structure, bars: usize) -> Result<Plan, String> {
     plan_with(a_path, a, b_path, b, &MixOpts { bars: bars as u32, ..Default::default() })
 }
@@ -193,6 +220,62 @@ pub struct MixSource {
     total: u64,
     pending: Option<f32>,
     block: Vec<f32>,
+    /// Filtres passe-bas (séparation des basses) de A et de B, pour l'échange des basses.
+    lp_a: LowPass,
+    lp_b: LowPass,
+}
+
+/// Fréquence de séparation des basses (Hz) et durée du basculement (part du mélange).
+const BASS_HZ: f64 = 160.0;
+const SWAP_RAMP: f32 = 0.04;
+
+/// Passe-bas du 2e ordre (Butterworth), stéréo. Basses = filtré ; le reste = signal − basses,
+/// si bien que basses + reste redonne exactement le signal d'origine.
+#[derive(Clone)]
+struct LowPass {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+    z: [[f32; 2]; 2],
+}
+
+impl LowPass {
+    fn new(rate: u32, hz: f64) -> LowPass {
+        let w = 2.0 * std::f64::consts::PI * hz / rate.max(1) as f64;
+        let (s, c) = w.sin_cos();
+        let alpha = s / (2.0 * std::f64::consts::FRAC_1_SQRT_2);
+        let a0 = 1.0 + alpha;
+        LowPass {
+            b0: ((1.0 - c) / 2.0 / a0) as f32,
+            b1: ((1.0 - c) / a0) as f32,
+            b2: ((1.0 - c) / 2.0 / a0) as f32,
+            a1: (-2.0 * c / a0) as f32,
+            a2: ((1.0 - alpha) / a0) as f32,
+            z: [[0.0; 2]; 2],
+        }
+    }
+    /// Basses de la trame (forme transposée directe II).
+    fn low(&mut self, x: [f32; 2]) -> [f32; 2] {
+        let mut y = [0.0; 2];
+        for c in 0..2 {
+            let v = self.b0 * x[c] + self.z[c][0];
+            self.z[c][0] = self.b1 * x[c] - self.a1 * v + self.z[c][1];
+            self.z[c][1] = self.b2 * x[c] - self.a2 * v;
+            y[c] = v;
+        }
+        y
+    }
+    fn reset(&mut self) {
+        self.z = [[0.0; 2]; 2];
+    }
+}
+
+/// Garde une part `g` des basses de la trame `x`.
+fn with_bass(lp: &mut LowPass, x: [f32; 2], g: f32) -> [f32; 2] {
+    let l = lp.low(x);
+    [x[0] - l[0] * (1.0 - g), x[1] - l[1] * (1.0 - g)]
 }
 
 fn stereo(block: &[f32], ch: usize, out: &mut VecDeque<[f32; 2]>) {
@@ -231,6 +314,8 @@ impl MixSource {
             k: 0,
             pending: None,
             block: Vec::new(),
+            lp_a: LowPass::new(rate, BASS_HZ),
+            lp_b: LowPass::new(rate, BASS_HZ),
         };
         s.seek_to(0)?;
         Ok(s)
@@ -245,6 +330,8 @@ impl MixSource {
         self.a_done = false;
         self.b_done = false;
         self.pending = None;
+        self.lp_a.reset();
+        self.lp_b.reset();
         self.a.seek_exact(self.plan.a_from_ms + k as f64 / r * self.plan.a_speed)?;
         self.a_pos = 0.0;
         // Position de B (ms de B) au moment `k` : vitesse du mélange, puis transition de tempo.
@@ -327,7 +414,14 @@ impl MixSource {
                 self.b_step0 + (self.b_step1 - self.b_step0) * after as f64 / self.glide_len as f64
             };
         }
-        let (gb, b) = if in_mix { ((x * half_pi).sin(), self.next_b()) } else { (0.0, [0.0, 0.0]) };
+        let (gb, mut b) = if in_mix { ((x * half_pi).sin(), self.next_b()) } else { (0.0, [0.0, 0.0]) };
+        let mut a = a;
+        if self.plan.bass_swap && in_mix {
+            // Basculement des basses au milieu du mélange (court fondu pour éviter un clic).
+            let s = ((x - 0.5) / SWAP_RAMP + 0.5).clamp(0.0, 1.0);
+            a = with_bass(&mut self.lp_a, a, 1.0 - s);
+            b = with_bass(&mut self.lp_b, b, s);
+        }
         // Petit fondu sur la dernière demi-seconde.
         let end = ((self.total - k) as f32 / (self.rate as f32 * 0.5)).min(1.0);
         Some([(a[0] * ga + b[0] * gb) * end, (a[1] * ga + b[1] * gb) * end])
@@ -370,6 +464,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn separation_des_basses() {
+        let rate = 44_100;
+        let energy = |hz: f64| {
+            let mut lp = LowPass::new(rate, BASS_HZ);
+            let mut e = 0.0f64;
+            for n in 0..rate as usize {
+                let v = (2.0 * std::f64::consts::PI * hz * n as f64 / rate as f64).sin() as f32;
+                let l = lp.low([v, v]);
+                if n > 4410 {
+                    e += (l[0] as f64).powi(2);
+                }
+            }
+            e / (rate as f64 - 4410.0)
+        };
+        assert!(energy(50.0) > 0.4, "les basses passent");
+        assert!(energy(2000.0) < 0.001, "les aigus sont arrêtés");
+        // Basses gardées en entier : le signal ne change pas ; sans basses : il reste les aigus.
+        let mut lp = LowPass::new(rate, BASS_HZ);
+        let x = [0.3, -0.2];
+        assert_eq!(with_bass(&mut lp, x, 1.0), x);
+    }
+
+    #[test]
     fn enchainement_cale_sur_les_temps() {
         let dir = tempfile::tempdir().unwrap();
         let samples = crate::prep::structure::tests::club_track();
@@ -399,6 +516,11 @@ mod tests {
         assert!((m.b_after_speed - 1.0).abs() < 1e-9 && m.glide_ms > 0.0);
         assert!((m.mix_ms - 8.0 * 240_000.0 / 127.0).abs() < 1e-6);
         let out: Vec<f32> = MixSource::new(m.clone()).unwrap().collect();
+        // Échange des basses : même durée, sans saturer.
+        let bs = plan_with(a.clone(), &sa, b.clone(), &sb, &MixOpts { bass_swap: true, ..o.clone() }).unwrap();
+        let out_bs: Vec<f32> = MixSource::new(bs).unwrap().collect();
+        assert_eq!(out_bs.len(), out.len());
+        assert!(out_bs.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
         assert_eq!(out.len() as f64, (m.total_ms * 44.1).round() * 2.0);
         // Tempo trop éloigné : refusé.
         sb.bpm = 90.0;

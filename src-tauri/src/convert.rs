@@ -31,7 +31,7 @@ use crate::tags::chunks::{read_chunk, read_layout, Container};
 use crate::tags::write::Changes;
 use crate::tasks::TaskHandle;
 
-/// Format voulu : « aiff » ou « wav » ; `bits` : 16 ou 24, ou `None` pour garder la profondeur.
+/// Format voulu : « aiff », « wav » ou « flac » (0.9.40) ; `bits` : 16 ou 24, ou `None` pour garder la profondeur.
 #[derive(Debug, Clone, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
@@ -506,6 +506,9 @@ fn close_decoded_audio(a: &Path, b: &Path, bits: u16) -> Result<u64, String> {
 
 /// Aperçu : ce qui sera converti, et pourquoi certains fichiers ne le seront pas.
 pub fn plan(lib: &Library, ids: &[i64], target: &Target) -> Result<Vec<ConvertItem>, AppError> {
+    if !["aiff", "wav", "flac"].contains(&target.format.as_str()) || target.bits.is_some_and(|b| b != 16 && b != 24) {
+        return Err(AppError::InvalidSetting(format!("format de conversion inconnu : {}", target.format)));
+    }
     let conn = crate::db::open_worker(lib.db_path())?;
     let mounts = lib.mounts();
     let mut out = Vec::new();
@@ -608,7 +611,8 @@ fn convert_one(
         return Err(fail(id, &name, "exists", "un fichier du même nom existe déjà"));
     }
     let aiff = target.format == "aiff";
-    let tmp: PathBuf = dst.with_file_name(format!(".djlm-conv-{id}.{}", if aiff { "aiff" } else { "wav" }));
+    let flac = target.format == "flac";
+    let tmp: PathBuf = dst.with_file_name(format!(".djlm-conv-{id}.{}", target.format));
     let cleanup = |e: String, code: &str| {
         let _ = std::fs::remove_file(&tmp);
         fail(id, &name, code, e)
@@ -630,6 +634,9 @@ fn convert_one(
             crate::tags::chunks::read_id3_chunk(&layout, &mut f).map_err(|e| fail(id, &name, "io", e.to_string()))?
         };
         write_aiff(&src, pcm, id3.as_deref(), &tmp).map_err(|e| cleanup(e, "io"))?;
+    } else if flac {
+        // FLAC (0.9.40) : sans perte, plus léger que le WAV ou l'AIFF.
+        write_flac(&src, &tmp, out_bits).map_err(|e| cleanup(e, "io"))?;
     } else {
         write_decoded(&src, &tmp, aiff, out_bits).map_err(|e| cleanup(e, "io"))?;
     }
@@ -782,6 +789,35 @@ mod tests {
         assert!(rep.failures.is_empty(), "{:?}", rep.failures);
         assert!(!aiff.exists());
         assert_eq!(std::fs::read(&wav).unwrap(), wav_bytes);
+    }
+
+    #[test]
+    fn wav_vers_flac_sans_perte_et_annulable() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(&music).unwrap();
+        let s = testdata::samples(30_000, 5);
+        testdata::write(&music, "w.flac", &testdata::flac_from_samples(&s));
+        let (lib, _) = library_on(&dir, &music);
+        // Un WAV d'abord (depuis le FLAC de test), puis WAV → FLAC.
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let fid: i64 = conn.query_row("SELECT id FROM tracks WHERE file_name = 'w.flac'", [], |r| r.get(0)).unwrap();
+        assert_eq!(convert(&lib, &[fid], &Target { format: "wav".into(), bits: None }, None).unwrap().ok, 1);
+        let wid: i64 = conn.query_row("SELECT id FROM tracks WHERE file_name = 'w.wav'", [], |r| r.get(0)).unwrap();
+        let wav = music.join("w.wav");
+        let wav_bytes = std::fs::read(&wav).unwrap();
+        // Format inconnu refusé.
+        assert!(plan(&lib, &[wid], &Target { format: "ogg".into(), bits: None }).is_err());
+        let r = convert(&lib, &[wid], &Target { format: "flac".into(), bits: None }, None).unwrap();
+        assert_eq!(r.ok, 1, "{:?}", r.failures);
+        let flac = music.join("w.flac");
+        assert!(flac.exists() && !wav.exists());
+        let q = lib.quarantine_list().unwrap();
+        let orig = PathBuf::from(q.iter().find(|i| i.file_name == "w.wav").unwrap().path.clone().unwrap());
+        assert!(same_decoded_audio(&orig, &flac).unwrap() > 0, "son identique");
+        let rep = lib.apply_history(r.batch_id.unwrap(), true).unwrap();
+        assert!(rep.failures.is_empty(), "{:?}", rep.failures);
+        assert_eq!(std::fs::read(&wav).unwrap(), wav_bytes, "le WAV revient intact");
     }
 
     #[test]

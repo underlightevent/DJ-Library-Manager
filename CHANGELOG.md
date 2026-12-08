@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 0.9.40 — Grosse mise à jour : FLAC, Ctrl+Z partout, playlists suivies, Discogs, bass swap… (à valider)
+
+- **Tableau** : le morceau en cours de lecture est repéré (texte en gras et petites barres animées, sans la couleur d'accent). Sur Mac, tous les raccourcis s'affichent avec « ⌘ » au lieu de « Ctrl+ ».
+- **Formes d'onde dès l'indexation** (Réglages, option désactivée par défaut) : calculées en tâche de fond pour toute la bibliothèque au lieu d'attendre la première écoute.
+- **Caractères interdits dans les noms de fichiers** (Réglages › Écriture) : la table de remplacement est modifiable (« : » remplacé par « - », etc.), avec retour à la table par défaut.
+- **Pochettes** : taille minimale d'une pochette correcte réglable (300 à 1 400 px, 500 par défaut) pour le tableau de bord ; « Coller la pochette » accepte aussi une **adresse d'image copiée dans un navigateur** (l'image est téléchargée puis préparée comme d'habitude).
+- **Rekordbox** : option « Sets : exporter les enchaînements comme repères mémoire » (« Mix → … » sur le morceau qui sort, « Entrée ← … » sur celui qui entre), avec vos réglages d'enchaînement.
+- **Conversion sans perte vers FLAC** (en plus d'AIFF et WAV), son vérifié identique, annulable.
+- **Archives .zip de plus de 4 Go (ZIP64)** ouvertes dans l'Inbox.
+- **Ctrl+Z** annule maintenant la **suppression du silence** (l'original revient à sa place, même fiche, mêmes playlists) et le **déplacement vers un autre disque** (l'original revient, la copie part en Quarantaine). Rien n'est jamais effacé.
+- **Correction importante** : sous Windows, le déplacement vers un autre disque échouait toujours (« Accès refusé ») au moment de la vérification de la copie. Les originaux n'avaient jamais été touchés.
+- **Inbox : « Après validation, ranger automatiquement dans [dossier] »** (désactivé par défaut) : chaque morceau validé est déplacé dans le dossier choisi, comme avec « Ranger… ».
+- **DJ Edit** : bouton « Le premier temps est ici » pour caler la grille des mesures sur le début de la sélection.
+- **Enchaînements des sets** : option **« Échange des basses »** (bass swap) : les basses du morceau qui entre restent coupées pendant la première moitié du mélange, puis on coupe celles du morceau qui sort. Aussi dans « Écouter le set enchaîné ».
+- **Playlists suivies** : à l'import d'une playlist (lien ou compte lié), « Suivre cette playlist » : elle est relue toutes les 6 heures et ses nouveaux morceaux déjà présents dans votre bibliothèque rejoignent votre playlist. « Ne plus suivre » dans la fenêtre d'import.
+- **Discogs** (Sorties, en option) : avec un jeton personnel gratuit, les nouveautés par label sont complétées par Discogs. Le jeton est rangé dans le trousseau du système.
+- **Dossiers cloud** : « Libérer de l'espace (dossier cloud) » au clic droit, et option « libérer l'espace après l'écoute » : le morceau redevient « en ligne seulement » (OneDrive et services compatibles sous Windows, iCloud Drive sur Mac). Le fichier n'est jamais modifié.
+- **Mac** : une icône par format de fichier audio dans le Finder (comme sous Windows).
+
 ## 0.9.39 — Roue de Camelot, import des playlists des comptes de streaming, signalement de bug (à valider)
 
 - **Nouvel outil « Roue de Camelot »** (barre de gauche, sous Sets) : les 24 tonalités avec code Camelot, notation anglaise et notation française, et le nombre de titres de votre bibliothèque dans chacune. Cliquez une tonalité : les tonalités compatibles s'allument (même tonalité, un cran au-dessus ou en dessous, relative majeure/mineure ; en option les enchaînements audacieux : +2, demi-ton, diagonale), chacune expliquée en une phrase. En dessous, la liste des titres de cette tonalité (ou de toutes les compatibles), triée par BPM, à écouter d'un clic ou à ouvrir dans la bibliothèque. Bouton pour partir de la tonalité du morceau sélectionné.
