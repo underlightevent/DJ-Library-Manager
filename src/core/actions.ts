@@ -89,6 +89,7 @@ export const ACTIONS: ActionDef[] = [
   menu("continuous", "actions.continuous"),
   menu("import-playlist", "actions.importPlaylist", "general"),
   menu("tour", "help.tour.again", "help"),
+  menu("bug-report", "bug.menu", "help"),
   menu("export-to", "actions.exportTo"),
   menu("playlist-add", "actions.addToPlaylist"),
   menu("clean", "actions.clean"),

@@ -24,6 +24,7 @@ import {
   VolumeX,
   Layers,
   Sparkles,
+  Disc3,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,6 +48,7 @@ export type ViewId =
   | "djedit"
   | "silence"
   | "structure"
+  | "camelot"
   | "settings";
 
 interface NavEntry {
@@ -66,6 +68,7 @@ const TOOLS: NavEntry[] = [
   { id: "quarantine", icon: ShieldAlert },
   { id: "playlists", icon: ListMusic },
   { id: "sets", icon: ListOrdered },
+  { id: "camelot", icon: Disc3 },
   { id: "continuous", icon: Radio },
   { id: "studio", icon: SlidersHorizontal },
   { id: "remaster", icon: WandSparkles },

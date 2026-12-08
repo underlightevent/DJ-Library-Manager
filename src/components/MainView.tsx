@@ -21,6 +21,7 @@ const EMPTY: Record<Exclude<ViewId, "library" | "settings" | "folders">, { icon:
   djedit: { icon: SlidersHorizontal, phase: 9 },
   silence: { icon: SlidersHorizontal, phase: 9 },
   structure: { icon: SlidersHorizontal, phase: 9 },
+  camelot: { icon: SlidersHorizontal, phase: 9 },
 };
 
 /** Écrans pas encore disponibles, et Réglages. */

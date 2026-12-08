@@ -41,7 +41,8 @@
     "djedit": "DJ Edit",
     "silence": "Silence removal",
     "structure": "Structure",
-    "playlistDrop": "Click to open, or drop tracks here to add them."
+    "playlistDrop": "Click to open, or drop tracks here to add them.",
+    "camelot": "Camelot wheel"
   },
   "topbar": {
     "searchPlaceholder": "Search the library",
@@ -1453,7 +1454,7 @@
     },
     "tidal": {
       "title": "Tidal account",
-      "hint": "Optional. Linking your Tidal account shows your Tidal playlists in the app (more uses will follow). Your password is never typed here: you sign in on Tidal's site, and access is stored in the Windows keychain.",
+      "hint": "Optional. Linking your Tidal account shows your Tidal playlists in the app and import their tracks (read-only, “Import” button). Your password is never typed here: you sign in on Tidal's site, and access is stored in the Windows keychain.",
       "step1": "Sign in to the Tidal developer site and create an application (free):",
       "step3": "Tick the “user.read”, “playlists.read” and “collection.read” scopes.",
       "step4": "Copy the application's Client ID, paste it below, then click “Link my Tidal account”.",
@@ -1482,7 +1483,7 @@
       "soundcloud": {
         "name": "SoundCloud",
         "title": "SoundCloud account",
-        "hint": "Optional; requires a paid SoundCloud Artist Pro subscription, SoundCloud's only way to get developer access. Linking lets you see your SoundCloud playlists in the app (more uses will follow). Your password is never typed here.",
+        "hint": "Optional; requires a paid SoundCloud Artist Pro subscription, SoundCloud's only way to get developer access. Linking lets you see your SoundCloud playlists in the app and import their tracks (read-only, “Import” button). Your password is never typed here.",
         "step1": "With your Artist Pro account, open your SoundCloud apps page and create an app:",
         "step2": "As redirect URI, enter exactly:",
         "step3": "Copy the Client ID and Client Secret below, then click “Link my SoundCloud account”."
@@ -1490,11 +1491,12 @@
       "youtube": {
         "name": "YouTube",
         "title": "YouTube (and YouTube Music) account",
-        "hint": "Optional and free (Google account). YouTube Music playlists are your YouTube account's playlists. Linking lets you see them in the app (read-only; more uses will follow). Your password is never typed here.",
+        "hint": "Optional and free (Google account). YouTube Music playlists are your YouTube account's playlists. Linking lets you see them in the app and import their tracks (read-only, “Import” button). Your password is never typed here.",
         "step1": "In the Google Cloud console, create a project, enable “YouTube Data API v3”, then create an “OAuth client ID” credential of type “Desktop app”:",
         "step2": "Nothing to declare as redirect address (Google accepts the app's for this type); for reference:",
         "step3": "Copy the client ID (and the client secret if Google shows one) below. While your project is “in testing”, add your Google address under “Test users”, then click “Link my YouTube account”."
-      }
+      },
+      "linkedAs": "Linked to {{service}} account “{{user}}”."
     }
   },
   "sets": {
@@ -3078,8 +3080,9 @@
         "latin": "Writes the Cyrillic, Greek, Arabic, Hebrew, Korean, Japanese or Chinese names of the selected tracks in Latin letters (MusicBrainz first, otherwise on this computer), so you can find them by typing.",
         "languages": "Adds, removes or replaces the languages of the selected tracks.",
         "continuous": "Plays the selection (or the whole displayed list) without interruption, with a fade between tracks.",
-        "import-playlist": "Reads a Deezer, YouTube, Spotify or Apple Music playlist (or a pasted list, a CSV / M3U file) and shows what is already in the library.",
-        "tour": "Restarts the guided tour of the current screen."
+        "import-playlist": "Reads a playlist from your linked accounts (Spotify, Tidal, SoundCloud, YouTube), a Deezer, YouTube, Spotify or Apple Music link, a pasted list or a CSV / M3U file, and shows what is already in the library.",
+        "tour": "Restarts the guided tour of the current screen.",
+        "bug-report": "Opens a form to describe a problem; your mail app opens with a message ready for the app's creator."
       },
       "split": {
         "toggle": "Shows a second panel next to the library, with its own source (playlist, set, folder, Inbox…), filters and sorting.",
@@ -3399,7 +3402,7 @@
   },
   "plImport": {
     "title": "Import a playlist",
-    "intro": "Paste the link of a Deezer, YouTube, Spotify or Apple Music playlist, or an “Artist - Title” list (one line per track), or choose a CSV, TXT or M3U file. Only the link goes online.",
+    "intro": "Pick a playlist from your linked accounts, paste the link of a Deezer, YouTube, Spotify or Apple Music playlist, an “Artist - Title” list (one line per track), or choose a CSV, TXT or M3U file. Each track is looked up in your library; nothing is changed on the service.",
     "urlPlaceholder": "Playlist link (Deezer, YouTube, Spotify, Apple Music)",
     "read": "Read",
     "reading": "Reading…",
@@ -3435,8 +3438,15 @@
       "spotify_forbidden": "Spotify only lets personal apps read playlists you own or collaborate on (February 2026 rule; Premium account needed). Two solutions: the client adds you as a collaborator on their playlist, or you copy their playlist into your account (“Add to other playlist”), then paste the copy's link.",
       "apple_no_token": "Apple Music requires a token reserved for paying members of the Apple Developer Program: this module is disabled. In the Music app, select the playlist's tracks, copy them (Ctrl+C / Cmd+C) and paste the list below, or export the playlist (File › Library › Export Playlist…, text or M3U format).",
       "offline": "No internet connection: paste a list or import a file.",
-      "not_found": "Playlist not found (deleted or private)."
-    }
+      "not_found": "Playlist not found (deleted or private).",
+      "account_not_linked": "The account was unlinked or its access expired: link it again in Settings › Releases."
+    },
+    "fromAccount": "From my streaming accounts",
+    "noAccount": "No linked account. Link Spotify, Tidal, SoundCloud or YouTube in Settings › Releases to pick your playlists here.",
+    "showPlaylists": "Show my playlists",
+    "importThis": "Import",
+    "noPlaylists": "No playlists on this account.",
+    "accountError": "The account's playlists could not be read."
   },
   "setlist": {
     "title": "New set list",
@@ -3801,5 +3811,58 @@
     "tempoHint": "For tracks whose tempo varies (live recordings, speed-ups): from the given point, the grid switches to the new BPM. Each change snaps to the nearest beat and is sent to Rekordbox with the XML export.",
     "newBpm": "New BPM",
     "addTempo": "Add a tempo change (at the cursor)"
+  },
+  "bug": {
+    "menu": "Report a bug…",
+    "title": "Report a bug",
+    "intro": "Describe the problem: your mail app will open with a message ready for {{email}}. Nothing is sent until you click “Send” in your mail app.",
+    "whatLabel": "What happened?",
+    "whatPlaceholder": "Example: the app closes when I click “Analyse” in To review.",
+    "stepsLabel": "What were you doing just before? (optional)",
+    "stepsPlaceholder": "Example: I had selected 30 WAV tracks in the library.",
+    "withDiag": "Include the diagnostic (version, system, last lines of the log)",
+    "privacy": "The diagnostic may contain folder and file names from your computer. Read the message before sending it; no audio file is attached.",
+    "copy": "Copy the full report",
+    "send": "Open my mail app",
+    "webmail": "Writing from Gmail or a website? Click “Copy the full report” and paste it into a message to {{email}}.",
+    "copied": "Report copied: paste it into a message.",
+    "opened": "Your mail app opened: read it, then send. The diagnostic is shortened in the message; “Copy the full report” gives the whole text.",
+    "noMailApp": "No mail app opened. Use “Copy the full report” and send it from your usual mail.",
+    "defaultSubject": "Bug report",
+    "diagLabel": "Diagnostic:",
+    "to": "To: {{email}}",
+    "subject": "Subject:"
+  },
+  "camelot": {
+    "intro": "Click a key: the wheel shows the keys that mix harmonically with it, and the list below gives the tracks of your library in that key. Each cell shows the Camelot code, the English notation and the French (solfège) notation.",
+    "ringsHint": "Outer ring: major (B) · inner ring: minor (A)",
+    "pick": "Pick a key",
+    "empty": "Pick a key on the wheel to see compatible keys and your tracks.",
+    "fromSelection": "Key of the selected track ({{key}})",
+    "tracks_one": "{{count}} track",
+    "tracks_other": "{{count}} tracks",
+    "showBold": "Also show bold mixes (energy boost)",
+    "goTo": "Pick this key",
+    "rel": {
+      "same": "same key: perfect mix",
+      "up": "one step up: gently raises the energy",
+      "down": "one step down: gently lowers the energy",
+      "relative": "relative (major ↔ minor): same colour, brighter or darker mood",
+      "boost": "two steps up: strong energy boost (use with care)",
+      "semitone": "one semitone up: “key change” lift (use with care)",
+      "diagonal": "diagonal: changes mood and energy at once (use with care)"
+    },
+    "listLabel": "Tracks shown",
+    "listKey": "Tracks in {{key}}",
+    "listCompatible": "Compatible tracks",
+    "openLibrary": "Open in the library",
+    "loading": "Looking for tracks…",
+    "none": "No track of the library in this key (keys come from tags or analysis).",
+    "limited": "First {{shown}} tracks of {{total}}: “Open in the library” shows them all.",
+    "colTrack": "Track",
+    "colKey": "Key",
+    "colGenre": "Genre",
+    "play": "Play",
+    "error": "The tracks could not be read."
   }
 }

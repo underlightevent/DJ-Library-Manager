@@ -7,7 +7,7 @@ import { MatchBadge, type MatchInfo } from "./UniversalSearch";
 import { inTauri } from "../core/api";
 import { libraryQuery, libraryRows, emptyQuery, type TrackRow } from "../core/library";
 import { playlistCreate } from "../core/rekordbox";
-import { wishlistAdd, type WatchItem } from "../core/watch";
+import { streamingAccounts, streamingPlaylists, wishlistAdd, type LinkedAccount, type TidalPlaylist, type WatchItem } from "../core/watch";
 import { pickSave } from "../core/rekordbox";
 import { writeTextFile } from "../core/files";
 
@@ -31,13 +31,15 @@ interface ImportResult {
   hint: string | null;
 }
 
-async function playlistImport(args: { url?: string; text?: string; path?: string }): Promise<ImportResult> {
+type ImportArgs = { url?: string; text?: string; path?: string; service?: string; playlistId?: string };
+
+async function playlistImport(args: ImportArgs): Promise<ImportResult> {
   if (!inTauri) {
     const lines = (args.text ?? "Daft Punk - One More Time\nCalvin Harris - Summer (Radio Edit)\nInconnu - Rien").split("\n").filter(Boolean);
     const st: MatchInfo["status"][] = ["present", "other_version", "missing", "uncertain"];
     return {
-      service: args.url ? "deezer" : "text",
-      name: "Démo",
+      service: args.service ?? (args.url ? "deezer" : "text"),
+      name: args.service ? "Warm-up" : "Démo",
       reimport: false,
       addedSince: [],
       removedSince: [],
@@ -48,7 +50,7 @@ async function playlistImport(args: { url?: string; text?: string; path?: string
       }),
     };
   }
-  return invoke<ImportResult>("playlist_import", { url: args.url ?? null, text: args.text ?? null, path: args.path ?? null });
+  return invoke<ImportResult>("playlist_import", { url: args.url ?? null, text: args.text ?? null, path: args.path ?? null, service: args.service ?? null, playlistId: args.playlistId ?? null });
 }
 
 async function pickPlaylistFile(title: string): Promise<string | null> {
@@ -61,7 +63,7 @@ async function pickPlaylistFile(title: string): Promise<string | null> {
 type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
 
 /** Import de playlists externes (lot D1). */
-export function ImportPlaylistDialog({ initialUrl, onClose, onToast }: { initialUrl?: string; onClose: () => void; onToast: Toast }) {
+export function ImportPlaylistDialog({ initialUrl, initialAccount, onClose, onToast }: { initialUrl?: string; initialAccount?: { service: string; id: string }; onClose: () => void; onToast: Toast }) {
   const { t } = useTranslation();
   const [url, setUrl] = useState(initialUrl ?? "");
   const [text, setText] = useState("");
@@ -71,8 +73,33 @@ export function ImportPlaylistDialog({ initialUrl, onClose, onToast }: { initial
   const [fix, setFix] = useState<number | null>(null);
   const [fixSearch, setFixSearch] = useState("");
   const [fixFound, setFixFound] = useState<TrackRow[]>([]);
+  // Comptes de streaming liés : choisir une de ses playlists et l'importer.
+  const [accounts, setAccounts] = useState<LinkedAccount[] | null>(null);
+  const [accSel, setAccSel] = useState(initialAccount?.service ?? "");
+  const [accLists, setAccLists] = useState<TidalPlaylist[] | null>(null);
+  const [accBusy, setAccBusy] = useState(false);
 
-  const run = async (args: { url?: string; text?: string; path?: string }) => {
+  useEffect(() => {
+    void streamingAccounts()
+      .then((a) => {
+        setAccounts(a);
+        setAccSel((s) => s || a[0]?.service || "");
+      })
+      .catch(() => setAccounts([]));
+  }, []);
+  const showAccountLists = async () => {
+    if (!accSel) return;
+    setAccBusy(true);
+    try {
+      setAccLists(await streamingPlaylists(accSel));
+    } catch {
+      onToast(t("plImport.accountError"), undefined, "error");
+    } finally {
+      setAccBusy(false);
+    }
+  };
+
+  const run = async (args: ImportArgs) => {
     setBusy(true);
     try {
       setRes(await playlistImport(args));
@@ -83,7 +110,8 @@ export function ImportPlaylistDialog({ initialUrl, onClose, onToast }: { initial
     }
   };
   useEffect(() => {
-    if (initialUrl) void run({ url: initialUrl });
+    if (initialAccount) void run({ service: initialAccount.service, playlistId: initialAccount.id });
+    else if (initialUrl) void run({ url: initialUrl });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -129,6 +157,30 @@ export function ImportPlaylistDialog({ initialUrl, onClose, onToast }: { initial
   return (
     <Modal wide title={t("plImport.title")} onClose={onClose}>
       <div className="pl-import">
+        <div className="pl-accounts">
+          <strong className="small">{t("plImport.fromAccount")}</strong>
+          {accounts && accounts.length === 0 && <p className="small muted">{t("plImport.noAccount")}</p>}
+          {accounts && accounts.length > 0 && (
+            <div className="folder-actions">
+              <select className="text-input" value={accSel} onChange={(e) => { setAccSel(e.target.value); setAccLists(null); }} aria-label={t("plImport.fromAccount")}>
+                {accounts.map((a) => (
+                  <option key={a.service} value={a.service}>{a.name}{a.user ? ` (${a.user})` : ""}</option>
+                ))}
+              </select>
+              <button className="btn" disabled={accBusy || !accSel} onClick={() => void showAccountLists()}>{accBusy ? t("plImport.reading") : t("plImport.showPlaylists")}</button>
+            </div>
+          )}
+          {accLists && (accLists.length ? (
+            <ul className="pl-account-lists small">
+              {accLists.map((p) => (
+                <li key={p.id}>
+                  <span>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span></span>
+                  <button className="btn btn-small" disabled={busy} onClick={() => void run({ service: accSel, playlistId: p.id })}>{t("plImport.importThis")}</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="small muted">{t("plImport.noPlaylists")}</p>)}
+        </div>
         <div className="folder-actions">
           <input className="text-input" style={{ flex: 1 }} placeholder={t("plImport.urlPlaceholder")} value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && url.trim() && void run({ url })} aria-label={t("plImport.urlPlaceholder")} />
           <button className="btn btn-primary" disabled={busy || !url.trim()} onClick={() => void run({ url })}>{busy ? t("plImport.reading") : t("plImport.read")}</button>

@@ -36,4 +36,4 @@ Aujourd'hui, l'application vérifie au démarrage s'il existe une version plus r
 
 1. Créer la paire de clés : `npm run tauri signer generate -- -w ~/.tauri/noise.key` (garder la clé privée et son mot de passe en lieu sûr, jamais dans le dépôt).
 2. Ajouter les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-3. Activer le module `tauri-plugin-updater` avec la clé publique et l'adresse `https://github.com/underlightevent/app-player/releases/latest/download/latest.json` (tauri-action publie ce fichier quand la clé est présente).
+3. Activer le module `tauri-plugin-updater` avec la clé publique et l'adresse `https://github.com/underlightevent/DJ-Library-Manager/releases/latest/download/latest.json` (l'ancienne adresse « app-player » reste en second choix) (tauri-action publie ce fichier quand la clé est présente).

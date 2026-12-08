@@ -136,6 +136,21 @@ fn diagnostic_report(state: State<'_, AppState>) -> String {
     })
 }
 
+/// « Signaler un bug » : ouvre la messagerie de l'utilisateur avec un message prérempli
+/// vers l'adresse des bugs (rien n'est envoyé sans lui). Rend le lien utilisé.
+#[tauri::command]
+fn bug_report_open(app: tauri::AppHandle, subject: String, body: String) -> Result<String, AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = diagnostics::bug_mailto(&subject, &body);
+    app.opener().open_url(url.clone(), None::<&str>).map_err(|e| AppError::Io(std::io::Error::other(e.to_string())))?;
+    Ok(url)
+}
+
+#[tauri::command]
+fn bug_report_email() -> &'static str {
+    diagnostics::BUG_EMAIL
+}
+
 // ---------- Bibliothèque ----------
 
 #[tauri::command]
@@ -479,14 +494,24 @@ async fn studio_export(state: State<'_, AppState>, id: i64, path: String) -> Res
 
 // ---------- Import de playlists externes (lot D1) ----------
 
-/// Lien de playlist (Deezer, YouTube, Spotify, Apple Music), liste collée, ou fichier
-/// CSV / TXT / M3U.
+/// Lien de playlist (Deezer, YouTube, Spotify, Apple Music), liste collée, fichier
+/// CSV / TXT / M3U, ou playlist d'un compte de streaming lié (`service` + `playlist_id`).
 #[tauri::command]
-async fn playlist_import(state: State<'_, AppState>, url: Option<String>, text: Option<String>, path: Option<String>) -> Result<library::plimport::ImportResult, AppError> {
+async fn playlist_import(
+    state: State<'_, AppState>,
+    url: Option<String>,
+    text: Option<String>,
+    path: Option<String>,
+    service: Option<String>,
+    playlist_id: Option<String>,
+) -> Result<library::plimport::ImportResult, AppError> {
     let lib = state.library()?.clone();
     let online = state.online()?.clone();
     blocking(move || {
         let conn = db::open_worker(lib.db_path())?;
+        if let (Some(s), Some(id)) = (service.as_deref(), playlist_id.as_deref()) {
+            return library::plimport::from_account(&conn, &online.http, s, id);
+        }
         if let Some(u) = url.filter(|u| !u.trim().is_empty()) {
             return library::plimport::from_link(&conn, &online.http, &u);
         }
@@ -1628,7 +1653,7 @@ async fn convert_apply(state: State<'_, AppState>, ids: Vec<i64>, target: Option
 #[tauri::command]
 async fn open_release_page(app: tauri::AppHandle, url: String) -> Result<(), AppError> {
     use tauri_plugin_opener::OpenerExt;
-    if !url.starts_with("https://github.com/underlightevent/app-player/") {
+    if !update::allowed_page(&url) {
         return Err(AppError::InvalidSetting("adresse refusée".into()));
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| AppError::Io(std::io::Error::other(e.to_string())))
@@ -1897,6 +1922,55 @@ async fn account_playlists(state: State<'_, AppState>, service: String) -> Resul
     let lib = state.library()?.clone();
     let online = state.online()?.clone();
     blocking(move || watch::accounts::playlists(&online.http, &db::open_worker(lib.db_path())?, s)).await
+}
+
+/// Compte de streaming lié, pour choisir une playlist à importer.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LinkedAccount {
+    service: &'static str,
+    name: &'static str,
+    user: String,
+}
+
+/// Comptes de streaming liés (Spotify, Tidal, SoundCloud, YouTube).
+#[tauri::command]
+async fn streaming_accounts(state: State<'_, AppState>) -> Result<Vec<LinkedAccount>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let list = [
+            ("spotify", "Spotify", "spotify_refresh".to_string()),
+            ("tidal", "Tidal", watch::tidal::KEY_REFRESH.to_string()),
+            ("soundcloud", "SoundCloud", watch::accounts::key_refresh(&watch::accounts::SOUNDCLOUD)),
+            ("youtube", "YouTube", watch::accounts::key_refresh(&watch::accounts::YOUTUBE)),
+        ];
+        let mut out = Vec::new();
+        for (service, name, key) in list {
+            if online::key_get(&key).is_some() {
+                out.push(LinkedAccount { service, name, user: settings::get(&conn, &format!("{service}_user"))?.unwrap_or_default() });
+            }
+        }
+        Ok(out)
+    })
+    .await
+}
+
+/// Playlists d'un compte lié, sous une forme commune (identifiant, nom, nombre de morceaux).
+#[tauri::command]
+async fn streaming_playlists(state: State<'_, AppState>, service: String) -> Result<Vec<watch::accounts::Playlist>, AppError> {
+    let lib = state.library()?.clone();
+    let online = state.online()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        use watch::accounts::Playlist;
+        Ok(match service.as_str() {
+            "spotify" => watch::spotify::playlists(&online.http, &conn)?.into_iter().map(|p| Playlist { id: p.id, name: p.name, count: p.tracks as u32 }).collect(),
+            "tidal" => watch::tidal::playlists(&online.http, &conn)?.into_iter().map(|p| Playlist { id: p.id, name: p.name, count: p.count }).collect(),
+            other => watch::accounts::playlists(&online.http, &conn, account_service(other)?)?,
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -2608,6 +2682,8 @@ pub fn run() {
             set_setting,
             log_message,
             diagnostic_report,
+            bug_report_open,
+            bug_report_email,
             library_add_root,
             library_remove_root,
             library_roots,
@@ -2634,6 +2710,8 @@ pub fn run() {
             studio_transitions,
             studio_export,
             playlist_import,
+            streaming_accounts,
+            streaming_playlists,
             youtube_key_set,
             youtube_key_status,
             continuous_start,

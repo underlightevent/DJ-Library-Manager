@@ -10,8 +10,12 @@ use serde::Serialize;
 
 use crate::error::AppError;
 
-pub const RELEASES_API: &str = "https://api.github.com/repos/underlightevent/app-player/releases/latest";
-pub const RELEASES_PAGE: &str = "https://github.com/underlightevent/app-player/releases/latest";
+/// Dépôt du projet, renommé « DJ-Library-Manager » en décembre 2026 (ancien nom « app-player »,
+/// encore redirigé par GitHub et toujours accepté, D-923).
+pub const REPO: &str = "https://github.com/underlightevent/DJ-Library-Manager/";
+pub const OLD_REPO: &str = "https://github.com/underlightevent/app-player/";
+pub const RELEASES_API: &str = "https://api.github.com/repos/underlightevent/DJ-Library-Manager/releases/latest";
+pub const RELEASES_PAGE: &str = "https://github.com/underlightevent/DJ-Library-Manager/releases/latest";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -37,8 +41,16 @@ pub struct Installer {
     pub sha256: Option<String>,
 }
 
-/// Seules les adresses de téléchargement des versions publiées de l'application sont acceptées.
-pub const DOWNLOAD_PREFIX: &str = "https://github.com/underlightevent/app-player/releases/download/";
+/// Seules les adresses de téléchargement des versions publiées de l'application sont acceptées
+/// (nouveau et ancien nom du dépôt).
+pub fn allowed_download(url: &str) -> bool {
+    [REPO, OLD_REPO].iter().any(|r| url.starts_with(&format!("{r}releases/download/")))
+}
+
+/// Pages du projet que l'application peut ouvrir dans le navigateur.
+pub fn allowed_page(url: &str) -> bool {
+    url.starts_with(REPO) || url.starts_with(OLD_REPO)
+}
 
 /// L'installateur qui convient à cet ordinateur, parmi les fichiers d'une version publiée.
 pub fn pick_installer(assets: &serde_json::Value) -> Option<Installer> {
@@ -46,7 +58,7 @@ pub fn pick_installer(assets: &serde_json::Value) -> Option<Installer> {
     assets.as_array()?.iter().find_map(|a| {
         let name = a["name"].as_str()?;
         let url = a["browser_download_url"].as_str()?;
-        if !want(name) || !url.starts_with(DOWNLOAD_PREFIX) || name.contains(['/', '\\']) {
+        if !want(name) || !allowed_download(url) || name.contains(['/', '\\']) {
             return None;
         }
         Some(Installer {
@@ -76,7 +88,7 @@ fn agent(timeout: u64) -> ureq::Agent {
 pub fn download(inst: &Installer, task: &crate::tasks::TaskHandle) -> Result<std::path::PathBuf, AppError> {
     use sha2::{Digest, Sha256};
     use std::io::{Read, Write};
-    if !inst.url.starts_with(DOWNLOAD_PREFIX) || inst.name.contains(['/', '\\']) {
+    if !allowed_download(&inst.url) || inst.name.contains(['/', '\\']) {
         return Err(AppError::InvalidSetting("adresse refusée".into()));
     }
     let Some(expected) = inst.sha256.clone() else {
@@ -198,6 +210,11 @@ mod tests {
         } else {
             assert!(got.is_none());
         }
+        // Nouveau nom du dépôt : accepté aussi ; un autre dépôt du même compte : refusé.
+        assert!(allowed_download("https://github.com/underlightevent/DJ-Library-Manager/releases/download/v0.9.38/Noise_0.9.38_x64-setup.exe"));
+        assert!(!allowed_download("https://github.com/underlightevent/autre/releases/download/v1/x.exe"));
+        assert!(allowed_page("https://github.com/underlightevent/DJ-Library-Manager/releases/tag/v0.9.38"));
+        assert!(!allowed_page("https://github.com/underlightevent/DJ-Library-Manager-faux/releases"));
         // Adresse hors de l'application : jamais retenue.
         let only_bad = serde_json::json!([assets[2].clone()]);
         assert!(pick_installer(&only_bad).is_none());
@@ -210,7 +227,7 @@ mod tests {
     #[cfg(windows)]
     fn vrai_telechargement() {
         let mut resp = agent(30)
-            .get("https://api.github.com/repos/underlightevent/app-player/releases/tags/v0.9.28")
+            .get("https://api.github.com/repos/underlightevent/DJ-Library-Manager/releases/tags/v0.9.28")
             .header("User-Agent", "dj-library-manager-test")
             .call()
             .unwrap();

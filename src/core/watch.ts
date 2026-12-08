@@ -217,6 +217,26 @@ export async function accountPlaylists(service: AccountService): Promise<TidalPl
   return invoke<TidalPlaylist[]>("account_playlists", { service });
 }
 
+/** Compte de streaming lié (Spotify, Tidal, SoundCloud, YouTube). */
+export interface LinkedAccount {
+  service: string;
+  name: string;
+  user: string;
+}
+export async function streamingAccounts(): Promise<LinkedAccount[]> {
+  if (!inTauri) return [{ service: "tidal", name: "Tidal", user: "dj_exemple" }, { service: "youtube", name: "YouTube", user: "Chaîne exemple" }];
+  return invoke<LinkedAccount[]>("streaming_accounts");
+}
+/** Playlists d'un compte lié (forme commune). */
+export async function streamingPlaylists(service: string): Promise<TidalPlaylist[]> {
+  if (!inTauri) return [{ id: "1", name: "Warm-up", count: 12 }, { id: "2", name: "Peak time", count: 30 }];
+  return invoke<TidalPlaylist[]>("streaming_playlists", { service });
+}
+/** Ouvre la fenêtre d'import sur une playlist d'un compte lié (depuis les réglages). */
+export function openAccountImport(service: string, id: string) {
+  window.dispatchEvent(new CustomEvent("noise:import-account", { detail: { service, id } }));
+}
+
 export async function tidalStatus(): Promise<SpotifyStatus> {
   if (!inTauri) return { clientId: "", user: "", redirect: "http://127.0.0.1:43821/callback" };
   return invoke<SpotifyStatus>("tidal_status");

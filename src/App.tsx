@@ -37,6 +37,7 @@ import { Onboarding } from "./components/Onboarding";
 import { ReviewView, ManualSearchPanel } from "./components/ReviewView";
 import { BusyIndicator } from "./components/BusyIndicator";
 import { DjEditView, SilenceView, StructureView } from "./components/ToolViews";
+import { CamelotView } from "./components/CamelotView";
 import { InboxView } from "./components/InboxView";
 import { CropEditor } from "./components/CropEditor";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
@@ -53,6 +54,7 @@ import { NewsPanel, TipOfTheDay, Tour, markTourSeen, tourSeen } from "./componen
 import { TOURS } from "./core/help";
 import { studioOpen } from "./core/studio";
 import { ImportPlaylistDialog } from "./components/ImportPlaylistDialog";
+import { BugReportDialog, openBugReport } from "./components/BugReportDialog";
 import { appQuitConfirmed, continuousAdd, continuousStart, useContinuous } from "./core/continuous";
 import { SplitPanel, loadSplit, saveSplit, sourceOf, sourceQuery, type SplitState } from "./components/SplitPanel";
 import { LanguagesDialog } from "./components/LanguagesEdit";
@@ -600,6 +602,22 @@ export default function App() {
   const [contPrompt, setContPrompt] = useState<number | null>(null);
   // Import de playlists externes (lot D1) : null = fermé, "" = ouvert sans lien.
   const [importUrl, setImportUrl] = useState<string | null>(null);
+  const [importAccount, setImportAccount] = useState<{ service: string; id: string } | null>(null);
+  const [bugOpen, setBugOpen] = useState(false);
+  useEffect(() => {
+    const h = () => setBugOpen(true);
+    window.addEventListener("noise:bug-report", h);
+    return () => window.removeEventListener("noise:bug-report", h);
+  }, []);
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ service: string; id: string }>).detail;
+      setImportAccount(d);
+      setImportUrl("");
+    };
+    window.addEventListener("noise:import-account", h);
+    return () => window.removeEventListener("noise:import-account", h);
+  }, []);
   // Studio (lot E) : paire de morceaux à tester.
   const [studioPair, setStudioPair] = useState<[number, number] | null>(null);
   // « Ouvrir dans le Studio » depuis le panneau de détail (transition enregistrée).
@@ -762,6 +780,7 @@ export default function App() {
     },
     { id: "languages", label: t("actions.languages"), disabled: selection.size === 0, run: () => setLanguagesIds([...selection]) },
     { id: "import-playlist", label: t("actions.importPlaylist"), run: () => setImportUrl("") },
+    { id: "bug-report", label: t("bug.menu"), run: () => openBugReport() },
     { id: "tour", label: t("help.tour.again"), run: () => setTour(splitOn && view === "library" ? "split" : view) },
     { id: "continuous", label: t("actions.continuous"), disabled: lib.ids.length === 0 && selection.size === 0, run: () => void startContinuous() },
     {
@@ -1473,6 +1492,16 @@ export default function App() {
             <DjEditView selection={selectedIdList} onToast={toast.show} onCreated={(tid) => selectCreated([tid])} />
           ) : view === "silence" ? (
             <SilenceView selection={selectedIdList} player={player} onToast={toast.show} onOpenTrack={(id) => { setView("library"); selectCreated([id]); }} />
+          ) : view === "camelot" ? (
+            <CamelotView
+              selection={selectedIdList}
+              onPlay={(id) => void playTrack(id)}
+              onShowInLibrary={(keys) => {
+                setQuery({ ...emptyQuery, keys });
+                setView("library");
+              }}
+              onToast={toast.show}
+            />
           ) : view === "structure" ? (
             <StructureView selection={selectedIdList} player={player} onToast={toast.show} />
           ) : view === "remaster" ? (
@@ -1741,7 +1770,8 @@ export default function App() {
       )}
       {tipReady && settingsValues.tips_off !== "true" && <TipOfTheDay onNeverAgain={() => changeSetting("tips_off", "true")} />}
       <NewsPanel onTour={(id) => { const v = TOUR_VIEW[id]; if (v) setView(v as ViewId); setTimeout(() => setTour(id), 400); }} />
-      {importUrl != null && <ImportPlaylistDialog initialUrl={importUrl || undefined} onClose={() => setImportUrl(null)} onToast={toast.show} />}
+      {bugOpen && <BugReportDialog onClose={() => setBugOpen(false)} onToast={toast.show} />}
+      {importUrl != null && <ImportPlaylistDialog initialUrl={importUrl || undefined} initialAccount={importAccount ?? undefined} onClose={() => { setImportUrl(null); setImportAccount(null); }} onToast={toast.show} />}
       {contPrompt != null && (
         <Modal title={t("continuous.activeTitle")} onClose={() => setContPrompt(null)}>
           <p>{t("continuous.activeText")}</p>

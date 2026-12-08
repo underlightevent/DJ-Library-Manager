@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardCopy, ExternalLink, Link2, Plus, Star, Unlink } from "lucide-react";
 import { isCoreError } from "../core/api";
-import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, tidalConnect, tidalDisconnect, tidalPlaylists, tidalStatus, watchOpenUrl, accountConnect, accountDisconnect, accountPlaylists, accountSetSecret, accountStatus, type AccountService, type AccountStatus, type SpotifyStatus, type TidalPlaylist } from "../core/watch";
+import { DEFAULT_LABELS, OPEN_PLATFORMS, readList, spotifyConnect, spotifyDisconnect, spotifyStatus, tidalConnect, tidalDisconnect, tidalPlaylists, tidalStatus, watchOpenUrl, accountConnect, accountDisconnect, accountPlaylists, accountSetSecret, accountStatus, openAccountImport, type AccountService, type AccountStatus, type SpotifyStatus, type TidalPlaylist } from "../core/watch";
 
 interface Props {
   values: Record<string, string>;
@@ -272,7 +272,7 @@ function TidalAccount({ onSettingChange, onToast, copy, errorText }: {
       {status?.user ? (
         <>
           <div className="folder-actions">
-            <span>{t("watch.settings.linkedAs", { user: status.user })}</span>
+            <span>{t("watch.accounts.linkedAs", { service: "Tidal", user: status.user })}</span>
             <button className="btn btn-small" onClick={() => void showLists()}>{t("watch.tidal.playlists")}</button>
             <button className="btn btn-small" onClick={() => void disconnect()}>
               <Unlink size={14} aria-hidden /> {t("watch.settings.disconnect")}
@@ -280,7 +280,7 @@ function TidalAccount({ onSettingChange, onToast, copy, errorText }: {
           </div>
           {lists && (lists.length ? (
             <ul className="small">
-              {lists.map((p) => <li key={p.id}>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span></li>)}
+              {lists.map((p) => <li key={p.id}>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span> <button className="link-btn small" onClick={() => openAccountImport("tidal", p.id)}>{t("plImport.importThis")}</button></li>)}
             </ul>
           ) : <p className="muted small">{t("watch.tidal.noPlaylists")}</p>)}
         </>
@@ -306,7 +306,7 @@ function TidalAccount({ onSettingChange, onToast, copy, errorText }: {
             <input
               className="text-input"
               value={clientId}
-              placeholder={t("watch.settings.clientId")}
+              placeholder={t("watch.tidal.clientId")}
               aria-label={t("watch.tidal.clientId")}
               spellCheck={false}
               onChange={(e) => {
@@ -399,7 +399,7 @@ function DevAccount({ service, dashboard, onSettingChange, onToast, copy, errorT
       {status?.user ? (
         <>
           <div className="folder-actions">
-            <span>{t("watch.settings.linkedAs", { user: status.user })}</span>
+            <span>{g("linkedAs", { service: k("name"), user: status.user })}</span>
             <button className="btn btn-small" onClick={() => void showLists()}>{g("playlists")}</button>
             <button className="btn btn-small" onClick={() => void disconnect()}>
               <Unlink size={14} aria-hidden /> {t("watch.settings.disconnect")}
@@ -407,7 +407,7 @@ function DevAccount({ service, dashboard, onSettingChange, onToast, copy, errorT
           </div>
           {lists && (lists.length ? (
             <ul className="small">
-              {lists.map((p) => <li key={p.id}>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span></li>)}
+              {lists.map((p) => <li key={p.id}>{p.name} <span className="muted">· {t("playlists.count", { count: p.count })}</span> <button className="link-btn small" onClick={() => openAccountImport(service, p.id)}>{t("plImport.importThis")}</button></li>)}
             </ul>
           ) : <p className="muted small">{g("noPlaylists")}</p>)}
         </>
@@ -432,7 +432,7 @@ function DevAccount({ service, dashboard, onSettingChange, onToast, copy, errorT
             <input
               className="text-input"
               value={clientId}
-              placeholder={t("watch.settings.clientId")}
+              placeholder={g("clientId", { service: k("name") })}
               aria-label={g("clientId", { service: k("name") })}
               spellCheck={false}
               onChange={(e) => {

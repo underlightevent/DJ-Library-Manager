@@ -41,7 +41,8 @@
     "djedit": "DJ Edit",
     "silence": "Suppression du silence",
     "structure": "Structure",
-    "playlistDrop": "Cliquez pour ouvrir, ou déposez des morceaux ici pour les ajouter."
+    "playlistDrop": "Cliquez pour ouvrir, ou déposez des morceaux ici pour les ajouter.",
+    "camelot": "Roue de Camelot"
   },
   "topbar": {
     "searchPlaceholder": "Rechercher dans la bibliothèque",
@@ -1453,7 +1454,7 @@
     },
     "tidal": {
       "title": "Compte Tidal",
-      "hint": "Facultatif. Lier votre compte Tidal permet de voir vos playlists Tidal dans l'application (d'autres usages suivront). Votre mot de passe n'est jamais tapé ici : la connexion se fait sur le site de Tidal, et l'accès est rangé dans le trousseau de Windows.",
+      "hint": "Facultatif. Lier votre compte Tidal permet de voir vos playlists Tidal dans l'application et d'importer leurs morceaux (lecture seule, bouton « Importer »). Votre mot de passe n'est jamais tapé ici : la connexion se fait sur le site de Tidal, et l'accès est rangé dans le trousseau de Windows.",
       "step1": "Connectez-vous sur le site des développeurs Tidal et créez une application (gratuit) :",
       "step3": "Cochez les accès « user.read », « playlists.read » et « collection.read ».",
       "step4": "Copiez l'identifiant client (Client ID) de l'application et collez-le ci-dessous, puis cliquez « Lier mon compte Tidal ».",
@@ -1482,7 +1483,7 @@
       "soundcloud": {
         "name": "SoundCloud",
         "title": "Compte SoundCloud",
-        "hint": "Facultatif, demande un abonnement SoundCloud Artist Pro (payant), seul moyen chez SoundCloud d'obtenir un accès développeur. Lier votre compte permet de voir vos playlists SoundCloud dans l'application (d'autres usages suivront). Votre mot de passe n'est jamais tapé ici.",
+        "hint": "Facultatif, demande un abonnement SoundCloud Artist Pro (payant), seul moyen chez SoundCloud d'obtenir un accès développeur. Lier votre compte permet de voir vos playlists SoundCloud dans l'application et d'importer leurs morceaux (lecture seule, bouton « Importer »). Votre mot de passe n'est jamais tapé ici.",
         "step1": "Avec votre compte Artist Pro, ouvrez la page de vos applications SoundCloud et créez une application :",
         "step2": "Comme adresse de retour (Redirect URI), indiquez exactement :",
         "step3": "Copiez l'identifiant client (Client ID) et le secret client (Client Secret) ci-dessous, puis cliquez « Lier mon compte SoundCloud »."
@@ -1490,11 +1491,12 @@
       "youtube": {
         "name": "YouTube",
         "title": "Compte YouTube (et YouTube Music)",
-        "hint": "Facultatif et gratuit (compte Google). Les playlists de YouTube Music sont celles de votre compte YouTube. Lier votre compte permet de les voir dans l'application (lecture seule ; d'autres usages suivront). Votre mot de passe n'est jamais tapé ici.",
+        "hint": "Facultatif et gratuit (compte Google). Les playlists de YouTube Music sont celles de votre compte YouTube. Lier votre compte permet de les voir dans l'application et d'importer leurs morceaux (lecture seule, bouton « Importer »). Votre mot de passe n'est jamais tapé ici.",
         "step1": "Dans la console Google Cloud, créez un projet, activez « YouTube Data API v3 », puis créez des identifiants « ID client OAuth » de type « Application de bureau » :",
         "step2": "Rien à déclarer pour l'adresse de retour (Google accepte celle de l'application pour ce type) ; pour information :",
         "step3": "Copiez l'ID client (et le code secret du client si Google l'affiche) ci-dessous. Tant que votre projet est « en test », ajoutez votre adresse Google dans « Utilisateurs test », puis cliquez « Lier mon compte YouTube »."
-      }
+      },
+      "linkedAs": "Lié au compte {{service}} « {{user}} »."
     }
   },
   "sets": {
@@ -3078,8 +3080,9 @@
         "latin": "Écrit en lettres latines les noms en cyrillique, grec, arabe, hébreu, coréen, japonais ou chinois des morceaux choisis (MusicBrainz d'abord, sinon sur l'ordinateur), pour les retrouver en tapant au clavier.",
         "languages": "Ajoute, retire ou remplace les langues des morceaux choisis.",
         "continuous": "Lit la sélection (ou toute la liste affichée) sans interruption, avec un fondu entre chaque morceau.",
-        "import-playlist": "Lit une playlist Deezer, YouTube, Spotify ou Apple Music (ou une liste collée, un fichier CSV / M3U) et indique ce qui est déjà dans la bibliothèque.",
-        "tour": "Relance la visite guidée de l'écran affiché."
+        "import-playlist": "Lit une playlist de vos comptes liés (Spotify, Tidal, SoundCloud, YouTube), un lien Deezer, YouTube, Spotify ou Apple Music, une liste collée ou un fichier CSV / M3U, et indique ce qui est déjà dans la bibliothèque.",
+        "tour": "Relance la visite guidée de l'écran affiché.",
+        "bug-report": "Ouvre un formulaire pour décrire un problème ; votre messagerie s'ouvre avec un message prêt pour le créateur de l'application."
       },
       "split": {
         "toggle": "Affiche un second panneau à côté de la bibliothèque, avec sa propre source (playlist, set, dossier, Inbox…), ses filtres et son tri.",
@@ -3399,7 +3402,7 @@
   },
   "plImport": {
     "title": "Importer une playlist",
-    "intro": "Collez le lien d'une playlist Deezer, YouTube, Spotify ou Apple Music, ou une liste « Artiste - Titre » (une ligne par morceau), ou choisissez un fichier CSV, TXT ou M3U. Seul le lien part sur internet.",
+    "intro": "Choisissez une playlist de vos comptes liés, collez le lien d'une playlist Deezer, YouTube, Spotify ou Apple Music, une liste « Artiste - Titre » (une ligne par morceau), ou choisissez un fichier CSV, TXT ou M3U. Chaque morceau est recherché dans votre bibliothèque ; rien n'est modifié chez le service.",
     "urlPlaceholder": "Lien de la playlist (Deezer, YouTube, Spotify, Apple Music)",
     "read": "Lire",
     "reading": "Lecture…",
@@ -3435,8 +3438,15 @@
       "spotify_forbidden": "Spotify ne permet de lire que les playlists dont vous êtes propriétaire ou collaborateur (règle de février 2026 pour les applications personnelles ; compte Premium nécessaire). Deux solutions : le client vous ajoute comme collaborateur de sa playlist, ou vous copiez sa playlist dans votre compte (« Ajouter à une autre playlist »), puis collez le lien de la copie.",
       "apple_no_token": "Apple Music exige un jeton réservé aux membres payants du programme développeur Apple : ce module est désactivé. Dans l'app Musique, sélectionnez les morceaux de la playlist, copiez-les (Ctrl+C / Cmd+C) et collez la liste ci-dessous, ou exportez la playlist (Fichier › Bibliothèque › Exporter la playlist…, format texte ou M3U).",
       "offline": "Pas de connexion internet : collez une liste ou importez un fichier.",
-      "not_found": "Playlist introuvable (supprimée ou privée)."
-    }
+      "not_found": "Playlist introuvable (supprimée ou privée).",
+      "account_not_linked": "Le compte a été délié ou son accès a expiré : liez-le de nouveau dans Réglages › Sorties."
+    },
+    "fromAccount": "Depuis mes comptes de streaming",
+    "noAccount": "Aucun compte lié. Liez Spotify, Tidal, SoundCloud ou YouTube dans Réglages › Sorties pour choisir directement vos playlists ici.",
+    "showPlaylists": "Voir mes playlists",
+    "importThis": "Importer",
+    "noPlaylists": "Aucune playlist sur ce compte.",
+    "accountError": "Les playlists du compte n'ont pas pu être lues."
   },
   "setlist": {
     "title": "Nouvelle set list",
@@ -3801,5 +3811,58 @@
     "tempoHint": "Pour les morceaux dont le tempo varie (enregistrements live, accélérations) : à partir de l'endroit indiqué, la grille passe au nouveau BPM. Chaque changement est calé sur le temps le plus proche et envoyé à Rekordbox avec l'export XML.",
     "newBpm": "Nouveau BPM",
     "addTempo": "Ajouter un changement de tempo (au curseur)"
+  },
+  "bug": {
+    "menu": "Signaler un bug…",
+    "title": "Signaler un bug",
+    "intro": "Décrivez le problème : votre messagerie s'ouvrira avec un message prêt pour {{email}}. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer » dans votre messagerie.",
+    "whatLabel": "Que s'est-il passé ?",
+    "whatPlaceholder": "Exemple : l'application se ferme quand je clique sur « Analyser » dans À valider.",
+    "stepsLabel": "Que faisiez-vous juste avant ? (facultatif)",
+    "stepsPlaceholder": "Exemple : j'avais sélectionné 30 morceaux WAV dans la bibliothèque.",
+    "withDiag": "Joindre le diagnostic (version, système, dernières lignes du journal)",
+    "privacy": "Le diagnostic peut contenir des noms de dossiers et de fichiers de votre ordinateur. Relisez le message avant de l'envoyer ; aucun fichier audio n'est joint.",
+    "copy": "Copier le rapport complet",
+    "send": "Ouvrir ma messagerie",
+    "webmail": "Vous écrivez depuis Gmail ou un site web ? Cliquez « Copier le rapport complet » et collez-le dans un message à {{email}}.",
+    "copied": "Rapport copié : collez-le dans un message.",
+    "opened": "Votre messagerie s'est ouverte : relisez puis envoyez. Le diagnostic est raccourci dans le message ; « Copier le rapport complet » donne la version entière.",
+    "noMailApp": "Aucune messagerie ne s'est ouverte. Utilisez « Copier le rapport complet » et envoyez-le depuis votre messagerie habituelle.",
+    "defaultSubject": "Signalement de bug",
+    "diagLabel": "Diagnostic :",
+    "to": "À : {{email}}",
+    "subject": "Objet :"
+  },
+  "camelot": {
+    "intro": "Cliquez une tonalité : la roue montre celles qui s'enchaînent harmonieusement avec elle, et la liste en dessous donne les titres de votre bibliothèque dans cette tonalité. Chaque case indique le code Camelot, la notation anglaise et la notation française.",
+    "ringsHint": "Extérieur : majeures (B) · intérieur : mineures (A)",
+    "pick": "Choisissez une tonalité",
+    "empty": "Choisissez une tonalité sur la roue pour voir les gammes compatibles et vos titres.",
+    "fromSelection": "Tonalité du morceau sélectionné ({{key}})",
+    "tracks_one": "{{count}} titre",
+    "tracks_other": "{{count}} titres",
+    "showBold": "Montrer aussi les enchaînements audacieux (montée d'énergie)",
+    "goTo": "Choisir cette tonalité",
+    "rel": {
+      "same": "même tonalité : enchaînement parfait",
+      "up": "un cran au-dessus : monte doucement l'énergie",
+      "down": "un cran en dessous : redescend doucement l'énergie",
+      "relative": "relative (majeure ↔ mineure) : même couleur, ambiance plus gaie ou plus sombre",
+      "boost": "deux crans au-dessus : forte montée d'énergie (à utiliser avec soin)",
+      "semitone": "un demi-ton au-dessus : effet « montée » (à utiliser avec soin)",
+      "diagonal": "diagonale : change d'ambiance et d'énergie à la fois (à utiliser avec soin)"
+    },
+    "listLabel": "Titres affichés",
+    "listKey": "Titres en {{key}}",
+    "listCompatible": "Titres compatibles",
+    "openLibrary": "Ouvrir dans la bibliothèque",
+    "loading": "Recherche des titres…",
+    "none": "Aucun titre de la bibliothèque dans cette tonalité (les tonalités viennent des tags ou de l'analyse).",
+    "limited": "{{shown}} premiers titres sur {{total}} : « Ouvrir dans la bibliothèque » les montre tous.",
+    "colTrack": "Titre",
+    "colKey": "Tonalité",
+    "colGenre": "Genre",
+    "play": "Écouter",
+    "error": "Les titres n'ont pas pu être lus."
   }
 }

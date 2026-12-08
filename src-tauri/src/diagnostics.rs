@@ -15,6 +15,30 @@ pub struct Inputs<'a> {
 
 const LOG_LINES: usize = 200;
 
+/// Adresse qui reçoit les signalements de bug (choisie par le créateur, D-925).
+pub const BUG_EMAIL: &str = "contact@underlightevent.com";
+/// Longueur maximale du texte mis dans le lien « mailto: » : au-delà, certains logiciels de
+/// messagerie (et Windows) coupent ou refusent le lien. Le rapport complet se copie à part.
+const MAILTO_BODY_MAX: usize = 1500;
+
+/// Lien « mailto: » vers l'adresse des bugs, avec objet et message préremplis (raccourcis
+/// si besoin, en coupant entre deux caractères). Rien n'est envoyé : la messagerie de
+/// l'utilisateur s'ouvre et c'est lui qui envoie.
+pub fn bug_mailto(subject: &str, body: &str) -> String {
+    use crate::online::http::encode;
+    let cut = |s: &str, max: usize| -> String {
+        if s.chars().count() <= max {
+            return s.to_string();
+        }
+        let mut t: String = s.chars().take(max).collect();
+        t.push_str("\n[…] (texte raccourci : collez le rapport complet copié)");
+        t
+    };
+    let subject = cut(subject.trim(), 120);
+    let body = cut(&body.replace("\r\n", "\n").replace('\n', "\r\n"), MAILTO_BODY_MAX);
+    format!("mailto:{BUG_EMAIL}?subject={}&body={}", encode(&subject), encode(&body))
+}
+
 pub fn report(i: &Inputs) -> String {
     let mut out = String::new();
     out.push_str("=== Rapport de diagnostic Noise ===\n");
@@ -66,6 +90,16 @@ mod tests {
         assert!(text.contains("Version : 9.9.9"));
         assert!(text.contains("ligne 499"));
         assert!(!text.contains("ligne 299\n"));
+    }
+
+    #[test]
+    fn lien_de_signalement() {
+        let u = bug_mailto("Bug : lecture", "Ligne 1\nLigne 2 & suite");
+        assert!(u.starts_with("mailto:contact@underlightevent.com?subject=Bug%20%3A%20lecture&body="));
+        assert!(u.contains("Ligne%201%0D%0ALigne%202%20%26%20suite"), "retours à la ligne et & encodés");
+        let long = bug_mailto("x", &"é".repeat(5000));
+        assert!(long.len() < 1500 * 6 + 400, "message raccourci");
+        assert!(long.contains("raccourci"));
     }
 
     #[test]

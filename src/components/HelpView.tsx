@@ -9,6 +9,7 @@ import guide from "../../docs/GUIDE_UTILISATEUR.md?raw";
 import logo from "../assets/logo.png";
 import { getVersion } from "@tauri-apps/api/app";
 import { inTauri } from "../core/api";
+import { openBugReport } from "./BugReportDialog";
 
 /** Une rubrique de la notice (titre de niveau 2 et son texte). */
 interface Section {
@@ -231,6 +232,8 @@ export function HelpView({ anchor }: { anchor?: string | null } = {}) {
           {version && <> · {t("app.version", { version })}</>}
           <br />
           {t("app.copyright")}
+          <br />
+          <button className="link-btn small" onClick={openBugReport}>{t("bug.menu")}</button>
         </p>
         <h1><BookOpen size={20} aria-hidden /> {t("help.title")}</h1>
         <div className="help-search">

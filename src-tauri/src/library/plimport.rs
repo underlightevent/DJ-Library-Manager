@@ -154,21 +154,28 @@ fn youtube(http: &Http, id: &str, key: &str) -> Result<(String, Vec<Line>), NetE
             u.push_str(&format!("&pageToken={}", encode(t)));
         }
         let page = http.get_json("youtube", &u, &[], false)?;
-        for it in page.get("items").and_then(|d| d.as_array()).cloned().unwrap_or_default() {
-            let title = it.pointer("/snippet/title").and_then(|x| x.as_str()).unwrap_or("");
-            if title == "Deleted video" || title == "Private video" {
-                continue;
-            }
-            let channel = it.pointer("/snippet/videoOwnerChannelTitle").and_then(|x| x.as_str()).unwrap_or("");
-            let (artists, t, version) = clean_video_title(title, channel);
-            lines.push(Line { raw: title.to_string(), title: t, artists, version, ..Default::default() });
-        }
+        lines.extend(youtube_item_lines(&page));
         token = page.get("nextPageToken").and_then(|t| t.as_str()).map(String::from);
         if token.is_none() {
             break;
         }
     }
     Ok((name, lines))
+}
+
+/// Morceaux d'une page `playlistItems` de YouTube (vidéos supprimées ou privées ignorées).
+pub fn youtube_item_lines(page: &serde_json::Value) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for it in page.get("items").and_then(|d| d.as_array()).cloned().unwrap_or_default() {
+        let title = it.pointer("/snippet/title").and_then(|x| x.as_str()).unwrap_or("");
+        if title.is_empty() || title == "Deleted video" || title == "Private video" {
+            continue;
+        }
+        let channel = it.pointer("/snippet/videoOwnerChannelTitle").and_then(|x| x.as_str()).unwrap_or("");
+        let (artists, t, version) = clean_video_title(title, channel);
+        lines.push(Line { raw: title.to_string(), title: t, artists, version, ..Default::default() });
+    }
+    lines
 }
 
 // ---------- Texte, CSV, M3U ----------
@@ -304,6 +311,13 @@ pub fn from_link(conn: &Connection, http: &Http, url: &str) -> Result<ImportResu
     let fetched = match &link {
         Link::Deezer(id) => deezer(http, id).map(|x| ("deezer", x)),
         Link::YouTube(id) => match crate::online::key_get("youtube_api_key") {
+            // Sans clé, le compte YouTube lié (s'il y en a un) lit la playlist.
+            None if crate::online::key_get(&crate::watch::accounts::key_refresh(&crate::watch::accounts::YOUTUBE)).is_some() => {
+                return from_account(conn, http, "youtube", id).map(|mut r| {
+                    r.service = "youtube".into();
+                    r
+                });
+            }
             None => return hint("youtube_no_key", "youtube"),
             Some(k) => youtube(http, id, &k).map(|x| ("youtube", x)),
         },
@@ -325,6 +339,29 @@ pub fn from_link(conn: &Connection, http: &Http, url: &str) -> Result<ImportResu
         Err(NetError::NotFound) => hint("not_found", ""),
         Err(NetError::Rejected { status: 403, .. }) => hint("youtube_quota", "youtube"),
         Err(e) => Err(e.into()),
+    }
+}
+
+/// Playlist d'un compte de streaming lié (Spotify, Tidal, SoundCloud, YouTube), choisie dans la
+/// liste de ses playlists. Rien n'est modifié chez le service : lecture seule.
+pub fn from_account(conn: &Connection, http: &Http, service: &str, id: &str) -> Result<ImportResult, AppError> {
+    let hint = |h: &str| Ok(ImportResult { service: service.into(), hint: Some(h.into()), ..Default::default() });
+    let got = match service {
+        "spotify" => crate::watch::spotify::playlist_lines(http, conn, id),
+        "tidal" => crate::watch::tidal::playlist_lines(http, conn, id),
+        other => match crate::watch::accounts::service(other) {
+            Some(s) => crate::watch::accounts::playlist_lines(http, conn, s, id),
+            None => return hint("unknown_link"),
+        },
+    };
+    match got {
+        Ok((name, lines)) => finish(conn, service, &format!("account:{service}:{id}"), name, lines),
+        Err(AppError::NotLinked(_)) => hint("account_not_linked"),
+        Err(e) if service == "spotify" => {
+            log::warn!("Import Spotify : {e}");
+            hint("spotify_forbidden")
+        }
+        Err(e) => Err(e),
     }
 }
 

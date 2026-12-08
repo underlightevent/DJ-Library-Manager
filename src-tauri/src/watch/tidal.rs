@@ -7,8 +7,8 @@
 //! dans l'application. Le jeton de renouvellement est rangé dans le trousseau du système ;
 //! le jeton d'accès reste en mémoire.
 //!
-//! Première étape (0.9.37) : lier et délier le compte, voir ses playlists. Les autres usages
-//! (import de playlists, liste d'envies) viendront ensuite (docs/IDEES.md).
+//! 0.9.37 : lier et délier le compte, voir ses playlists. 0.9.39 : importer une playlist
+//! (lecture seule). La liste d'envies viendra ensuite (docs/IDEES.md).
 
 use std::net::TcpListener;
 use std::sync::Mutex;
@@ -167,6 +167,116 @@ pub fn parse_playlists(v: &Value) -> Vec<Playlist> {
         .unwrap_or_default()
 }
 
+/// Pays du compte (les morceaux disponibles en dépendent) ; « US » à défaut.
+fn country(http: &Http, token: &str) -> String {
+    get(http, token, &format!("{API}/users/me"))
+        .ok()
+        .and_then(|me| me.pointer("/data/attributes/country").and_then(|c| c.as_str()).map(String::from))
+        .filter(|c| c.len() == 2)
+        .unwrap_or_else(|| "US".into())
+}
+
+/// Morceaux d'une playlist du compte (import, lecture seule). Rend son nom et ses lignes.
+pub fn playlist_lines(http: &Http, conn: &Connection, id: &str) -> Result<(String, Vec<crate::library::plimport::Line>), AppError> {
+    let token = access_token(http, conn)?;
+    let cc = country(http, &token);
+    let head = get(http, &token, &format!("{API}/playlists/{}?countryCode={cc}", encode(id)))?;
+    let name = head.pointer("/data/attributes/name").and_then(|n| n.as_str()).unwrap_or("Tidal").to_string();
+    let mut tracks: Vec<(String, crate::library::plimport::Line)> = Vec::new();
+    let mut url = Some(format!("{API}/playlists/{}/relationships/items?countryCode={cc}&include=items", encode(id)));
+    for _ in 0..200 {
+        let Some(u) = url.take() else { break };
+        let page = get(http, &token, &u)?;
+        let (t, next) = parse_items(&page);
+        tracks.extend(t);
+        url = next;
+    }
+    // Noms des artistes, par lots de 20 morceaux ; sans eux, le titre, l'ISRC et la durée
+    // suffisent souvent à retrouver le morceau.
+    for chunk in tracks.chunks_mut(20) {
+        let ids: Vec<&str> = chunk.iter().map(|(i, _)| i.as_str()).collect();
+        let u = format!("{API}/tracks?countryCode={cc}&include=artists&filter%5Bid%5D={}", encode(&ids.join(",")));
+        if let Ok(v) = get(http, &token, &u) {
+            let names = parse_artists(&v);
+            for (tid, line) in chunk.iter_mut() {
+                if let Some(a) = names.get(tid.as_str()) {
+                    line.artists = a.clone();
+                    line.raw = format!("{} - {}", a.join(", "), line.raw);
+                }
+            }
+        }
+    }
+    Ok((name, tracks.into_iter().map(|(_, l)| l).collect()))
+}
+
+/// Durée ISO 8601 (« PT4M5S », « PT1H2M ») en millisecondes.
+pub fn iso_duration_ms(s: &str) -> Option<i64> {
+    let rest = s.strip_prefix("PT")?;
+    let (mut total, mut num) = (0f64, String::new());
+    for ch in rest.chars() {
+        match ch {
+            '0'..='9' | '.' => num.push(ch),
+            'H' | 'M' | 'S' => {
+                let n: f64 = num.parse().ok()?;
+                num.clear();
+                total += n * match ch { 'H' => 3600.0, 'M' => 60.0, _ => 1.0 };
+            }
+            _ => return None,
+        }
+    }
+    Some((total * 1000.0).round() as i64)
+}
+
+/// Une page d'éléments de playlist (format JSON:API) : morceaux (identifiant, ligne) et page suivante.
+pub fn parse_items(v: &Value) -> (Vec<(String, crate::library::plimport::Line)>, Option<String>) {
+    let order: Vec<String> = v.get("data").and_then(|d| d.as_array()).map(|a| a.iter().filter(|x| x.get("type").and_then(|t| t.as_str()) == Some("tracks")).filter_map(|x| x.get("id")?.as_str().map(String::from)).collect()).unwrap_or_default();
+    let included = v.get("included").and_then(|d| d.as_array()).cloned().unwrap_or_default();
+    let out = order
+        .into_iter()
+        .filter_map(|id| {
+            let t = included.iter().find(|x| x.get("type").and_then(|t| t.as_str()) == Some("tracks") && x.get("id").and_then(|i| i.as_str()) == Some(id.as_str()))?;
+            let a = t.get("attributes")?;
+            let title = a.get("title").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            if title.is_empty() {
+                return None;
+            }
+            let version = a.get("version").and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(String::from);
+            let raw = match &version { Some(v) => format!("{title} ({v})"), None => title.clone() };
+            Some((
+                id,
+                crate::library::plimport::Line {
+                    raw,
+                    title,
+                    artists: Vec::new(),
+                    version,
+                    isrc: a.get("isrc").and_then(|x| x.as_str()).map(String::from),
+                    duration_ms: a.get("duration").and_then(|d| d.as_str()).and_then(iso_duration_ms),
+                },
+            ))
+        })
+        .collect();
+    let next = v.pointer("/links/next").and_then(|n| n.as_str()).map(|n| if n.starts_with('/') { format!("{API}{n}") } else { n.to_string() }).filter(|n| n.starts_with(API));
+    (out, next)
+}
+
+/// Noms des artistes de chaque morceau d'une réponse `/tracks?include=artists`.
+pub fn parse_artists(v: &Value) -> std::collections::HashMap<String, Vec<String>> {
+    let included = v.get("included").and_then(|d| d.as_array()).cloned().unwrap_or_default();
+    let name_of = |id: &str| included.iter().find(|x| x.get("type").and_then(|t| t.as_str()) == Some("artists") && x.get("id").and_then(|i| i.as_str()) == Some(id)).and_then(|x| x.pointer("/attributes/name")?.as_str().map(String::from));
+    v.get("data")
+        .and_then(|d| d.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|t| {
+                    let id = t.get("id")?.as_str()?.to_string();
+                    let names: Vec<String> = t.pointer("/relationships/artists/data")?.as_array()?.iter().filter_map(|r| name_of(r.get("id")?.as_str()?)).collect();
+                    (!names.is_empty()).then_some((id, names))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +294,27 @@ mod tests {
         let pl: Value = serde_json::from_str(r#"{"data":[{"id":"p1","type":"playlists","attributes":{"name":"Warm-up","numberOfItems":12}}]}"#).unwrap();
         let p = parse_playlists(&pl);
         assert_eq!((p[0].id.as_str(), p[0].name.as_str(), p[0].count), ("p1", "Warm-up", 12));
+
+        assert_eq!(iso_duration_ms("PT4M5S"), Some(245_000));
+        assert_eq!(iso_duration_ms("PT1H2M"), Some(3_720_000));
+        assert_eq!(iso_duration_ms("PT3M20.5S"), Some(200_500));
+        assert_eq!(iso_duration_ms("4:05"), None);
+        let items: Value = serde_json::from_str(r#"{
+            "data":[{"id":"11","type":"tracks"},{"id":"v1","type":"videos"},{"id":"22","type":"tracks"}],
+            "included":[
+                {"id":"22","type":"tracks","attributes":{"title":"Summer","version":"Extended Mix","isrc":"GBARL1400311","duration":"PT6M45S"}},
+                {"id":"11","type":"tracks","attributes":{"title":"Grey","duration":"PT4M"}}
+            ],
+            "links":{"next":"/playlists/p1/relationships/items?page%5Bcursor%5D=abc"}}"#).unwrap();
+        let (t, next) = parse_items(&items);
+        assert_eq!(t.iter().map(|(i, _)| i.as_str()).collect::<Vec<_>>(), ["11", "22"], "ordre de la playlist, vidéos ignorées");
+        assert_eq!((t[1].1.version.as_deref(), t[1].1.isrc.as_deref(), t[1].1.duration_ms), (Some("Extended Mix"), Some("GBARL1400311"), Some(405_000)));
+        assert_eq!(next.as_deref(), Some("https://openapi.tidal.com/v2/playlists/p1/relationships/items?page%5Bcursor%5D=abc"));
+        let piege: Value = serde_json::from_str(r#"{"data":[],"links":{"next":"https://exemple.com/x"}}"#).unwrap();
+        assert!(parse_items(&piege).1.is_none());
+        let ar: Value = serde_json::from_str(r#"{
+            "data":[{"id":"22","type":"tracks","relationships":{"artists":{"data":[{"id":"a1","type":"artists"},{"id":"a2","type":"artists"}]}}}],
+            "included":[{"id":"a1","type":"artists","attributes":{"name":"Calvin Harris"}},{"id":"a2","type":"artists","attributes":{"name":"Invité"}}]}"#).unwrap();
+        assert_eq!(parse_artists(&ar)["22"], ["Calvin Harris", "Invité"]);
     }
 }

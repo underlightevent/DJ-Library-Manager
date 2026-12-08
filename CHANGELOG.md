@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.9.39 — Roue de Camelot, import des playlists des comptes de streaming, signalement de bug (à valider)
+
+- **Nouvel outil « Roue de Camelot »** (barre de gauche, sous Sets) : les 24 tonalités avec code Camelot, notation anglaise et notation française, et le nombre de titres de votre bibliothèque dans chacune. Cliquez une tonalité : les tonalités compatibles s'allument (même tonalité, un cran au-dessus ou en dessous, relative majeure/mineure ; en option les enchaînements audacieux : +2, demi-ton, diagonale), chacune expliquée en une phrase. En dessous, la liste des titres de cette tonalité (ou de toutes les compatibles), triée par BPM, à écouter d'un clic ou à ouvrir dans la bibliothèque. Bouton pour partir de la tonalité du morceau sélectionné.
+
+- **Importer une playlist depuis un compte lié** (Spotify, Tidal, SoundCloud, YouTube / YouTube Music) : dans « Importer une playlist », partie « Depuis mes comptes de streaming », choisir le compte, « Voir mes playlists », puis « Importer ». Aussi depuis Réglages › Sorties : bouton « Importer » à côté de chaque playlist. Chaque morceau est recherché dans votre bibliothèque (présent, autre version, incertain, manquant) ; vous pouvez créer une playlist avec les présents et envoyer les manquants dans la liste de téléchargement. Rien n'est modifié chez le service.
+- **Lien de playlist YouTube** : lu avec le compte YouTube lié quand aucune clé API Google n'est enregistrée.
+- **Signaler un bug** (Notice, ou menu « Plus d'actions ») : décrivez le problème, votre messagerie s'ouvre avec un message prêt pour contact@underlightevent.com, diagnostic joint si vous le voulez. Rien n'est envoyé sans votre clic sur « Envoyer ». « Copier le rapport complet » pour écrire depuis Gmail ou un site web.
+- **Correction** : dans Réglages › Sorties, les champs d'identifiant de Tidal, SoundCloud et YouTube affichaient « Client ID Spotify », et « Lié au compte Spotify » s'affichait pour tous les comptes.
+- **Nouvelle adresse du projet sur GitHub** (« DJ-Library-Manager ») pour les mises à jour ; l'ancienne reste acceptée.
+
 ## 0.9.38 — L'application s'appelle maintenant « Noise » (à valider)
 
 - **Nouveau nom : Noise**, créée par **Underlight Événementiel** : fenêtre, menu Démarrer, Bureau, installateur, « Applications et fonctionnalités » de Windows (éditeur : Underlight Événementiel), exports Rekordbox (dossier de playlists « Noise »), noms de fichiers proposés.

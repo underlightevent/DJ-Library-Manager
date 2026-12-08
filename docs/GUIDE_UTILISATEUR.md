@@ -324,6 +324,13 @@ Dans **Réglages › Mes logiciels DJ**, cochez ceux que vous utilisez. Ils sont
 - **Engine DJ** : playlist M3U8 à glisser dans Engine DJ (qui sait aussi lire les bibliothèques Rekordbox et Serato).
 - **M3U8** : toujours proposé, lisible par tous les logiciels.
 
+## Roue de Camelot
+Dans la barre de gauche, **Roue de Camelot** montre les 24 tonalités : l'anneau extérieur pour les majeures (B), l'anneau intérieur pour les mineures (A). Chaque case donne le code Camelot (8A), la notation anglaise (Am) et la notation française (La m) ; survolez-la pour voir le nombre de titres.
+- **Cliquez une tonalité** : les tonalités qui s'enchaînent bien avec elle sont entourées en vert (même tonalité, un cran au-dessus ou en dessous, relative majeure/mineure), les autres pâlissent. Cochez **Montrer aussi les enchaînements audacieux** pour voir en orange les montées d'énergie (+2, demi-ton, diagonale).
+- La liste à droite explique chaque enchaînement ; cliquez une tonalité de la liste pour vous y placer.
+- En dessous : **Titres en 8A** (la tonalité choisie) ou **Titres compatibles**, triés par BPM. ▶ pour écouter, **Ouvrir dans la bibliothèque** pour les voir dans le tableau avec tous les filtres.
+- **Tonalité du morceau sélectionné** place la roue sur la tonalité du morceau choisi dans la bibliothèque.
+
 ## Sets
 
 L'écran **Sets** prépare l'ordre d'une soirée. Il a deux onglets : **Mes sets** (construire un set à la main, ci-dessous) et **Générer une set list** (le générateur automatique, voir plus bas).
@@ -489,11 +496,19 @@ Aucun mot de passe n'est saisi dans l'application ; le jeton est rangé dans le 
 
 Aucun mot de passe n'est saisi dans l'application ; **Déconnecter** efface le jeton.
 
+### Importer une playlist d'un compte lié
+Menu **Plus d'actions › Importer une playlist**, partie **Depuis mes comptes de streaming** : choisissez le compte (Spotify, Tidal, SoundCloud ou YouTube), **Voir mes playlists**, puis **Importer**. Raccourci : dans **Réglages › Sorties**, **Voir mes playlists** puis **Importer** à côté d'une playlist.
+Chaque morceau est cherché dans votre bibliothèque. Ensuite : **Créer une playlist avec les présents**, **Ajouter les manquants à la liste de téléchargement**, ou **Rapport CSV**. Réimporter la même playlist plus tard indique les morceaux ajoutés et retirés depuis. Rien n'est modifié sur le compte du service.
+
 ### Lier un compte SoundCloud ou YouTube (optionnel)
 - **SoundCloud** demande un abonnement **Artist Pro** (payant). Créez une application sur la page de vos applications SoundCloud, adresse de retour `http://127.0.0.1:43821/callback`, puis copiez le Client ID et le Client Secret dans **Réglages › Sorties › Compte SoundCloud**.
 - **YouTube (et YouTube Music)** est gratuit : dans la console Google Cloud, créez un projet, activez « YouTube Data API v3 », créez un « ID client OAuth » de type « Application de bureau », ajoutez votre adresse Google dans « Utilisateurs test », puis copiez l'ID client dans **Compte YouTube**.
 - **Lier mon compte** ouvre la page officielle du service ; **Voir mes playlists** les affiche.
 - Deezer, Amazon Music, Beatport et Qobuz n'acceptent pas de nouveaux développeurs ; Apple Music viendra plus tard.
+
+## Signaler un bug
+Dans la **Notice** (sous le logo) ou le menu **Plus d'actions › Signaler un bug…** : décrivez ce qui s'est passé et ce que vous faisiez juste avant, puis **Ouvrir ma messagerie**. Un message prêt pour contact@underlightevent.com s'ouvre : relisez-le, puis envoyez-le. Si vous écrivez depuis Gmail ou un autre site, cliquez **Copier le rapport complet** et collez-le dans un nouveau message.
+Le diagnostic joint (version, système, fin du journal) peut contenir des noms de dossiers ou de fichiers ; décochez-le si vous préférez. Aucun fichier audio n'est envoyé.
 
 ## Mises à jour
 

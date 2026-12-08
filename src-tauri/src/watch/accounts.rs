@@ -21,6 +21,7 @@ use serde_json::Value;
 
 use super::spotify::{challenge, random_token, wait_for_code, PORT, REDIRECT};
 use crate::error::AppError;
+use crate::library::plimport::Line;
 use crate::online::http::{encode, Http, NetError};
 
 pub struct Service {
@@ -234,6 +235,67 @@ pub fn parse_playlists(s: &Service, v: &Value) -> Vec<Playlist> {
         .collect()
 }
 
+/// Morceaux d'une playlist du compte (import, lecture seule). Rend son nom et ses lignes.
+pub fn playlist_lines(http: &Http, conn: &Connection, s: &Service, id: &str) -> Result<(String, Vec<Line>), AppError> {
+    let token = access_token(http, conn, s)?;
+    let mut lines = Vec::new();
+    if s.id == "youtube" {
+        let head = get(http, s, &token, &format!("https://youtube.googleapis.com/youtube/v3/playlists?part=snippet&id={}", encode(id)))?;
+        let name = head.pointer("/items/0/snippet/title").and_then(|x| x.as_str()).unwrap_or("YouTube").to_string();
+        let mut page_token: Option<String> = None;
+        for _ in 0..200 {
+            let mut u = format!("https://youtube.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId={}", encode(id));
+            if let Some(t) = &page_token {
+                u.push_str(&format!("&pageToken={}", encode(t)));
+            }
+            let page = get(http, s, &token, &u)?;
+            lines.extend(crate::library::plimport::youtube_item_lines(&page));
+            page_token = page.get("nextPageToken").and_then(|t| t.as_str()).map(String::from);
+            if page_token.is_none() {
+                break;
+            }
+        }
+        return Ok((name, lines));
+    }
+    // SoundCloud : l'identifiant est une URN (« soundcloud:playlists:12 ») ou un nombre.
+    let head = get(http, s, &token, &format!("https://api.soundcloud.com/playlists/{}?show_tracks=false", encode(id)))?;
+    let name = head.get("title").and_then(|x| x.as_str()).unwrap_or("SoundCloud").to_string();
+    let mut url = Some(format!("https://api.soundcloud.com/playlists/{}/tracks?linked_partitioning=true&limit=50", encode(id)));
+    for _ in 0..200 {
+        let Some(u) = url.take() else { break };
+        let page = get(http, s, &token, &u)?;
+        let (l, next) = soundcloud_tracks(&page);
+        lines.extend(l);
+        url = next;
+    }
+    Ok((name, lines))
+}
+
+/// Une page de morceaux SoundCloud : lignes et page suivante (seulement chez SoundCloud).
+/// Le titre est souvent « Artiste - Titre » ; sinon l'artiste est celui des métadonnées
+/// de l'éditeur, ou le compte qui a publié le morceau.
+pub fn soundcloud_tracks(v: &Value) -> (Vec<Line>, Option<String>) {
+    let items = v.get("collection").and_then(|c| c.as_array()).or_else(|| v.as_array()).cloned().unwrap_or_default();
+    let lines = items
+        .iter()
+        .filter_map(|t| {
+            let raw = t.get("title").and_then(|x| x.as_str()).filter(|x| !x.is_empty())?;
+            let owner = t.pointer("/publisher_metadata/artist").and_then(|x| x.as_str()).filter(|x| !x.is_empty()).or_else(|| t.pointer("/user/username").and_then(|x| x.as_str())).unwrap_or("");
+            let (artists, title, version) = crate::library::plimport::clean_video_title(raw, owner);
+            Some(Line {
+                raw: raw.to_string(),
+                title,
+                artists,
+                version,
+                isrc: t.pointer("/publisher_metadata/isrc").and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(String::from),
+                duration_ms: t.get("duration").and_then(|d| d.as_i64()),
+            })
+        })
+        .collect();
+    let next = v.get("next_href").and_then(|n| n.as_str()).filter(|n| n.starts_with("https://api.soundcloud.com/")).map(String::from);
+    (lines, next)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,5 +325,19 @@ mod tests {
         let p = parse_playlists(&YOUTUBE, &yt);
         assert_eq!((p[0].id.as_str(), p[0].name.as_str(), p[0].count), ("PL1", "Sets", 21));
         assert!(service("deezer").is_none());
+
+        let tr: Value = serde_json::from_str(r#"{"collection":[
+            {"title":"Grey (Extended Mix)","duration":412000,"user":{"username":"Kölsch"},"publisher_metadata":{"isrc":"DEAA11500001"}},
+            {"title":"Artiste A - Morceau B","duration":200000,"user":{"username":"un_label"}},
+            {"title":"","user":{"username":"x"}}
+        ],"next_href":"https://api.soundcloud.com/playlists/12/tracks?cursor=2"}"#).unwrap();
+        let (l, next) = soundcloud_tracks(&tr);
+        assert_eq!(l.len(), 2, "morceau sans titre ignoré");
+        assert_eq!((l[0].artists.clone(), l[0].title.as_str(), l[0].version.as_deref()), (vec!["Kölsch".to_string()], "Grey", Some("Extended Mix")));
+        assert_eq!((l[0].isrc.as_deref(), l[0].duration_ms), (Some("DEAA11500001"), Some(412000)));
+        assert_eq!((l[1].artists.clone(), l[1].title.as_str()), (vec!["Artiste A".to_string()], "Morceau B"));
+        assert!(next.is_some());
+        let piege: Value = serde_json::from_str(r#"{"collection":[],"next_href":"https://exemple.com/x"}"#).unwrap();
+        assert!(soundcloud_tracks(&piege).1.is_none(), "page suivante hors de SoundCloud refusée");
     }
 }
