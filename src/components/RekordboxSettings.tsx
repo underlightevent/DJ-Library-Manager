@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FileDown, FileUp, Info, ListRestart, RefreshCw, TriangleAlert, Upload } from "lucide-react";
+import { FileDown, FileUp, Info, ListRestart, TriangleAlert, Upload } from "lucide-react";
 import { onEvent } from "../core/library";
 import {
   exportM3u,
@@ -10,8 +10,6 @@ import {
   rekordboxJournalExport,
   rekordboxReloadClear,
   rekordboxStatus,
-  updateCheck,
-  openReleasePage,
   type RekordboxStatus,
 } from "../core/rekordbox";
 import { isCoreError } from "../core/api";
@@ -28,13 +26,12 @@ interface Props {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Réglages › Rekordbox (import du XML, mode protégé, à recharger, journal, export) et mises à jour. */
+/** Réglages › Rekordbox (import du XML, mode protégé, à recharger, journal, export) */
 export function RekordboxSettings({ values, onSettingChange, onToast, onOpenList, selection }: Props) {
   const { t, i18n } = useTranslation();
   const [s, setS] = useState<RekordboxStatus | null>(null);
   const [xml, setXml] = useState(false);
   const [onlyRb, setOnlyRb] = useState(true);
-  const [checking, setChecking] = useState(false);
   const load = useCallback(async () => setS(await rekordboxStatus().catch(() => null)), []);
   useEffect(() => {
     void load();
@@ -66,19 +63,6 @@ export function RekordboxSettings({ values, onSettingChange, onToast, onOpenList
     if (!path) return;
     await rekordboxJournalExport(path, onlyRb);
     onToast(t("rekordbox.journalExported"));
-  };
-
-  const check = async () => {
-    setChecking(true);
-    try {
-      const u = await updateCheck();
-      if (u.newer) onToast(t("update.available", { version: u.latest }), { label: t("update.download"), run: () => void openReleasePage(u.url) });
-      else onToast(t("update.upToDate", { version: u.current }));
-    } catch {
-      onToast(t("update.failed"), undefined, "error");
-    } finally {
-      setChecking(false);
-    }
   };
 
   return (
@@ -154,19 +138,6 @@ export function RekordboxSettings({ values, onSettingChange, onToast, onOpenList
         <p className="note-info"><Info size={14} aria-hidden /> {t("rekordbox.wavNote")}</p>
       </section>
 
-      <section>
-        <h2>{t("update.title")}</h2>
-        <p className="hint">{t("update.hint")}</p>
-        <div className="checks">
-          <label>
-            <input type="checkbox" checked={values.update_check !== "false"} onChange={(e) => onSettingChange("update_check", String(e.target.checked))} />
-            {t("update.auto")}
-          </label>
-        </div>
-        <button className="btn" disabled={checking} onClick={() => void check()}>
-          <RefreshCw size={16} aria-hidden /> {t("update.checkNow")}
-        </button>
-      </section>
       {xml && <XmlExportDialog selection={selection} onClose={() => setXml(false)} onToast={onToast} />}
     </>
   );

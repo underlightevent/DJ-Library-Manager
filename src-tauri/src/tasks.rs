@@ -147,6 +147,11 @@ impl TaskHandle {
         });
     }
     pub fn fail(self, error: String) {
+        // Arrêt demandé par l'utilisateur : ce n'est pas une erreur.
+        if self.is_cancelled() {
+            log::info!("Tâche {} annulée ({error})", self.id);
+            return self.finish();
+        }
         log::error!("Tâche {} en échec : {error}", self.id);
         self.tasks.update(self.id, true, |i| {
             i.state = TaskState::Error;

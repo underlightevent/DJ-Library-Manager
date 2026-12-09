@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.41 — « Annuler » fiable, éléments à télécharger, mises à jour en fin de Réglages
+
+- **« Annuler » une tâche** : le bouton affiche tout de suite « Arrêt en cours… ». Une indexation, un calcul d'empreintes ou de formes d'onde annulé ne relance plus aussitôt la tâche suivante (ce qui donnait l'impression que rien ne s'arrêtait) ; ils reprennent au prochain démarrage, à « Réindexer » ou à l'ajout d'un dossier. Une tâche annulée n'est plus affichée « en erreur ».
+- **Éléments à télécharger** : nouvel écran à l'accueil du premier lancement et nouvelle section dans Réglages. Le moteur de séparation des pistes (voix / instrumental, acapella, 4 pistes, DJ Edit) s'y télécharge d'un clic, avec la progression ; il peut être supprimé pour libérer de la place, puis retéléchargé.
+- **Mises à jour** : la section est maintenant tout à la fin des Réglages, avec la version installée et « Vérifier maintenant » (qui ouvre la fenêtre de mise à jour, avec installation en un clic).
+
 ## 0.9.40 — Grosse mise à jour : FLAC, Ctrl+Z partout, playlists suivies, Discogs, bass swap… (à valider)
 
 - **Tableau** : le morceau en cours de lecture est repéré (texte en gras et petites barres animées, sans la couleur d'accent). Sur Mac, tous les raccourcis s'affichent avec « ⌘ » au lieu de « Ctrl+ ».

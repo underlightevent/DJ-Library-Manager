@@ -326,7 +326,8 @@
     "update": "Downloading the update",
     "showOverlay": "Show progress again",
     "duplicatesDeep": "Deep duplicate search",
-    "waveforms": "Computing waveforms"
+    "waveforms": "Computing waveforms",
+    "stopping": "Stopping…"
   },
   "player": {
     "nothing": "Nothing playing",
@@ -3921,5 +3922,21 @@
     "colGenre": "Genre",
     "play": "Play",
     "error": "The tracks could not be read."
+  },
+  "extras": {
+    "title": "Downloadable components",
+    "hint": "Some tools need an extra component that is too big to ship with the app. Download it here whenever you like; it stays on this computer.",
+    "onboarding": "Some tools need an extra component. You can download it now (it downloads while you continue) or later.",
+    "later": "You can also do this later in Settings › Downloadable components.",
+    "stems": "Stem separation",
+    "stemsUses": "For: vocals / instrumental separation, acapella, 4 stems, DJ Edit stems.",
+    "download": "Download ({{size}})",
+    "downloading": "Downloading…",
+    "installed": "Installed",
+    "remove": "Remove to free up space",
+    "removeConfirm": "Remove",
+    "removed": "Component removed. You can download it again at any time.",
+    "failed": "The download did not complete. Check your connection, then try again.",
+    "privacy": "The engine (Microsoft ONNX Runtime) and the Demucs model are verified by their checksum. Nothing is sent over the internet."
   }
 }

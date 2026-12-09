@@ -112,6 +112,7 @@ fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Result
     // Formes d'onde dès l'indexation : le calcul démarre aussitôt l'option activée.
     if key == "waveform_on_index" && value == "true" {
         if let Ok(lib) = state.library() {
+            lib.resume_background();
             lib.spawn_waveforms();
         }
     }
@@ -224,6 +225,7 @@ async fn library_volumes(state: State<'_, AppState>) -> Result<Vec<VolumeStatus>
 async fn library_rescan(state: State<'_, AppState>) -> Result<(), AppError> {
     let lib = state.library()?;
     lib.refresh_mounts()?;
+    lib.resume_background();
     lib.spawn_scan(None);
     Ok(())
 }
@@ -2954,6 +2956,7 @@ pub fn run() {
             prep::commands::usb_check,
             prep::commands::stems_status,
             prep::commands::stems_install,
+            prep::commands::stems_remove,
             prep::commands::stems_separate,
             prep::commands::vocals_detect,
             prep::commands::lyrics_search,

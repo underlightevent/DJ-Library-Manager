@@ -326,7 +326,8 @@
     "update": "Téléchargement de la mise à jour",
     "showOverlay": "Réafficher la progression",
     "duplicatesDeep": "Recherche approfondie des doublons",
-    "waveforms": "Calcul des formes d'onde"
+    "waveforms": "Calcul des formes d'onde",
+    "stopping": "Arrêt en cours…"
   },
   "player": {
     "nothing": "Aucun morceau en lecture",
@@ -3921,5 +3922,21 @@
     "colGenre": "Genre",
     "play": "Écouter",
     "error": "Les titres n'ont pas pu être lus."
+  },
+  "extras": {
+    "title": "Éléments à télécharger",
+    "hint": "Certains outils ont besoin d'un élément supplémentaire, trop gros pour être livré avec l'application. Téléchargez-le ici quand vous voulez ; il reste sur cet ordinateur.",
+    "onboarding": "Certains outils ont besoin d'un élément supplémentaire. Vous pouvez le télécharger maintenant (il se télécharge pendant que vous continuez) ou plus tard.",
+    "later": "Vous pourrez aussi le faire plus tard dans Réglages › Éléments à télécharger.",
+    "stems": "Séparation des pistes",
+    "stemsUses": "Pour : séparation voix / instrumental, acapella, 4 pistes, pistes séparées du DJ Edit.",
+    "download": "Télécharger ({{size}})",
+    "downloading": "Téléchargement…",
+    "installed": "Installé",
+    "remove": "Supprimer pour libérer de la place",
+    "removeConfirm": "Supprimer",
+    "removed": "Élément supprimé. Vous pourrez le retélécharger à tout moment.",
+    "failed": "Le téléchargement n'a pas abouti. Vérifiez la connexion, puis réessayez.",
+    "privacy": "Le moteur (ONNX Runtime de Microsoft) et le modèle Demucs sont vérifiés par leur empreinte. Rien n'est envoyé sur internet."
   }
 }

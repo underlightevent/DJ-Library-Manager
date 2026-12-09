@@ -1609,6 +1609,7 @@ export default function App() {
             <OtherView
               view={view}
               settings={{
+                onOpenUpdate: () => setUpdateOpen(true),
                 theme,
                 onThemeChange: changeTheme,
                 language,

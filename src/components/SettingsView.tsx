@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardCopy, Monitor, Moon, Sun } from "lucide-react";
+import { ClipboardCopy, Monitor, Moon, RefreshCw, Sun } from "lucide-react";
 import { diagnosticReport, logMessage } from "../core/api";
 import type { ThemeSetting } from "../core/theme";
 import { LANGUAGES, type Language } from "../i18n";
@@ -16,6 +16,7 @@ import { ShortcutsSettings } from "./Shortcuts";
 import { ContinuousSettings } from "./ContinuousSettings";
 import { openDefaultApps } from "../core/player";
 import { IS_MAC } from "../core/keys";
+import { ExtrasSettings } from "./ExtrasSettings";
 
 /** Lecteur par défaut des fichiers audio de l'ordinateur. */
 function DefaultPlayerSettings({ onToast }: { onToast: (m: string) => void }) {
@@ -59,6 +60,8 @@ export interface SettingsProps {
   /** Ouvre la bibliothèque filtrée sur les morceaux Rekordbox (« in ») ou à recharger (« reload »). */
   onOpenRekordboxList: (kind: "in" | "reload") => void;
   selection: number[];
+  /** Ouvre la fenêtre « Mise à jour » (recherche, nouveautés, installation). */
+  onOpenUpdate: () => void;
 }
 
 async function copyText(text: string) {
@@ -254,6 +257,8 @@ export function SettingsView(p: SettingsProps) {
 
       <ToolsSettings values={p.values} onSettingChange={p.onSettingChange} onToast={p.onToast} />
 
+      <ExtrasSettings onToast={p.onToast} />
+
       <GenresSettings onToast={p.onToast} />
 
       <ContinuousSettings values={p.values} onSettingChange={p.onSettingChange} />
@@ -294,7 +299,20 @@ export function SettingsView(p: SettingsProps) {
         </button>
       </section>
 
-      <p className="about tabular">{t("settings.about", { version: p.version })}</p>
+      <section className="settings-update">
+        <h2>{t("update.title")}</h2>
+        <p className="tabular">
+          {t("update.current")} : <strong>{p.version}</strong>
+        </p>
+        <p className="hint">{t("update.hint")}</p>
+        <label className="check-row">
+          <input type="checkbox" checked={p.values.update_check !== "false"} onChange={(e) => p.onSettingChange("update_check", String(e.target.checked))} /> {t("update.auto")}
+        </label>
+        <button className="btn btn-primary" onClick={p.onOpenUpdate}>
+          <RefreshCw size={16} aria-hidden /> {t("update.checkNow")}
+        </button>
+        <p className="about tabular">{t("settings.about", { version: p.version })}</p>
+      </section>
     </div>
   );
 }

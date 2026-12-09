@@ -5,6 +5,7 @@ import { Check, Folder, FolderInput, Globe, Monitor, Moon, Sun } from "lucide-re
 import type { ThemeSetting } from "../core/theme";
 import { LANGUAGES, type Language } from "../i18n";
 import { libraryAddRoot, pickFolder } from "../core/library";
+import { ExtrasList } from "./ExtrasSettings";
 
 interface Props {
   theme: ThemeSetting;
@@ -14,7 +15,8 @@ interface Props {
   onFinish: () => void;
 }
 
-/** Premier lancement : 3 écrans (langue et thème ; dossiers ; recherche en ligne et Rekordbox). */
+/** Premier lancement : 4 écrans (langue et thème ; dossiers ; éléments à télécharger ;
+ * recherche en ligne et Rekordbox). */
 export function Onboarding(p: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
@@ -41,7 +43,7 @@ export function Onboarding(p: Props) {
         <img className="onboarding-logo brand-img" src={logo} alt={t("app.name")} />
         <p className="onboarding-creator muted small">{t("app.creator")}</p>
         <div className="onboarding-steps" aria-hidden>
-          {[0, 1, 2].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}
+          {[0, 1, 2, 3].map((i) => <span key={i} className={i <= step ? "on" : ""} />)}
         </div>
 
         {step === 0 && (
@@ -98,6 +100,15 @@ export function Onboarding(p: Props) {
 
         {step === 2 && (
           <>
+            <h1 id="ob-title">{t("extras.title")}</h1>
+            <p className="hint">{t("extras.onboarding")}</p>
+            <ExtrasList />
+            <p className="hint small">{t("extras.later")}</p>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
             <h1 id="ob-title">{t("onboarding.onlineTitle")}</h1>
             <div className="ob-choice">
               <Globe size={20} aria-hidden />
@@ -118,7 +129,7 @@ export function Onboarding(p: Props) {
         <div className="onboarding-actions">
           {step > 0 && <button className="btn" onClick={() => setStep((s) => s - 1)}>{t("onboarding.back")}</button>}
           <span style={{ flex: 1 }} />
-          {step < 2 ? (
+          {step < 3 ? (
             <button className="btn btn-primary" onClick={() => setStep((s) => s + 1)}>{t("onboarding.next")}</button>
           ) : (
             <button className="btn btn-primary" onClick={p.onFinish}>{t("onboarding.finish")}</button>

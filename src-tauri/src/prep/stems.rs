@@ -164,6 +164,21 @@ fn zip_entry(agent: &ureq::Agent, url: &str, total: u64, name: &str) -> Result<V
     Err("fichier absent du paquet".into())
 }
 
+/// Supprime le moteur et le modèle téléchargés (les fichiers de travail en cours restent).
+pub fn uninstall(data_dir: &Path) -> std::io::Result<()> {
+    let d = dir(data_dir);
+    let mut files = vec![d.join("htdemucs.ort"), d.join("htdemucs.part")];
+    if let Some((_, name, _)) = runtime_entry() {
+        files.push(d.join(name));
+    }
+    for f in files {
+        if f.exists() {
+            std::fs::remove_file(&f)?;
+        }
+    }
+    Ok(())
+}
+
 /// Télécharge et vérifie le moteur et le modèle. `progress(fait, total)` en octets.
 pub fn install(data_dir: &Path, cancelled: impl Fn() -> bool, progress: impl Fn(u64, u64)) -> Result<(), String> {
     let (entry, name, sum) = runtime_entry().ok_or("non pris en charge sur cet ordinateur")?;

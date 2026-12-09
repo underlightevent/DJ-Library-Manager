@@ -533,6 +533,12 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
+## Nouveautés 0.9.41 : où les trouver
+
+- **Annuler une tâche** : bouton « Annuler » de la bulle en bas à droite (ou croix dans la liste des tâches). Il affiche « Arrêt en cours… » le temps de finir le fichier en cours.
+- **Éléments à télécharger** : Réglages › Éléments à télécharger (aussi proposé au premier lancement). « Télécharger » récupère le moteur de séparation des pistes ; la corbeille le supprime pour libérer de la place.
+- **Mises à jour** : tout en bas des Réglages (version installée, vérification au démarrage, « Vérifier maintenant »).
+
 ## Nouveautés 0.9.40 : où les trouver
 
 - **Morceau en cours de lecture** : repéré dans le tableau (gras et petites barres animées).

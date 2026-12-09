@@ -300,6 +300,19 @@ pub async fn stems_install(state: State<'_, AppState>) -> Result<bool, AppError>
     Ok(true)
 }
 
+/// Supprime le moteur de séparation téléchargé (place libérée ; il pourra être retéléchargé).
+/// Seul le dossier « stems » des données de l'application est touché, jamais un fichier audio.
+#[tauri::command]
+pub async fn stems_remove(state: State<'_, AppState>) -> Result<(), AppError> {
+    let lib = state.library()?.clone();
+    if STEMS_RUNNING.load(Ordering::SeqCst) {
+        return Err(AppError::InvalidSetting("stems_busy".into()));
+    }
+    super::stems::uninstall(&data_dir(&lib))?;
+    log::info!("Moteur de séparation supprimé");
+    Ok(())
+}
+
 /// Séparation d'un morceau : « instrumental », « acapella », « both » ou « all » (4 pistes).
 /// Chaque résultat est un nouveau WAV à côté de l'original (annulable).
 #[tauri::command]

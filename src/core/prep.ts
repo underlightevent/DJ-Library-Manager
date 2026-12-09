@@ -286,6 +286,14 @@ export async function stemsInstall(): Promise<boolean> {
   return invoke<boolean>("stems_install");
 }
 
+export async function stemsRemove(): Promise<void> {
+  if (!inTauri) {
+    demoInstalled = false;
+    return;
+  }
+  await invoke("stems_remove");
+}
+
 export async function stemsSeparate(id: number, kind: StemsKind): Promise<boolean> {
   if (!inTauri) return true;
   return invoke<boolean>("stems_separate", { id, kind });

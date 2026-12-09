@@ -66,6 +66,10 @@ pub struct Library {
     scan_lock: Mutex<()>,
     hashing: AtomicBool,
     waving: AtomicBool,
+    /// Calculs de fond (empreintes, formes d'onde) arrêtés par « Annuler » : ils ne repartent
+    /// pas tout seuls avant une action de l'utilisateur (réindexation, ajout de dossier) ou le
+    /// prochain démarrage.
+    background_paused: AtomicBool,
     last_changed_emit: AtomicU64,
     started: Instant,
     /// Dernière synchronisation de la bibliothèque partagée.
@@ -84,6 +88,7 @@ impl Library {
             scan_lock: Mutex::new(()),
             hashing: AtomicBool::new(false),
             waving: AtomicBool::new(false),
+            background_paused: AtomicBool::new(false),
             last_changed_emit: AtomicU64::new(0),
             started: Instant::now(),
             sync_status: Mutex::new(cloud::SyncStatus::default()),
@@ -232,6 +237,7 @@ impl Library {
         )?;
         log::info!("Dossier ajouté : {} (volume {})", path.display(), vol.label);
         self.refresh_mounts()?;
+        self.resume_background();
         self.spawn_scan(Some(vec![id]));
         self.restart_watcher();
         Ok(id)
@@ -251,6 +257,7 @@ impl Library {
         conn.execute("UPDATE roots SET cloud = ?2, share_uid = ?3 WHERE id = ?1", params![id, provider, share])?;
         log::info!("Dossier cloud ajouté : {} ({provider})", path.display());
         self.refresh_mounts()?;
+        self.resume_background();
         self.spawn_scan(Some(vec![id]));
         self.restart_watcher();
         let me = self.clone();
@@ -309,12 +316,19 @@ impl Library {
         Ok(())
     }
 
+    /// Action de l'utilisateur (réindexer, ajouter un dossier, activer une option) : les calculs
+    /// de fond arrêtés par « Annuler » peuvent reprendre.
+    pub fn resume_background(&self) {
+        self.background_paused.store(false, Ordering::SeqCst);
+    }
+
     /// Indexation en tâche de fond (toutes les racines en ligne si `root_ids` vaut None).
     pub fn spawn_scan(self: &Arc<Self>, root_ids: Option<Vec<i64>>) {
         let me = self.clone();
         std::thread::spawn(move || {
             let _guard = me.scan_lock.lock();
             let task = me.tasks.start("tasks.scan", None);
+            let mut stopped = false;
             let result = (|| -> Result<(), AppError> {
                 let mut conn = me.conn()?;
                 let exceptions = index::artist_exceptions(&conn)?;
@@ -325,6 +339,7 @@ impl Library {
                     .collect();
                 for root in roots {
                     if task.is_cancelled() {
+                        stopped = true;
                         break;
                     }
                     let Some(mount) = mounts.get(&root.volume_id) else { continue };
@@ -340,9 +355,15 @@ impl Library {
                 Ok(())
             })();
             me.notify_changed(true);
+            let stopped = stopped || task.is_cancelled();
             match result {
                 Ok(()) => task.finish(),
                 Err(e) => task.fail(e.to_string()),
+            }
+            if stopped {
+                // Annulé : la suite (empreintes, formes d'onde) ne démarre pas d'elle-même.
+                me.background_paused.store(true, Ordering::SeqCst);
+                return;
             }
             me.spawn_hash();
         });
@@ -351,7 +372,7 @@ impl Library {
     /// Calcul des hash audio manquants, en tâche de fond, un fichier à la fois
     /// (pour ne pas saturer un disque USB).
     pub fn spawn_hash(self: &Arc<Self>) {
-        if self.hashing.swap(true, Ordering::SeqCst) {
+        if self.background_paused.load(Ordering::SeqCst) || self.hashing.swap(true, Ordering::SeqCst) {
             return;
         }
         let me = self.clone();
@@ -405,6 +426,9 @@ impl Library {
                         task.progress(done);
                     }
                 }
+                if task.is_cancelled() {
+                    me.background_paused.store(true, Ordering::SeqCst);
+                }
                 task.finish();
                 Ok(())
             })();
@@ -413,7 +437,9 @@ impl Library {
             }
             me.hashing.store(false, Ordering::SeqCst);
             me.notify_changed(true);
-            me.spawn_waveforms();
+            if !me.background_paused.load(Ordering::SeqCst) {
+                me.spawn_waveforms();
+            }
         });
     }
 
@@ -421,7 +447,7 @@ impl Library {
     /// à la fois, au lieu d'attendre la première écoute. Les fichiers sont seulement lus.
     pub fn spawn_waveforms(self: &Arc<Self>) {
         let enabled = self.conn().ok().and_then(|c| crate::settings::get(&c, "waveform_on_index").ok().flatten()).as_deref() == Some("true");
-        if !enabled || self.waving.swap(true, Ordering::SeqCst) {
+        if !enabled || self.background_paused.load(Ordering::SeqCst) || self.waving.swap(true, Ordering::SeqCst) {
             return;
         }
         let me = self.clone();
@@ -459,6 +485,9 @@ impl Library {
                         }
                     }
                     task.progress(n as u64 + 1);
+                }
+                if task.is_cancelled() {
+                    me.background_paused.store(true, Ordering::SeqCst);
                 }
                 task.finish();
                 Ok(())

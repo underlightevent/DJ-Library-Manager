@@ -6,6 +6,24 @@ import { Loader2, Maximize2, X } from "lucide-react";
 export const showTaskOverlay = () => window.dispatchEvent(new Event("tasks:overlay-show"));
 import { onEvent, taskCancel, tasksList, type TaskInfo } from "../core/library";
 
+/** Tâches dont l'arrêt a été demandé : le bouton affiche « Arrêt en cours… » tout de suite,
+ * même si le moteur termine d'abord le fichier en cours. */
+const stopping = new Set<number>();
+function requestCancel(id: number) {
+  stopping.add(id);
+  window.dispatchEvent(new Event("tasks:stopping"));
+  void taskCancel(id);
+}
+function useStopping(): Set<number> {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((x) => x + 1);
+    window.addEventListener("tasks:stopping", f);
+    return () => window.removeEventListener("tasks:stopping", f);
+  }, []);
+  return stopping;
+}
+
 /** Suit les tâches de fond envoyées par le cœur. */
 export function useTasks() {
   const [tasks, setTasks] = useState<Map<number, TaskInfo>>(new Map());
@@ -31,6 +49,7 @@ function eta(t: TaskInfo): number | null {
 
 export function TasksPanel({ list, onClose }: { list: TaskInfo[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  const stop = useStopping();
   const nf = new Intl.NumberFormat(i18n.language);
   return (
     <>
@@ -59,9 +78,13 @@ export function TasksPanel({ list, onClose }: { list: TaskInfo[]; onClose: () =>
                 <span className="task-label">{t(task.label)}</span>
                 <span className="task-state">{t(`tasks.state.${task.state}`)}</span>
                 {task.state === "running" && (
-                  <button className="icon-btn small" onClick={() => void taskCancel(task.id)} aria-label={t("tasks.cancel")} title={t("tasks.cancel")}>
-                    <X size={14} aria-hidden />
-                  </button>
+                  stop.has(task.id) ? (
+                    <span className="muted small">{t("tasks.stopping")}</span>
+                  ) : (
+                    <button className="icon-btn small" onClick={() => requestCancel(task.id)} aria-label={t("tasks.cancel")} title={t("tasks.cancel")}>
+                      <X size={14} aria-hidden />
+                    </button>
+                  )
                 )}
               </div>
               {task.detail && <div className="task-detail" title={task.detail}>{task.detail}</div>}
@@ -92,6 +115,7 @@ const OVERLAY_DELAY_MS = 1200;
  * des tâches (en haut) ; elle reste suivie là. L'écran reste utilisable pendant ce temps. */
 export function TaskOverlay({ running }: { running: TaskInfo[] }) {
   const { t, i18n } = useTranslation();
+  const stop = useStopping();
   const nf = new Intl.NumberFormat(i18n.language);
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [, tick] = useState(0);
@@ -147,7 +171,9 @@ export function TaskOverlay({ running }: { running: TaskInfo[] }) {
                   {task.total > 0 ? `${nf.format(task.done)} / ${nf.format(task.total)}` : t("tasks.working")}
                   {remaining != null && ` · ${t("tasks.remaining", { minutes: Math.max(1, Math.round(remaining / 60000)) })}`}
                 </span>
-                <button className="btn btn-small" onClick={() => void taskCancel(task.id)}>{t("tasks.cancelShort")}</button>
+                <button className="btn btn-small" disabled={stop.has(task.id)} onClick={() => requestCancel(task.id)}>
+                  {stop.has(task.id) ? t("tasks.stopping") : t("tasks.cancelShort")}
+                </button>
               </div>
             </div>
           );

@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "dj-library-manager"
-version = "0.9.40"
+version = "0.9.41"
 dependencies = [
  "any_ascii",
  "audio2mp3-core",
