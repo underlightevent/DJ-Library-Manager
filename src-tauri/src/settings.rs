@@ -63,8 +63,8 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     // Doublons et qualité (phase 3)
     (
         "duplicate_order",
-        &["wav,aiff,flac", "wav,flac,aiff", "aiff,wav,flac", "aiff,flac,wav", "flac,wav,aiff", "flac,aiff,wav"],
-        "wav,aiff,flac",
+        &["aiff,wav,flac", "aiff,flac,wav", "wav,aiff,flac", "wav,flac,aiff", "flac,aiff,wav", "flac,wav,aiff"],
+        "aiff,wav,flac",
     ),
     ("low_bitrate", &["128", "160", "192", "256", "320"], "320"),
     // 0.9.40 : largeur minimale d'une pochette correcte.

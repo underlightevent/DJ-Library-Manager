@@ -76,23 +76,43 @@ export function useLibrary(query: LibraryQuery) {
     };
   }, [refresh]);
 
-  const needRows = useCallback(async (wanted: number[]) => {
-    const todo = wanted.filter((id) => !inflight.current.has(id));
-    if (!todo.length) return;
-    todo.forEach((id) => inflight.current.add(id));
-    const gen = generation.current;
+  // Lignes à charger (0.9.42) : une seule demande à la fois, et toujours pour la dernière
+  // position du tableau. Pendant un défilement rapide, les positions dépassées ne font plus
+  // attendre celle où l'on s'arrête.
+  const latest = useRef<number[]>([]);
+  const busy = useRef(false);
+  const pump = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
     try {
-      for (let i = 0; i < todo.length; i += 400) {
-        const chunk = await libraryRows(todo.slice(i, i + 400));
-        if (gen !== generation.current) return;
-        for (const r of chunk) rowsRef.current.set(r.id, r);
-        setRowsVersion((n) => n + 1);
+      for (;;) {
+        const todo = latest.current.filter((id) => !rowsRef.current.has(id) && !inflight.current.has(id)).slice(0, 400);
+        latest.current = [];
+        if (!todo.length) break;
+        const gen = generation.current;
+        todo.forEach((id) => inflight.current.add(id));
+        try {
+          const chunk = await libraryRows(todo);
+          if (gen !== generation.current) continue;
+          for (const r of chunk) rowsRef.current.set(r.id, r);
+          setRowsVersion((n) => n + 1);
+        } catch (e) {
+          logMessage("error", `Lignes : ${JSON.stringify(e)}`);
+        } finally {
+          todo.forEach((id) => inflight.current.delete(id));
+        }
       }
-    } catch (e) {
-      todo.forEach((id) => inflight.current.delete(id));
-      logMessage("error", `Lignes : ${JSON.stringify(e)}`);
+    } finally {
+      busy.current = false;
     }
   }, []);
+  const needRows = useCallback(
+    (wanted: number[]) => {
+      latest.current = wanted;
+      void pump();
+    },
+    [pump],
+  );
 
   return { ids, rows: rowsRef.current, staleRows: staleRef.current, rowsVersion, needRows, refresh, loading, roots, volumes };
 }

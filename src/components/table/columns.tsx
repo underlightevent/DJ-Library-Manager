@@ -8,21 +8,51 @@ import { trackCover } from "../../core/edit";
 /** Vignettes déjà chargées (mémoire de la session, pour un défilement fluide). */
 const thumbs = new Map<string, string | null>();
 
-/** Vignette de la pochette, chargée seulement quand la ligne est affichée. */
+/**
+ * File d'attente des vignettes (0.9.42) : quelques-unes à la fois, les dernières demandées
+ * d'abord (celles de l'écran affiché), et une ligne qui a déjà défilé hors de l'écran est
+ * retirée de la file. Pendant un défilement rapide, les titres arrivent donc sans attendre
+ * les pochettes.
+ */
+const THUMB_DELAY_MS = 120;
+const THUMB_PARALLEL = 3;
+const thumbQueue: { id: number; key: string; done: (c: string | null) => void }[] = [];
+let thumbRunning = 0;
+function pumpThumbs() {
+  while (thumbRunning < THUMB_PARALLEL && thumbQueue.length) {
+    const job = thumbQueue.pop()!;
+    thumbRunning++;
+    void trackCover(job.id, 112)
+      .catch(() => null)
+      .then((c) => {
+        thumbs.set(job.key, c);
+        job.done(c);
+      })
+      .finally(() => {
+        thumbRunning--;
+        pumpThumbs();
+      });
+  }
+}
+
+/** Vignette de la pochette, chargée seulement quand la ligne reste affichée un instant. */
 function CoverThumb({ row }: { row: TrackRow }) {
   const key = `${row.id}-${row.size}`;
   const [src, setSrc] = useState<string | null | undefined>(thumbs.get(key));
   useEffect(() => {
+    setSrc(thumbs.get(key));
     if (row.coverCount === 0 || thumbs.has(key)) return;
     let alive = true;
-    void trackCover(row.id, 112)
-      .catch(() => null)
-      .then((c) => {
-        thumbs.set(key, c);
-        if (alive) setSrc(c);
-      });
+    const job = { id: row.id, key, done: (c: string | null) => alive && setSrc(c) };
+    const timer = window.setTimeout(() => {
+      thumbQueue.push(job);
+      pumpThumbs();
+    }, THUMB_DELAY_MS);
     return () => {
       alive = false;
+      window.clearTimeout(timer);
+      const i = thumbQueue.indexOf(job);
+      if (i >= 0) thumbQueue.splice(i, 1);
     };
   }, [key, row.id, row.coverCount]);
   return src ? <img className="cover-thumb" src={src} alt="" /> : <span className="cover-thumb empty" />;

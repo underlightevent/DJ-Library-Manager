@@ -39,9 +39,12 @@ fn target_rel(mount: &Path, rel: &str, label: &str, ext: &str) -> String {
     format!("{dir}{stem} ({label} {}).{ext}", std::process::id())
 }
 
-/// Formats du nouveau fichier : « wav » (rendu direct), « aiff » ou « flac » (recopie exacte
-/// du WAV rendu, vérifiée échantillon par échantillon).
-pub const FORMATS: [&str; 4] = ["wav", "aiff", "flac", "mp3"];
+/// Formats du nouveau fichier : « aiff » (format recommandé, par défaut), « wav » (rendu
+/// direct) ou « flac » (recopie exacte du WAV rendu, vérifiée échantillon par échantillon).
+pub const FORMATS: [&str; 4] = ["aiff", "wav", "flac", "mp3"];
+
+/// Format de référence des nouveaux fichiers (D-946) : AIFF, sans perte, pochette lue par Rekordbox.
+pub const DEFAULT_FORMAT: &str = "aiff";
 
 /// Version écrite dans le nouveau fichier : celle de l'original complétée de `word`.
 pub fn derived_version(orig: Option<&str>, word: &str) -> String {
@@ -52,9 +55,10 @@ pub fn derived_version(orig: Option<&str>, word: &str) -> String {
     }
 }
 
-/// Fabrique « … (`label`).wav » à partir du morceau `id` : `render(original, temporaire)`
-/// écrit le WAV. `reason` : motif de quarantaine en cas d'annulation. `bpm` : BPM du nouveau
-/// fichier s'il diffère de l'original (l'original n'est jamais modifié).
+/// Fabrique « … (`label`).aiff » (format de référence) à partir du morceau `id` :
+/// `render(original, temporaire)` écrit un WAV, recopié sans perte en AIFF. `reason` : motif
+/// de quarantaine en cas d'annulation. `bpm` : BPM du nouveau fichier s'il diffère de
+/// l'original (l'original n'est jamais modifié).
 pub fn derive<T>(
     lib: &Library,
     conn: &Connection,
@@ -65,7 +69,7 @@ pub fn derive<T>(
     bpm: Option<f64>,
     render: impl FnOnce(&Path, &Path) -> Result<T, String>,
 ) -> Result<(Derived, T), AppError> {
-    derive_as(lib, conn, id, label, reason, batch, bpm, "wav", render)
+    derive_as(lib, conn, id, label, reason, batch, bpm, DEFAULT_FORMAT, render)
 }
 
 /// Comme [`derive`], dans le format `format` (voir [`FORMATS`]).
@@ -155,4 +159,33 @@ pub fn derive_as<T>(
         Derived { track_id: new_id, file_name: dst.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), path: dst },
         out,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// D-946 : un nouveau fichier (pistes séparées, DJ Edit) est un AIFF, au son identique au
+    /// rendu WAV, avec les tags de l'original ; l'original n'est pas touché.
+    #[test]
+    fn nouveau_fichier_en_aiff_par_defaut() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(&music).unwrap();
+        let wav = crate::testdata::write(&music, "Morceau.wav", &crate::testdata::wav_bytes(1));
+        let before = std::fs::read(&wav).unwrap();
+        let (lib, ids) = crate::library::edit::tests_support::library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let rendered = dir.path().join("rendu.wav");
+        let batch = crate::history::begin_batch(&conn, "history.stems", None).unwrap();
+        let (d, _) = derive(&lib, &conn, ids[0], "Instrumental", "stems", batch, None, |src, tmp| {
+            std::fs::copy(src, tmp).map_err(|e| e.to_string())?;
+            std::fs::copy(src, &rendered).map_err(|e| e.to_string())?;
+            Ok(())
+        })
+        .unwrap();
+        assert!(d.file_name.ends_with("(Instrumental).aiff"), "{}", d.file_name);
+        crate::convert::same_decoded_audio(&rendered, &d.path).expect("son identique au rendu");
+        assert_eq!(std::fs::read(&wav).unwrap(), before, "original intact");
+    }
 }

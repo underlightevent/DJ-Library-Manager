@@ -90,15 +90,15 @@ pub fn is_lossless(format: &str, codec: Option<&str>) -> bool {
     }
 }
 
-/// Ordre des formats sans perte (réglage « duplicate_order », par défaut WAV, AIFF, FLAC).
+/// Ordre des formats sans perte (réglage « duplicate_order », par défaut AIFF, WAV, FLAC).
 pub fn lossless_order(setting: Option<&str>) -> Vec<String> {
     let mut v: Vec<String> = setting
-        .unwrap_or("wav,aiff,flac")
+        .unwrap_or("aiff,wav,flac")
         .split(',')
         .map(|s| s.trim().to_lowercase())
         .filter(|s| ["wav", "aiff", "flac", "alac"].contains(&s.as_str()))
         .collect();
-    for f in ["wav", "aiff", "flac", "alac"] {
+    for f in ["aiff", "wav", "flac", "alac"] {
         if !v.iter().any(|x| x == f) {
             v.push(f.to_string());
         }

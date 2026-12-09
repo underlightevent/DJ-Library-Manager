@@ -172,15 +172,15 @@ export function remasterAb(bypass: boolean) {
 
 /** Formats d'export du Remaster (MP3 : pas d'encodeur à licence permissive pour l'instant). */
 export type ExportFormat = "wav" | "aiff" | "flac" | "mp3";
-export const EXPORT_FORMATS: ExportFormat[] = ["wav", "aiff", "flac", "mp3"];
+export const EXPORT_FORMATS: ExportFormat[] = ["aiff", "wav", "flac", "mp3"];
 
-export async function remasterExport(id: number, settings: RemasterSettings, format: ExportFormat = "wav"): Promise<ExportResult> {
+export async function remasterExport(id: number, settings: RemasterSettings, format: ExportFormat = "aiff"): Promise<ExportResult> {
   if (!inTauri) return { trackId: 999, fileName: `Morceau (Remaster).${format}`, lufs: settings.targetLufs ?? -12, peakDb: settings.ceilingDb };
   return invoke<ExportResult>("remaster_export", { id, settings, format });
 }
 
 /** `settings` : préréglage de l'utilisateur (appliqué tel quel, sans analyse). */
-export async function remasterBatch(ids: number[], preset: string, settings: RemasterSettings | null = null, format: ExportFormat = "wav"): Promise<boolean> {
+export async function remasterBatch(ids: number[], preset: string, settings: RemasterSettings | null = null, format: ExportFormat = "aiff"): Promise<boolean> {
   if (!inTauri) return true;
   return invoke<boolean>("remaster_batch", { ids, preset, settings, format });
 }

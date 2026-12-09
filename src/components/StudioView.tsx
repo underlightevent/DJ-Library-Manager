@@ -531,7 +531,7 @@ export function StudioView({ pair, keyNotation, onToast }: { pair: [number, numb
     }
   };
   const exportOne = async (x: TransitionInfo) => {
-    const p = await pickSave(t("studio.export"), `${x.aTitle} → ${x.bTitle}.wav`.replace(/[\\/:*?"<>|]/g, "_"), "wav", "WAV");
+    const p = await pickSave(t("studio.export"), `${x.aTitle} → ${x.bTitle}.aiff`.replace(/[\\/:*?"<>|]/g, "_"), "aiff", "AIFF");
     if (!p) return;
     try {
       onToast(t("studio.exporting"));

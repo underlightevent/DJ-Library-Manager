@@ -199,9 +199,9 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
   const [format, setFormatState] = useState<ExportFormat>(() => {
     try {
       const f = localStorage.getItem("remaster.format") as ExportFormat | null;
-      return f && EXPORT_FORMATS.includes(f) ? f : "wav";
+      return f && EXPORT_FORMATS.includes(f) ? f : "aiff";
     } catch {
-      return "wav";
+      return "aiff";
     }
   });
   const setFormat = (f: ExportFormat) => {
@@ -478,7 +478,6 @@ export function RemasterView({ selection, playingId, onToast, onOpenTrack }: Pro
             {EXPORT_FORMATS.map((f) => (
               <option key={f} value={f}>{t(`remaster.formats.${f}`)}</option>
             ))}
-            <option value="mp3" disabled>{t("remaster.formats.mp3")}</option>
           </select>
         </label>
         <button className="btn btn-primary" disabled={busy != null} onClick={() => void exportWav()}>

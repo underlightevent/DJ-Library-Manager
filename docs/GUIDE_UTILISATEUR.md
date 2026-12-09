@@ -533,6 +533,12 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
+## Nouveautés 0.9.42 : où les trouver
+
+- **AIFF partout** : les nouveaux fichiers (pistes séparées, DJ Edit, Remaster, transitions du Studio) sont créés en AIFF 24 bits. Pour convertir vos WAV : sélectionnez-les, menu « … » › Convertir, format « AIFF (recommandé) ».
+- **Doublons** : Réglages › Qualité › ordre de préférence, AIFF en premier par défaut.
+- **Défilement rapide** : les titres apparaissent plus vite ; les pochettes suivent juste après et sont gardées sur l'ordinateur pour les fois suivantes.
+
 ## Nouveautés 0.9.41 : où les trouver
 
 - **Annuler une tâche** : bouton « Annuler » de la bulle en bas à droite (ou croix dans la liste des tâches). Il affiche « Arrêt en cours… » le temps de finir le fichier en cours.

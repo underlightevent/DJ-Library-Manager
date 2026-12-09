@@ -470,7 +470,7 @@ async fn studio_transitions(state: State<'_, AppState>, track_id: i64) -> Result
     .await
 }
 
-/// Rendu audio d'une transition enregistrée en WAV (24 bits), dans le dossier choisi.
+/// Rendu audio d'une transition enregistrée en AIFF (par défaut) ou WAV, 24 bits, dans le dossier choisi.
 #[tauri::command]
 async fn studio_export(state: State<'_, AppState>, id: i64, path: String) -> Result<(), AppError> {
     let lib = state.library()?.clone();
@@ -492,9 +492,17 @@ async fn studio_export(state: State<'_, AppState>, id: i64, path: String) -> Res
         if dest.exists() {
             return Err(AppError::InvalidSetting("exists".into()));
         }
-        let mut w = remaster::engine::Wav24::create(&dest, audio::studio::RATE, 2)?;
+        let aiff = dest.extension().map(|e| e.eq_ignore_ascii_case("aiff") || e.eq_ignore_ascii_case("aif")).unwrap_or(false);
+        // AIFF (format de référence) : rendu WAV temporaire, recopié sans perte puis vérifié.
+        let wav = if aiff { dest.with_extension("djlm-rendu.wav") } else { dest.clone() };
+        let mut w = remaster::engine::Wav24::create(&wav, audio::studio::RATE, 2)?;
         w.write(&out)?;
         w.finish()?;
+        if aiff {
+            let r = convert::transcode_exact(&wav, &dest, "aiff");
+            let _ = std::fs::remove_file(&wav);
+            r.map_err(AppError::InvalidSetting)?;
+        }
         Ok(())
     })
     .await
@@ -705,11 +713,47 @@ async fn history_apply(state: State<'_, AppState>, batch: Option<i64>, redo: boo
 async fn track_cover(state: State<'_, AppState>, id: i64, size: Option<u32>) -> Result<Option<String>, AppError> {
     let lib = state.library()?.clone();
     blocking(move || {
+        let size = size.unwrap_or(600);
         let conn = db::open_worker(lib.db_path())?;
+        // Vignettes du tableau (0.9.42) : gardées sur le disque de l'ordinateur, pour ne pas
+        // relire le fichier audio à chaque défilement. Un fichier par morceau et par taille ; son
+        // en-tête (taille et date du fichier audio) dit si la pochette a changé depuis.
+        let small = size <= 200;
+        let (fsize, mtime, status): (i64, i64, String) =
+            conn.query_row("SELECT size, mtime, status FROM tracks WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        let mut header = Vec::with_capacity(16);
+        header.extend_from_slice(&fsize.to_le_bytes());
+        header.extend_from_slice(&mtime.to_le_bytes());
+        let cached = lib.db_path().parent().map(|p| p.join("thumbs").join(format!("{id}-{size}.bin"))).unwrap_or_default();
+        if small {
+            if let Ok(bytes) = std::fs::read(&cached) {
+                if bytes.len() >= 16 && bytes[..16] == header[..] {
+                    let jpg = &bytes[16..];
+                    return Ok((!jpg.is_empty()).then(|| format!("data:image/jpeg;base64,{}", util::b64_encode(jpg))));
+                }
+            }
+            // Fichier cloud pas encore téléchargé : on ne le fait pas télécharger pour une vignette.
+            if status == "cloud" {
+                return Ok(None);
+            }
+        }
         let Some(path) = lib.track_path(&conn, id)? else { return Ok(None) };
-        let Ok(Some(cover)) = tags::write::current_cover(&path) else { return Ok(None) };
-        let thumb = artwork::thumbnail(&cover.data, size.unwrap_or(600)).unwrap_or(cover.data);
-        Ok(Some(format!("data:image/jpeg;base64,{}", util::b64_encode(&thumb))))
+        let cover = tags::write::current_cover(&path).ok().flatten();
+        let thumb = cover.map(|c| artwork::thumbnail(&c.data, size).unwrap_or(c.data));
+        if small {
+            // Aucune pochette : en-tête seul (pas de nouvelle lecture du fichier au prochain défilement).
+            if let Some(dir) = cached.parent() {
+                if std::fs::create_dir_all(dir).is_ok() {
+                    let mut data = header;
+                    data.extend_from_slice(thumb.as_deref().unwrap_or(&[]));
+                    let tmp = cached.with_extension("part");
+                    if std::fs::write(&tmp, &data).is_ok() {
+                        let _ = std::fs::rename(&tmp, &cached);
+                    }
+                }
+            }
+        }
+        Ok(thumb.map(|t| format!("data:image/jpeg;base64,{}", util::b64_encode(&t))))
     })
     .await
 }
@@ -2476,7 +2520,7 @@ async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster
         let conn = db::open_worker(lib.db_path())?;
         let task = lib.tasks.start("tasks.remaster", None);
         let batch = history::begin_batch(&conn, "history.remaster", None)?;
-        let format = format.unwrap_or_else(|| "wav".into());
+        let format = format.unwrap_or_else(|| prep::derive::DEFAULT_FORMAT.into());
         let r = remaster::engine::export_as(&lib, &conn, id, &settings, &format, batch, Some(&task));
         match &r {
             Ok(_) => task.finish(),
@@ -2495,7 +2539,7 @@ async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster
 /// Remaster en lot (préréglage appliqué à chaque morceau), en tâche de fond.
 #[tauri::command]
 async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: String, settings: Option<remaster::dsp::Settings>, format: Option<String>) -> Result<bool, AppError> {
-    let format = format.unwrap_or_else(|| "wav".into());
+    let format = format.unwrap_or_else(|| prep::derive::DEFAULT_FORMAT.into());
     use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
     if REMASTER_RUNNING.swap(true, Ordering::SeqCst) {

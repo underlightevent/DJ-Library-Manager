@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.9.42 — L'AIFF devient le format recommandé et de référence ; défilement rapide plus fluide
+
+- **Défilement rapide dans la bibliothèque** : les titres de l'endroit où vous vous arrêtez sont chargés en premier (les positions dépassées ne font plus attendre), avec une plus grande avance de part et d'autre. Les vignettes de pochette arrivent ensuite, quelques-unes à la fois, et sont gardées sur l'ordinateur : elles ne relisent plus le fichier audio à chaque passage. Un fichier cloud non téléchargé n'est pas téléchargé pour sa vignette.
+- **Nouveaux fichiers en AIFF 24 bits** : pistes séparées (voix, instrumental, 4 pistes), DJ Edit et export Remaster sont maintenant créés en AIFF par défaut (son identique au bit près, vérifié ; pochette lue par Rekordbox). Le Remaster garde votre choix si vous aviez déjà choisi un autre format.
+- **Conversion** : AIFF est proposé en premier et marqué « recommandé ».
+- **Studio** : l'export d'une transition propose un fichier AIFF.
+- **Doublons** : l'ordre de préférence par défaut des formats sans perte devient AIFF > WAV > FLAC (si vous l'aviez changé, votre choix est gardé).
+- Les textes d'aide recommandent l'AIFF partout.
+
 ## 0.9.41 — « Annuler » fiable, éléments à télécharger, mises à jour en fin de Réglages
 
 - **« Annuler » une tâche** : le bouton affiche tout de suite « Arrêt en cours… ». Une indexation, un calcul d'empreintes ou de formes d'onde annulé ne relance plus aussitôt la tâche suivante (ce qui donnait l'impression que rien ne s'arrêtait) ; ils reprennent au prochain démarrage, à « Réindexer » ou à l'ajout d'un dossier. Une tâche annulée n'est plus affichée « en erreur ».

@@ -5,7 +5,7 @@ import type { EditReport } from "../core/edit";
 import { convertApply, convertPreview, playlistAdd, playlistCreate, playlistsList, type ConvertItem, type ConvertTarget, type Playlist } from "../core/rekordbox";
 import { Modal } from "./Modal";
 
-/** Conversion sans perte (AIFF ou WAV, 16 / 24 bits) : aperçu, alertes Rekordbox, confirmation. */
+/** Conversion sans perte (AIFF recommandé, WAV ou FLAC, 16 / 24 bits) : aperçu, alertes Rekordbox, confirmation. */
 export function ConvertDialog({ ids, onClose, onDone }: { ids: number[]; onClose: () => void; onDone: (r: EditReport) => void }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<ConvertItem[] | null>(null);
@@ -47,7 +47,7 @@ export function ConvertDialog({ ids, onClose, onDone }: { ids: number[]; onClose
         <label className="chip-select">
           {t("convert.format")}
           <select value={target.format} onChange={(e) => setTarget({ ...target, format: e.target.value as ConvertTarget["format"] })}>
-            <option value="aiff">AIFF</option>
+            <option value="aiff">{t("formats.aiffRecommended")}</option>
             <option value="wav">WAV</option>
             <option value="flac">FLAC</option>
           </select>

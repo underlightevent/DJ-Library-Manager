@@ -305,7 +305,7 @@
     "usbCopy": "Copie vers la clé USB",
     "loudness": "Mesure du volume (LUFS)",
     "analysis": "Analyse BPM, tonalité et énergie",
-    "remaster": "Export Remaster (WAV)",
+    "remaster": "Export Remaster",
     "remasterBatch": "Remaster en lot",
     "structure": "Analyse de la structure",
     "djedit": "DJ edit",
@@ -549,7 +549,7 @@
     "loudness": "Mesurer le volume (LUFS)",
     "repairDates": "Réparer les dates abîmées…",
     "remaster": "Remaster…",
-    "convertLossless": "Convertir (AIFF / WAV sans perte)…",
+    "convertLossless": "Convertir (AIFF recommandé, sans perte)…",
     "structure": "Analyser la structure (repères)",
     "similar": "Morceaux similaires…",
     "transition": "Essayer l'enchaînement des 2 morceaux",
@@ -1268,7 +1268,7 @@
   "convert": {
     "title_one": "Convertir {{count}} morceau sans perte",
     "title_other": "Convertir {{count}} morceaux sans perte",
-    "hint": "FLAC, ALAC, AIFF ou WAV vers AIFF ou WAV. Le son reste identique au bit près (sauf si vous choisissez une profondeur plus faible). Le nouveau fichier reçoit tous les tags et la pochette. Chaque fichier est vérifié avant d'être gardé.",
+    "hint": "FLAC, ALAC, AIFF ou WAV vers AIFF (recommandé), WAV ou FLAC. Le son reste identique au bit près (sauf si vous choisissez une profondeur plus faible). Le nouveau fichier reçoit tous les tags et la pochette. Chaque fichier est vérifié avant d'être gardé.",
     "rekordboxAlert_one": "{{count}} de ces morceaux est déjà dans Rekordbox : le nouveau fichier y sera un nouveau morceau (notes, repères et playlists de Rekordbox ne suivent pas).",
     "rekordboxAlert_other": "{{count}} de ces morceaux sont déjà dans Rekordbox : les nouveaux fichiers y seront de nouveaux morceaux (notes, repères et playlists de Rekordbox ne suivent pas).",
     "after": "Les fichiers d'origine partent en quarantaine : vous pourrez les restaurer, ou vider la quarantaine une fois les nouveaux fichiers vérifiés. Ctrl+Z annule tout.",
@@ -1781,7 +1781,7 @@
     "compare": "Comparer le spectre",
     "computing": "Calcul…",
     "spectrumHint": "Cliquez sur « Actualiser » pour comparer l'original et le résultat.",
-    "export": "Exporter en WAV",
+    "export": "Exporter en AIFF",
     "exporting": "Export en cours…",
     "exported": "« {{name}} » créé : {{lufs}} LUFS, crête {{peak}} dB. Ctrl+Z l'envoie en quarantaine.",
     "open": "Voir",
@@ -1789,7 +1789,7 @@
     "batchStarted_one": "Remaster de {{count}} morceau lancé en tâche de fond.",
     "batchStarted_other": "Remaster de {{count}} morceaux lancé en tâche de fond.",
     "batchRunning": "Un Remaster en lot est déjà en cours.",
-    "exportHint": "L'original n'est jamais modifié : un nouveau fichier « … (Remaster) » est créé à côté dans le format choisi (WAV, AIFF ou FLAC, 24 bits, sans perte), avec les tags et la pochette, la version complétée de « Remaster », et ajouté à la bibliothèque. AIFF et FLAC sont vérifiés : leur son est identique au WAV au bit près.",
+    "exportHint": "L'original n'est jamais modifié : un nouveau fichier « … (Remaster) » est créé à côté dans le format choisi (AIFF recommandé, WAV ou FLAC, 24 bits, sans perte), avec les tags et la pochette, la version complétée de « Remaster », et ajouté à la bibliothèque. AIFF et FLAC sont vérifiés : leur son est identique au rendu au bit près.",
     "limits": "Ce que Remaster peut faire : volume, équilibre graves / aigus, densité, image stéréo. Ce qu'il ne peut pas faire : recréer les aigus perdus d'un MP3 basse qualité. Comparez toujours avant / après.",
     "builtinPresets": "Préréglages intégrés (analyse du morceau)",
     "myPresets": "Mes préréglages",
@@ -1867,7 +1867,7 @@
     "format": "Format",
     "formats": {
       "wav": "WAV 24 bits",
-      "aiff": "AIFF 24 bits (pochette lue par Rekordbox)",
+      "aiff": "AIFF 24 bits — recommandé (pochette lue par Rekordbox)",
       "flac": "FLAC 24 bits (sans perte, plus léger)",
       "mp3": "MP3 320 kbit/s (avec perte : pour les clés USB et vieux lecteurs)"
     },
@@ -1933,7 +1933,7 @@
     "djeditLonger": "Le morceau sera plus long de {{seconds}} s.",
     "djeditRun": "Créer le DJ edit",
     "djeditDone": "« {{name}} » créé. Ctrl+Z l'envoie en quarantaine.",
-    "newFileHint": "Un nouveau fichier WAV 24 bits est créé à côté de l'original (tags et pochette recopiés) et ajouté à la bibliothèque. L'original n'est jamais modifié.",
+    "newFileHint": "Un nouveau fichier AIFF 24 bits (format recommandé : son identique au bit près, pochette lue par Rekordbox) est créé à côté de l'original, avec les tags et la pochette, et ajouté à la bibliothèque. L'original n'est jamais modifié.",
     "stemsTitle": "Séparer « {{name}} »",
     "stemsSetup": "Séparation voix / instrumental",
     "stemsAbout": "La séparation utilise Demucs, un modèle d'intelligence artificielle libre créé par Meta, qui tourne sur votre ordinateur (rien n'est envoyé sur internet).",
@@ -1987,10 +1987,10 @@
     },
     "usbFix": {
       "unreadable": "Recopiez ces fichiers depuis la bibliothèque (copie vérifiée de l'application).",
-      "format": "Convertissez-les en AIFF ou WAV (… › Convertir) avant de les copier.",
+      "format": "Convertissez-les en AIFF (recommandé) avant de les copier (… › Convertir).",
       "rate": "Ces lecteurs lisent jusqu'à 48 kHz (anciens) ou 96 kHz : exportez une version à 44,1 kHz.",
       "depth": "Utilisez du 16 ou 24 bits (… › Convertir, profondeur 24 bits).",
-      "float": "Convertissez en WAV ou AIFF 24 bits (… › Convertir).",
+      "float": "Convertissez en AIFF 24 bits (… › Convertir).",
       "path_long": "Raccourcissez les noms de dossiers ou de fichiers.",
       "big_file": "FAT32 ne peut pas garder de fichier de plus de 4 Go.",
       "cover_heavy": "Les pochettes de plus de 1500 px ralentissent l'affichage sur les lecteurs : 1000 px suffisent."
@@ -2425,7 +2425,7 @@
       "34": "Un fichier illisible pendant la lecture continue est sauté avec un fondu et signalé.",
       "35": "Importez votre XML Rekordbox : le Studio utilise ses grilles et repères, la lecture continue ses fondus.",
       "36": "Dans le Studio, sans grille Rekordbox, « Premier temps ici » et « Tap tempo » calent la grille à la main.",
-      "37": "Exportez une transition du Studio en WAV pour la réécouter sur votre téléphone.",
+      "37": "Exportez une transition du Studio en AIFF pour la réécouter sur votre téléphone.",
       "38": "Les transitions sauvegardées se retrouvent dans le panneau de détail de chacun des deux morceaux.",
       "39": "Dans la recherche universelle, ▶ écoute un extrait de 30 secondes d'un morceau que vous n'avez pas.",
       "40": "Le badge « Autre version possédée » signale que vous avez déjà une autre version du morceau.",
@@ -3938,5 +3938,8 @@
     "removed": "Élément supprimé. Vous pourrez le retélécharger à tout moment.",
     "failed": "Le téléchargement n'a pas abouti. Vérifiez la connexion, puis réessayez.",
     "privacy": "Le moteur (ONNX Runtime de Microsoft) et le modèle Demucs sont vérifiés par leur empreinte. Rien n'est envoyé sur internet."
+  },
+  "formats": {
+    "aiffRecommended": "AIFF (recommandé)"
   }
 }

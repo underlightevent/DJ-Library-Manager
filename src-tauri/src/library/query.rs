@@ -765,6 +765,20 @@ mod tests {
     }
 
     #[test]
+    fn lignes_rapides_sur_100000_morceaux() {
+        let mut conn = open_in_memory().unwrap();
+        fill_fast(&mut conn, 100_000);
+        let mounts = HashMap::new();
+        let ids: Vec<i64> = (50_000..50_400).collect();
+        let t = Instant::now();
+        let r = rows(&conn, &ids, &mounts).unwrap();
+        let ms = t.elapsed().as_millis();
+        eprintln!("400 lignes : {ms} ms");
+        assert_eq!(r.len(), 400);
+        assert!(ms < 200, "{ms} ms");
+    }
+
+    #[test]
     fn recherche_rapide_sur_100000_morceaux() {
         let mut conn = open_in_memory().unwrap();
         fill_fast(&mut conn, 100_000);

@@ -263,12 +263,13 @@ export function TrackTable(props: Props) {
   const first = items[0]?.index ?? 0;
   const last = items[items.length - 1]?.index ?? 0;
 
-  // Charger les lignes visibles (avec une marge) qui ne sont pas encore connues.
+  // Charger les lignes visibles d'abord, puis une marge de part et d'autre (défilement fluide).
   useEffect(() => {
     if (ids.length === 0) return;
-    const from = Math.max(0, first - 60);
-    const to = Math.min(ids.length, last + 60);
-    const missing = ids.slice(from, to).filter((id) => !rows.has(id));
+    const margin = 150;
+    const visibleIds = ids.slice(first, last + 1);
+    const around = [...ids.slice(last + 1, Math.min(ids.length, last + 1 + margin)), ...ids.slice(Math.max(0, first - margin), first)];
+    const missing = [...visibleIds, ...around].filter((id) => !rows.has(id));
     if (missing.length) onNeedRows(missing);
   }, [first, last, ids, rows, onNeedRows, props.rowsVersion]);
 

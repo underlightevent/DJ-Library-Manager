@@ -911,3 +911,9 @@ L'arrêt demandé était bien transmis, mais la fin d'une indexation lançait le
 
 ### D-945 · Éléments à télécharger
 Un seul élément aujourd'hui (moteur ONNX Runtime + modèle Demucs, environ 210 Mo), proposé au 3e écran du premier lancement et dans Réglages, jamais téléchargé sans clic. La suppression n'efface que ces deux fichiers dans les données de l'application (aucun fichier audio). La liste est prévue pour accueillir d'autres éléments plus tard.
+
+### D-946 · AIFF, format recommandé et de référence
+Demande de l'utilisateur. Rekordbox lit tous les tags et la pochette d'un AIFF (seulement 5 champs et aucune pochette pour un WAV), pour un son identique. Les fichiers créés par l'application (pistes séparées, DJ Edit, Remaster, transition du Studio) sont rendus en WAV temporaire puis recopiés en AIFF 24 bits, son comparé échantillon par échantillon avant de garder le fichier. L'ordre par défaut des doublons devient AIFF > WAV > FLAC. Les choix déjà faits par l'utilisateur (format du Remaster, ordre des doublons) ne sont pas modifiés. Les WAV existants ne sont jamais convertis sans demande.
+
+### D-947 · Défilement rapide du tableau
+Mesure : 400 lignes sur 100 000 morceaux se lisent en 2 ms dans la base ; la lenteur venait de l'affichage. (1) Les demandes de lignes s'empilaient pendant un défilement rapide et celles de l'endroit final passaient en dernier : une seule demande à la fois, toujours pour la dernière position, lignes visibles d'abord puis 150 de part et d'autre. (2) Chaque vignette relisait le fichier audio (parfois sur un disque USB ou un cloud), même pour des lignes déjà sorties de l'écran : file d'attente (3 à la fois, les plus récentes d'abord, retirées si la ligne disparaît, lancées après 120 ms d'affichage) et vignettes gardées dans le dossier « thumbs » des données de l'application (un fichier par morceau, en-tête taille + date du fichier audio pour savoir si la pochette a changé).

@@ -305,7 +305,7 @@
     "usbCopy": "Copy to USB key",
     "loudness": "Loudness measurement (LUFS)",
     "analysis": "BPM, key and energy analysis",
-    "remaster": "Remaster export (WAV)",
+    "remaster": "Remaster export",
     "remasterBatch": "Batch remaster",
     "structure": "Structure analysis",
     "djedit": "DJ edit",
@@ -549,7 +549,7 @@
     "loudness": "Measure loudness (LUFS)",
     "repairDates": "Repair broken dates…",
     "remaster": "Remaster…",
-    "convertLossless": "Convert (lossless AIFF / WAV)…",
+    "convertLossless": "Convert (AIFF recommended, lossless)…",
     "structure": "Analyse structure (cues)",
     "similar": "Similar tracks…",
     "transition": "Try the mix of the 2 tracks",
@@ -1268,7 +1268,7 @@
   "convert": {
     "title_one": "Convert {{count}} track losslessly",
     "title_other": "Convert {{count}} tracks losslessly",
-    "hint": "FLAC, ALAC, AIFF or WAV to AIFF or WAV. The sound stays bit-identical (unless you choose a lower bit depth). The new file gets every tag and the cover. Each file is verified before it is kept.",
+    "hint": "FLAC, ALAC, AIFF or WAV to AIFF (recommended), WAV or FLAC. The sound stays bit-identical (unless you choose a lower bit depth). The new file gets all the tags and the artwork. Every file is checked before it is kept.",
     "rekordboxAlert_one": "{{count}} of these tracks is already in Rekordbox: the new file will be a new track there (Rekordbox ratings, cues and playlists do not follow).",
     "rekordboxAlert_other": "{{count}} of these tracks are already in Rekordbox: the new files will be new tracks there (Rekordbox ratings, cues and playlists do not follow).",
     "after": "The original files go to quarantine: you can restore them, or empty the quarantine once the new files are checked. Ctrl+Z undoes everything.",
@@ -1781,7 +1781,7 @@
     "compare": "Compare spectrum",
     "computing": "Computing…",
     "spectrumHint": "Click “Refresh” to compare the original and the result.",
-    "export": "Export as WAV",
+    "export": "Export as AIFF",
     "exporting": "Exporting…",
     "exported": "“{{name}}” created: {{lufs}} LUFS, peak {{peak}} dB. Ctrl+Z moves it to quarantine.",
     "open": "Show",
@@ -1789,7 +1789,7 @@
     "batchStarted_one": "Remaster of {{count}} track started in the background.",
     "batchStarted_other": "Remaster of {{count}} tracks started in the background.",
     "batchRunning": "A batch remaster is already running.",
-    "exportHint": "The original is never changed: a new “… (Remaster)” file is created next to it in the chosen format (WAV, AIFF or FLAC, 24-bit, lossless), with tags and artwork, the version completed with “Remaster”, and added to the library. AIFF and FLAC are checked: their sound is bit-identical to the WAV.",
+    "exportHint": "The original is never modified: a new “… (Remaster)” file is created next to it in the chosen format (AIFF recommended, WAV or FLAC, 24-bit, lossless), with the tags and artwork, the version completed with “Remaster”, and added to the library. AIFF and FLAC are verified: their sound is bit-identical to the render.",
     "limits": "What Remaster can do: loudness, low / high balance, density, stereo image. What it cannot do: bring back the highs lost in a low-quality MP3. Always compare before / after.",
     "builtinPresets": "Built-in presets (track analysis)",
     "myPresets": "My presets",
@@ -1867,7 +1867,7 @@
     "format": "Format",
     "formats": {
       "wav": "WAV 24-bit",
-      "aiff": "AIFF 24-bit (artwork read by Rekordbox)",
+      "aiff": "AIFF 24-bit — recommended (artwork read by Rekordbox)",
       "flac": "FLAC 24-bit (lossless, smaller)",
       "mp3": "MP3 320 kbit/s (lossy: for USB sticks and older players)"
     },
@@ -1933,7 +1933,7 @@
     "djeditLonger": "The track will be {{seconds}} s longer.",
     "djeditRun": "Create the DJ edit",
     "djeditDone": "“{{name}}” created. Ctrl+Z sends it to quarantine.",
-    "newFileHint": "A new 24-bit WAV is created next to the original (tags and cover copied) and added to the library. The original is never modified.",
+    "newFileHint": "A new 24-bit AIFF file (recommended format: bit-identical sound, artwork read by Rekordbox) is created next to the original, with the tags and artwork, and added to the library. The original is never modified.",
     "stemsTitle": "Split “{{name}}”",
     "stemsSetup": "Vocals / instrumental separation",
     "stemsAbout": "Separation uses Demucs, an open AI model created by Meta, running on your computer (nothing is sent over the internet).",
@@ -1987,10 +1987,10 @@
     },
     "usbFix": {
       "unreadable": "Copy these files again from the library (verified copy).",
-      "format": "Convert them to AIFF or WAV (… › Convert) before copying.",
+      "format": "Convert them to AIFF (recommended) before copying (… › Convert).",
       "rate": "These players read up to 48 kHz (older) or 96 kHz: export a 44.1 kHz version.",
       "depth": "Use 16 or 24 bits (… › Convert, 24-bit).",
-      "float": "Convert to 24-bit WAV or AIFF (… › Convert).",
+      "float": "Convert to 24-bit AIFF (… › Convert).",
       "path_long": "Shorten folder or file names.",
       "big_file": "FAT32 cannot hold files over 4 GB.",
       "cover_heavy": "Covers over 1500 px slow down the players: 1000 px is enough."
@@ -2425,7 +2425,7 @@
       "34": "An unreadable file during continuous play is skipped with a fade and reported.",
       "35": "Import your Rekordbox XML: the Studio uses its grids and cues, continuous play its fades.",
       "36": "In the Studio, without a Rekordbox grid, “First beat here” and “Tap tempo” set the grid by hand.",
-      "37": "Export a Studio transition as WAV to listen to it on your phone.",
+      "37": "Export a Studio transition as AIFF to listen to it again on your phone.",
       "38": "Saved transitions appear in the details panel of both tracks.",
       "39": "In universal search, ▶ plays a 30-second preview of a track you don't own.",
       "40": "The “Other version owned” badge means you already have another version of the track.",
@@ -3938,5 +3938,8 @@
     "removed": "Component removed. You can download it again at any time.",
     "failed": "The download did not complete. Check your connection, then try again.",
     "privacy": "The engine (Microsoft ONNX Runtime) and the Demucs model are verified by their checksum. Nothing is sent over the internet."
+  },
+  "formats": {
+    "aiffRecommended": "AIFF (recommended)"
   }
 }
