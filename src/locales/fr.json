@@ -3762,7 +3762,32 @@
   },
   "busy": {
     "working": "Travail en cours…",
-    "elapsed": "{{seconds}} s"
+    "elapsed": "{{seconds}} s",
+    "what": {
+      "connect": "Connexion au compte (en attente du navigateur)…",
+      "account": "Lecture du compte de streaming…",
+      "importPlaylist": "Import de playlist…",
+      "online": "Recherche en ligne…",
+      "watch": "Chargement des sorties…",
+      "lyrics": "Recherche des paroles…",
+      "library": "Lecture de la bibliothèque…",
+      "tags": "Mise à jour des informations…",
+      "history": "Historique en cours…",
+      "files": "Rangement des fichiers…",
+      "duplicates": "Recherche des doublons…",
+      "quarantine": "Quarantaine en cours…",
+      "convert": "Conversion en cours…",
+      "export": "Échange avec un logiciel DJ…",
+      "copy": "Copie ou sauvegarde en cours…",
+      "remaster": "Remaster en cours…",
+      "silence": "Suppression du silence…",
+      "djedit": "DJ Edit en cours…",
+      "studio": "Préparation de l'enchaînement…",
+      "analysis": "Analyse du son…",
+      "sets": "Préparation du set…",
+      "player": "Ouverture du morceau…",
+      "update": "Installation de la mise à jour…"
+    }
   },
   "silence": {
     "hint": "Retire le silence (ou le son très faible) au début et à la fin d'un morceau. Comparez avant et après en écoutant n'importe quel moment, puis validez. Le son gardé est identique au bit près : rien n'est réencodé, les tags et la pochette sont gardés.",

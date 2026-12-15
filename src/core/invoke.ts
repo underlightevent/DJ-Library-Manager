@@ -7,6 +7,10 @@
  * le logiciel n'a pas planté pendant une opération longue sans fenêtre de progression.
  */
 import { invoke as tauriInvoke, type InvokeArgs } from "@tauri-apps/api/core";
+import { isQuiet } from "./busy";
+
+/** Au-delà, l'appel est noté dans le journal (nom de l'opération seulement) pour un diagnostic. */
+const SLOW_MS = 30_000;
 
 let nextId = 1;
 const pending = new Map<number, { cmd: string; since: number }>();
@@ -17,12 +21,17 @@ function changed() {
 }
 
 export async function invoke<T>(cmd: string, args?: InvokeArgs): Promise<T> {
+  if (isQuiet(cmd)) return tauriInvoke<T>(cmd, args);
   const id = nextId++;
+  const slow = setTimeout(() => {
+    void tauriInvoke("log_message", { level: "warn", message: `Opération longue : ${cmd} (plus de ${SLOW_MS / 1000} s)` }).catch(() => {});
+  }, SLOW_MS);
   pending.set(id, { cmd, since: Date.now() });
   changed();
   try {
     return await tauriInvoke<T>(cmd, args);
   } finally {
+    clearTimeout(slow);
     pending.delete(id);
     changed();
   }

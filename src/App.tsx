@@ -1676,7 +1676,7 @@ export default function App() {
       {manualSearch && selectedRows.length === 1 && (
         <ManualSearchPanel
           trackId={selectedRows[0].id}
-          current={{ ...selectedRows[0] }}
+          current={selectedRows[0]}
           hasCover={selectedRows[0].coverCount > 0}
           onClose={() => setManualSearch(false)}
           onDone={(r) => reportDone(r, "edit.saved")}

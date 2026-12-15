@@ -3762,7 +3762,32 @@
   },
   "busy": {
     "working": "Working…",
-    "elapsed": "{{seconds}} s"
+    "elapsed": "{{seconds}} s",
+    "what": {
+      "connect": "Connecting the account (waiting for the browser)…",
+      "account": "Reading the streaming account…",
+      "importPlaylist": "Importing a playlist…",
+      "online": "Searching online…",
+      "watch": "Loading releases…",
+      "lyrics": "Searching for lyrics…",
+      "library": "Reading the library…",
+      "tags": "Updating track information…",
+      "history": "Applying history…",
+      "files": "Organising files…",
+      "duplicates": "Looking for duplicates…",
+      "quarantine": "Working on the quarantine…",
+      "convert": "Converting…",
+      "export": "Exchanging with DJ software…",
+      "copy": "Copying or backing up…",
+      "remaster": "Remastering…",
+      "silence": "Removing silence…",
+      "djedit": "Working on the DJ Edit…",
+      "studio": "Preparing the transition…",
+      "analysis": "Analysing the sound…",
+      "sets": "Preparing the set…",
+      "player": "Opening the track…",
+      "update": "Installing the update…"
+    }
   },
   "silence": {
     "hint": "Removes silence (or very quiet sound) at the start and end of a track. Compare before and after by listening to any moment, then confirm. The kept sound is bit-identical: nothing is re-encoded, tags and cover are kept.",

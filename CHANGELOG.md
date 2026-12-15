@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.43 — « Travail en cours » ne reste plus affiché sans raison, et dit ce qu'il fait
+
+- **Corrigé** : la recherche en ligne d'un morceau (depuis le panneau de détail) redemandait les mêmes pochettes à chaque rafraîchissement de l'écran. Les demandes s'empilaient et « Travail en cours » restait affiché pendant de longues minutes, même fenêtre fermée. Les pochettes ne sont plus demandées qu'une fois, apparaissent au fur et à mesure, et tout s'arrête quand on ferme ou change de morceau.
+- **Corrigé** : dans cette même fenêtre et dans À valider, un rafraîchissement de l'écran pouvait effacer les corrections tapées à la main.
+- **L'indicateur nomme l'opération** (« Recherche en ligne… », « Rangement des fichiers… », « Connexion au compte (en attente du navigateur)… ») et ne s'affiche plus pour les petits chargements d'arrière-plan.
+- Une opération de plus de 30 secondes est notée dans le journal (son nom seulement), pour pouvoir trouver la cause si cela se reproduit.
+
 ## 0.9.42 — L'AIFF devient le format recommandé et de référence ; défilement rapide plus fluide
 
 - **Défilement rapide dans la bibliothèque** : les titres de l'endroit où vous vous arrêtez sont chargés en premier (les positions dépassées ne font plus attendre), avec une plus grande avance de part et d'autre. Les vignettes de pochette arrivent ensuite, quelques-unes à la fois, et sont gardées sur l'ordinateur : elles ne relisent plus le fichier audio à chaque passage. Un fichier cloud non téléchargé n'est pas téléchargé pour sa vignette.

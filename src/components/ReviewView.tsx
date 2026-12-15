@@ -10,6 +10,8 @@ import {
   onlineCoverFetch,
   onlineCoverPreviews,
   onlineManualSearch,
+  sortCovers,
+  withoutRepeatedCovers,
   onlineReject,
   onlineResults,
   onEventOnline,
@@ -245,7 +247,12 @@ export function CandidateCompare(p: {
 }
 
 /** État partagé d'une comparaison : candidat, champs cochés, pochettes, recadrage. */
-function useCompareState(current: Current | null, candidates: Candidate[], hasCover: boolean, key: string) {
+function useCompareState(current: Current | null, list: Candidate[], hasCover: boolean, key: string) {
+  // Même liste tant que son contenu ne change pas : un rafraîchissement de l'écran n'efface plus
+  // les corrections tapées à la main et ne relance rien (0.9.43).
+  const listRef = useRef(list);
+  if (listRef.current !== list && JSON.stringify(listRef.current) !== JSON.stringify(list)) listRef.current = list;
+  const candidates = listRef.current;
   const [chosen, setChosen] = useState(0);
   const [fields, setFields] = useState<string[]>([]);
   const [previews, setPreviews] = useState<CoverPreview[]>([]);
@@ -294,23 +301,35 @@ function useCompareState(current: Current | null, candidates: Candidate[], hasCo
     setFields((fs) => (g && g !== show(cur.genre) ? (fs.includes("genre") ? fs : [...fs, "genre"]) : fs.filter((x) => x !== "genre")));
   }, [edits]);
 
+  // Pochettes proposées (0.9.43) : redemandées seulement si leurs adresses changent vraiment (un
+  // simple rafraîchissement de l'écran relançait tout, et les demandes s'empilaient pendant des
+  // minutes). Un résultat à la fois : dès que l'on change de morceau ou que l'on ferme, on s'arrête.
+  const candidatesRef = useRef(candidates);
+  candidatesRef.current = candidates;
+  const coversKey = `${key}|${candidates.slice(0, 5).flatMap((c) => c.covers.map((v) => v.url)).join("|")}`;
   useEffect(() => {
-    if (candidates.length === 0) return;
+    const list = withoutRepeatedCovers(candidatesRef.current.slice(0, 5));
+    if (candidatesRef.current.length === 0) return;
     let stale = false;
     setLoadingCovers(true);
-    onlineCoverPreviews(candidates.slice(0, 5))
-      .then((p) => {
+    void (async () => {
+      let found: CoverPreview[] = [];
+      for (const c of list) {
+        const p = await onlineCoverPreviews([c]).catch(() => [] as CoverPreview[]);
         if (stale) return;
-        setPreviews(p);
-        // Présélection : sans pochette actuelle, la plus grande et la plus carrée.
-        setCover((cur) => cur ?? (hasCover || p.length === 0 ? "none" : p[0]));
-      })
-      .catch(() => {})
-      .finally(() => !stale && setLoadingCovers(false));
+        if (p.length) {
+          found = sortCovers([...found, ...p]);
+          setPreviews(found);
+        }
+      }
+      // Présélection : sans pochette actuelle, la plus grande et la plus carrée.
+      setCover((cur) => cur ?? (hasCover || found.length === 0 ? "none" : found[0]));
+      setLoadingCovers(false);
+    })();
     return () => {
       stale = true;
     };
-  }, [candidates, hasCover]);
+  }, [coversKey, hasCover]);
 
   return { chosen, setChosen, fields, setFields, previews, loadingCovers, cover, setCover, edits, edit };
 }

@@ -176,3 +176,18 @@ export async function inboxFile(ids: number[], volumeId: number, target: string)
   if (!inTauri) return { batchId: null, ok: ids.length, failures: [] };
   return invoke<EditReport>("inbox_file", { ids, volumeId, target });
 }
+
+/** Résultats qui ont une pochette à télécharger, chaque adresse une seule fois. */
+export function withoutRepeatedCovers(list: Candidate[]): Candidate[] {
+  const seen = new Set<string>();
+  return list
+    .map((c) => ({ ...c, covers: c.covers.filter((v) => !seen.has(v.url) && !!seen.add(v.url)) }))
+    .filter((c) => c.covers.length > 0);
+}
+
+/** Pochettes carrées d'abord, puis les plus grandes. */
+export function sortCovers(list: CoverPreview[]): CoverPreview[] {
+  const min = (p: CoverPreview) => Math.min(p.width, p.height);
+  const square = (p: CoverPreview) => (min(p) / Math.max(p.width, p.height, 1) >= 0.9 ? 1 : 0);
+  return [...list].sort((a, b) => square(b) - square(a) || min(b) - min(a));
+}
