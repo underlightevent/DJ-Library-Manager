@@ -7644,3 +7644,22 @@ img.cover-thumb:hover {
 .settings-update .about {
   margin-top: var(--space-4);
 }
+
+/* Titre en lecture : cliquable, montre le morceau dans la bibliothèque (0.9.44). */
+.player-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.player-open:hover .player-title {
+  text-decoration: underline;
+}
+.player-cover.clickable {
+  cursor: pointer;
+}

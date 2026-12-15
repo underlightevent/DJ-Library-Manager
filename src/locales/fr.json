@@ -363,7 +363,10 @@
     "key": "Tonalité du morceau en lecture",
     "keyShort": "Clé",
     "silenceBefore": "Original (avant suppression du silence)",
-    "silenceAfter": "Résultat (sans silence)"
+    "silenceAfter": "Résultat (sans silence)",
+    "showInLibrary": "Afficher dans la bibliothèque",
+    "shownAll": "Ce morceau était masqué : la bibliothèque entière est affichée.",
+    "backToList": "Revenir à ma liste"
   },
   "settings": {
     "title": "Réglages",

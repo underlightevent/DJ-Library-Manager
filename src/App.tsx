@@ -500,7 +500,8 @@ export default function App() {
   const [usbCheckOpen, setUsbCheckOpen] = useState(false);
   const [bpmTapOpen, setBpmTapOpen] = useState(false);
   // Fichiers créés (DJ edit, séparation) : sélectionnés et montrés dans la bibliothèque.
-  const [revealId, setRevealId] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState<{ id: number } | null>(null);
+  const clearRevealed = useCallback(() => setRevealed(null), []);
   const idsRef = useRef<number[]>([]);
   idsRef.current = lib.ids;
   const viewRef = useRef(view);
@@ -510,7 +511,7 @@ export default function App() {
       if (ids.length === 0) return;
       setSelection(new Set(ids));
       setView("library");
-      setRevealId(ids[0]);
+      setRevealed({ id: ids[0] });
       // Masqués par un filtre ou une recherche : on propose de tout afficher.
       window.setTimeout(() => {
         if (!ids.some((id) => idsRef.current.includes(id))) {
@@ -520,6 +521,18 @@ export default function App() {
     },
     [toast, t],
   );
+  /** Clic sur le titre du lecteur : le montre dans la bibliothèque (0.9.44). S'il est masqué par une
+   * recherche, un filtre ou une playlist, tout est affiché et « Revenir » remet la liste d'avant. */
+  const showPlaying = (id: number) => {
+    setActivePanel("a");
+    setSelA(new Set([id]));
+    setView("library");
+    setRevealed({ id });
+    if (lib.ids.includes(id)) return;
+    const before = query;
+    setQuery({ ...emptyQuery, sort: query.sort });
+    toast.show(t("player.shownAll"), { label: t("player.backToList"), run: () => setQuery(before) });
+  };
   useEffect(
     () =>
       onEvent<number[]>("tracks:created", (ids) => {
@@ -1396,7 +1409,8 @@ export default function App() {
               onRowContextMenu={(x, y) => setRowMenu({ x, y })}
               onEditCell={editCell}
               genres={genres}
-              revealId={revealId}
+              reveal={revealed}
+              onRevealed={clearRevealed}
               onAddFolder={() => void addFolder()}
               density={density}
               keyNotation={keyNotation}
@@ -1770,6 +1784,7 @@ export default function App() {
         }}
         onAutoNext={() => setMode("player_autonext", modes.autoNext ? "false" : "true")}
         onBpmTap={() => setBpmTapOpen(true)}
+        onShowTrack={showPlaying}
         onSeek={(ms) => playerCommand("seek", ms)}
         onVolume={(v) => playerCommand("volume", v)}
       />

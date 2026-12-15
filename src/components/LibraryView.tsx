@@ -64,7 +64,8 @@ interface Props {
   onAddFolder: () => void;
   onActivate: (id: number) => void;
   onRowContextMenu: (x: number, y: number) => void;
-  revealId: number | null;
+  reveal: { id: number } | null;
+  onRevealed: () => void;
   density: "compact" | "comfortable";
   keyNotation: "camelot" | "musical";
   onToast?: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void;
@@ -236,7 +237,8 @@ export function LibraryView(p: Props) {
           onSelectionChange={p.onSelectionChange}
           onActivate={p.onActivate}
           onRowContextMenu={p.onRowContextMenu}
-          revealId={p.revealId}
+          reveal={p.reveal}
+          onRevealed={p.onRevealed}
           dragFrom="a"
           onDropTracks={p.onDropTracks}
           onEditCell={p.onEditCell}

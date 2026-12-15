@@ -22,7 +22,9 @@ interface Props {
   onSelectionChange: (sel: Set<number>, focusId: number | null) => void;
   onActivate?: (id: number) => void;
   /** Morceau à montrer (défilement jusqu'à lui), par exemple un fichier qui vient d'être créé. */
-  revealId?: number | null;
+  reveal?: { id: number } | null;
+  /** Le morceau demandé a été amené à l'écran (une seule fois : la liste ne revient plus dessus ensuite). */
+  onRevealed?: () => void;
   /** Clic droit sur une ligne (la sélection est déjà à jour). */
   onRowContextMenu?: (x: number, y: number) => void;
   density: "compact" | "comfortable";
@@ -314,12 +316,16 @@ export function TrackTable(props: Props) {
       if (at >= 0 && at < order.length) setEditing({ id, column: order[at] });
     } else scrollRef.current?.focus();
   }, []);
-  const revealId = props.revealId;
+  const reveal = props.reveal;
+  const onRevealed = useRef(props.onRevealed);
+  onRevealed.current = props.onRevealed;
   useEffect(() => {
-    if (revealId == null) return;
-    const i = ids.indexOf(revealId);
-    if (i >= 0) virtualizer.scrollToIndex(i, { align: "center" });
-  }, [revealId, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!reveal) return;
+    const i = ids.indexOf(reveal.id);
+    if (i < 0) return;
+    virtualizer.scrollToIndex(i, { align: "center" });
+    onRevealed.current?.();
+  }, [reveal, ids]); // eslint-disable-line react-hooks/exhaustive-deps
   const rowContext = useCallback((e: MouseEvent) => {
     e.preventDefault();
     handlers.current.context?.(e.clientX, e.clientY);

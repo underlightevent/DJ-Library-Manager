@@ -533,6 +533,11 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
+## Nouveautés 0.9.44 : où les trouver
+
+- **À valider** : le titre affiché reste à l'écran même si d'autres arrivent ; les nouveaux sont ajoutés en bas de la liste.
+- **Retrouver le morceau en lecture** : cliquez sur son titre ou sa pochette, en bas à gauche.
+
 ## Nouveautés 0.9.43 : où les trouver
 
 - **Travail en cours** : l'étiquette en bas à droite dit maintenant ce que fait l'application (par exemple « Rangement des fichiers… ») et depuis combien de secondes.

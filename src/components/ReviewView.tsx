@@ -3,6 +3,7 @@ import { useAction } from "../core/keys";
 import { useTranslation } from "react-i18next";
 import { Check, CheckCheck, Globe, ImagePlus, ImageOff, PenLine, Pause, Play, Search, X } from "lucide-react";
 import { watchPreview } from "../core/watch";
+import { EMPTY_QUEUE, mergeQueue, type Queue } from "../core/reviewQueue";
 import { genreNearest, genresList } from "../core/genres";
 import {
   ONLINE_FIELDS,
@@ -365,9 +366,9 @@ class CoverError extends Error {}
 export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { onDone: (r: EditReport) => void; playingId: number | null; playing: boolean; onPlay: (id: number) => void; onToggle: () => void }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<"review" | "unidentified" | "auto">("review");
-  const [rows, setRows] = useState<ResultRow[]>([]);
+  const [queue, setQueue] = useState<Queue>(EMPTY_QUEUE);
+  const rows = queue.rows;
   const [all, setAll] = useState<ResultRow[]>([]);
-  const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [manual, setManual] = useState<{ artist: string; title: string } | null>(null);
@@ -375,19 +376,37 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
   const [crop, setCrop] = useState<{ src: string; resolve: (c: CoverData | null) => void } | null>(null);
   const nf = new Intl.NumberFormat(i18n.language);
 
+  // Le morceau affiché reste à l'écran tant qu'il n'est pas traité, même si d'autres arrivent
+  // (0.9.44). Une réponse plus ancienne que la dernière affichée est ignorée.
+  const seq = useRef({ asked: 0, shown: 0, tab: "" });
   const load = useCallback(async () => {
-    const [list, everything] = await Promise.all([onlineResults(tab === "auto" ? "auto" : tab), onlineResults("all")]);
-    setRows(list);
+    const n = ++seq.current.asked;
+    const [list, everything] = await Promise.all([onlineResults(tab), onlineResults("all")]);
+    const s = seq.current;
+    if (n < s.shown || tab !== tabRef.current) return;
+    const sameTab = s.tab === tab;
+    s.shown = n;
+    s.tab = tab;
+    setQueue((q) => mergeQueue(sameTab ? q : EMPTY_QUEUE, list, everything));
     setAll(everything);
-    setIndex((i) => Math.min(i, Math.max(0, list.length - 1)));
   }, [tab]);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   useEffect(() => {
     void load();
     return onEventOnline("online:update", () => void load());
   }, [load]);
 
+  const index = rows.findIndex((r) => r.trackId === queue.selected);
   const row = rows[index] ?? null;
+  const select = (i: number) => {
+    const target = rows[Math.max(0, Math.min(rows.length - 1, i))];
+    if (!target || target.trackId === queue.selected) return;
+    setQueue((q) => ({ ...q, selected: target.trackId }));
+    // Le morceau quitté avait changé entre-temps : sa version à jour est relue.
+    if (queue.held) void load();
+  };
   const candidates = useMemo(() => (row ? [...(extra[row.trackId] ?? []), ...row.candidates, manualCandidate(row.current)] : []), [row, extra]);
   const st = useCompareState(row?.current ?? null, candidates, (row?.coverCount ?? 0) > 0, `${row?.trackId}-${candidates.length}`);
 
@@ -434,7 +453,7 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
     } finally {
       setBusy(false);
     }
-  }, [row, busy, candidates, st.chosen, st.cover, st.fields, onDone, load]);
+  }, [row, busy, candidates, st.chosen, st.cover, st.fields, st.edits, onDone, load]);
 
   const reject = useCallback(async () => {
     if (!row) return;
@@ -483,8 +502,8 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
   const reviewKeys = !crop && !manual;
   useAction("review.accept", () => void accept(), reviewKeys);
   useAction("review.reject", () => void reject(), reviewKeys);
-  useAction("review.next", () => setIndex((i) => Math.min(rows.length - 1, i + 1)), reviewKeys);
-  useAction("review.prev", () => setIndex((i) => Math.max(0, i - 1)), reviewKeys);
+  useAction("review.next", () => select(index + 1), reviewKeys);
+  useAction("review.prev", () => select(index - 1), reviewKeys);
 
   // Statistiques : taux d'identification sur tout ce qui a été recherché.
   const stats = useMemo(() => {
@@ -505,7 +524,7 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
       <div className="review-head">
         <div className="segmented" role="tablist">
           {(["review", "unidentified", "auto"] as const).map((k) => (
-            <button key={k} role="tab" aria-pressed={tab === k} onClick={() => { setTab(k); setIndex(0); }}>
+            <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>
               {t(`review.tab.${k}`)}
             </button>
           ))}
@@ -539,7 +558,7 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
           <ul className="review-list" role="listbox" aria-label={t("nav.review")}>
             {rows.map((r, i) => (
               <li key={r.trackId}>
-                <button className={`review-item ${i === index ? "on" : ""}`} role="option" aria-selected={i === index} onClick={() => setIndex(i)}>
+                <button className={`review-item ${i === index ? "on" : ""}`} role="option" aria-selected={i === index} onClick={() => select(i)}>
                   <span className="review-file">{r.current.title ? `${r.current.artists[0] ?? ""} – ${r.current.title}` : r.fileName}</span>
                   <span className={`score-badge ${r.score >= 90 ? "high" : r.score >= 60 ? "mid" : "low"}`}>{r.score}</span>
                 </button>

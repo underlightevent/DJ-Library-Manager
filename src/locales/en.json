@@ -363,7 +363,10 @@
     "key": "Key of the playing track",
     "keyShort": "Key",
     "silenceBefore": "Original (before silence removal)",
-    "silenceAfter": "Result (silence removed)"
+    "silenceAfter": "Result (silence removed)",
+    "showInLibrary": "Show in library",
+    "shownAll": "This track was hidden: the whole library is now shown.",
+    "backToList": "Back to my list"
   },
   "settings": {
     "title": "Settings",

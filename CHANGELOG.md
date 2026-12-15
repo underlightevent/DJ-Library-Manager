@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.9.44 — À valider : le titre en cours reste à l'écran ; clic sur le titre en lecture
+
+- **Corrigé** : quand de nouveaux titres arrivaient dans À valider, l'écran passait tout seul à un autre titre. Le titre sur lequel vous travaillez reste maintenant affiché, avec vos corrections, jusqu'à ce que vous l'acceptiez, le rejetiez ou en choisissiez un autre.
+- **Les nouveaux titres s'ajoutent à la fin de la liste**, qui ne bouge plus sous la souris. Après une validation, on passe au titre suivant de la liste.
+- **Nouveau** : un clic sur le titre (ou la pochette) du lecteur du bas montre le morceau dans la bibliothèque. S'il était masqué par une recherche, un filtre ou une playlist, toute la bibliothèque s'affiche et « Revenir à ma liste » remet l'affichage d'avant.
+- **Corrigé** : après avoir montré un fichier créé, la bibliothèque pouvait revenir dessus toute seule à chaque mise à jour de la liste.
+- **Corrigé** : dans À valider, une correction tapée à la main pouvait ne pas être enregistrée (ou l'être incomplète) quand on cliquait sur Accepter.
+
 ## 0.9.43 — « Travail en cours » ne reste plus affiché sans raison, et dit ce qu'il fait
 
 - **Corrigé** : la recherche en ligne d'un morceau (depuis le panneau de détail) redemandait les mêmes pochettes à chaque rafraîchissement de l'écran. Les demandes s'empilaient et « Travail en cours » restait affiché pendant de longues minutes, même fenêtre fermée. Les pochettes ne sont plus demandées qu'une fois, apparaissent au fur et à mesure, et tout s'arrête quand on ferme ou change de morceau.

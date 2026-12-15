@@ -920,3 +920,12 @@ Mesure : 400 lignes sur 100 000 morceaux se lisent en 2 ms dans la base ; la len
 
 ### D-948 · « Travail en cours » interminable
 Constat dans le journal : une image iTunes demandée toutes les 3,1 s (limite de débit) pendant plus de 10 minutes, pour 3 images nouvelles seulement. La fenêtre de recherche manuelle recevait un nouvel objet à chaque rafraîchissement de l'écran et relançait toutes les pochettes ; les anciennes demandes n'étaient jamais abandonnées. Corrections : liste de résultats comparée par son contenu, pochettes demandées un résultat à la fois (arrêt dès que l'écran change), adresses en double retirées. Reproduit avec un faux moteur, 40 rafraîchissements : 41 demandes avant, 3 après. L'indicateur affiche le nom de l'opération (`src/core/busy.ts`) et ignore les appels d'arrière-plan ou qui ont déjà leur signe d'attente. Les opérations de plus de 30 s sont écrites dans le journal, sans donnée personnelle.
+
+### D-949 · À valider : le titre affiché ne change plus tout seul
+L'écran retenait une place dans la liste (« le premier »), pas un morceau ; le moteur renvoie les plus récents d'abord, donc chaque arrivée décalait l'affichage. Désormais le morceau est retenu par son numéro (`src/core/reviewQueue.ts`) : il reste affiché, inchangé, même s'il est réanalysé pendant ce temps (sa version à jour est relue quand on le quitte). Il quitte l'écran seulement s'il est accepté, rejeté, complété automatiquement ou supprimé de la bibliothèque. L'ordre de la liste est figé pendant la visite et les nouveaux vont à la fin ; changer d'onglet ou rouvrir l'écran redonne l'ordre « plus récents d'abord ». Défaut trouvé en même temps : « Accepter » gardait en mémoire une ancienne version des corrections tapées. Comparaison avec un faux moteur : avant, « Xyz complet » tapé, ancien titre enregistré ; après, « Xyz complet » enregistré.
+
+### D-950 · Clic sur le titre en lecture
+Demande de l'utilisateur. Le clic sélectionne le morceau et l'amène au centre du tableau (panneau principal en vue partagée). S'il est masqué, la recherche et les filtres sont retirés tout de suite (le tri est gardé), avec un bouton pour revenir : un clic doit suffire à voir le morceau. Le déplacement n'a lieu qu'une fois ; auparavant la liste revenait sur le dernier fichier montré à chaque rafraîchissement.
+
+### D-951 · Essai local avant publication
+Demande de l'utilisateur : chaque version est d'abord fabriquée en installateur Windows sur son ordinateur et essayée par lui. La mise en ligne n'a lieu qu'après son accord.

@@ -53,6 +53,8 @@ interface Props {
   onAutoNext: () => void;
   /** Outil BPM (taper en rythme) pour le morceau en lecture. */
   onBpmTap: () => void;
+  /** Clic sur le titre ou la pochette : montre le morceau dans la bibliothèque. */
+  onShowTrack: (id: number) => void;
   onSeek: (ms: number) => void;
   onVolume: (v: number) => void;
   keyNotation: "camelot" | "musical";
@@ -158,7 +160,7 @@ function Waveform({ trackId, seekable, position, duration, onSeek }: { trackId: 
   );
 }
 
-export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onBpmTap, onSeek, onVolume, keyNotation }: Props) {
+export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onBpmTap, onShowTrack, onSeek, onVolume, keyNotation }: Props) {
   const { t, i18n } = useTranslation();
   const [cover, setCover] = useState<string | null>(null);
   const [showVolume, setShowVolume] = useState(false);
@@ -178,7 +180,7 @@ export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRep
   const shownCover = ext ? ext.coverUrl : cover;
   return (
     <footer className="player" aria-label={t("player.label")}>
-      <div className="player-cover" aria-hidden>
+      <div className={`player-cover${track && !ext ? " clickable" : ""}`} aria-hidden onClick={track && !ext ? () => onShowTrack(track.id) : undefined}>
         {shownCover ? <img src={shownCover} alt="" /> : <Music size={20} />}
       </div>
       <div className="player-info">
@@ -193,13 +195,13 @@ export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRep
             </Marquee>
           </>
         ) : track ? (
-          <>
-            <Marquee className="player-title" title={track.title ?? track.fileName}>
+          <button type="button" className="player-open" onClick={() => onShowTrack(track.id)} title={t("player.showInLibrary")} aria-label={`${track.title ?? track.fileName} : ${t("player.showInLibrary")}`}>
+            <Marquee className="player-title">
               {track.title ?? track.fileName}
               {track.version && <span className="muted"> ({track.version})</span>}
             </Marquee>
-            <Marquee className="player-artist muted" title={track.artists.join(", ")}>{track.artists.join(", ")}</Marquee>
-          </>
+            <Marquee className="player-artist muted">{track.artists.join(", ")}</Marquee>
+          </button>
         ) : (
           <span className="muted">{state.error ? t(`player.errors.${state.error}`, { defaultValue: t("player.errors.unreadable") }) : t("player.nothing")}</span>
         )}
