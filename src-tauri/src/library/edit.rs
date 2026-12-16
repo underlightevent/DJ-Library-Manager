@@ -335,6 +335,8 @@ impl Library {
     pub fn apply_history(&self, batch: i64, undo: bool) -> Result<EditReport, AppError> {
         let conn = db_conn(self)?;
         let mut ops = history::ops(&conn, batch)?;
+        // Reprise d'une annulation incomplète : seulement ce qui n'est pas encore fait.
+        ops.retain(|o| o.undone != undo);
         if undo {
             ops.reverse();
         }
@@ -348,6 +350,7 @@ impl Library {
                 }
                 "move" => self.restore_path(&conn, op.track_id.unwrap_or_default(), state_json),
                 "quarantine" => self.restore_quarantine(&conn, op.track_id.unwrap_or_default(), state_json),
+                "refs" => super::refs::restore(&conn, state_json),
                 "move_across" => self.restore_across(&conn, state_json),
                 "silence_swap" => crate::prep::silence::restore_swap(self, &conn, state_json),
                 "raw_tag" => crate::djtools::dates::restore(self, &conn, op.track_id.unwrap_or_default(), state_json),
@@ -358,7 +361,13 @@ impl Library {
                 _ => Ok(()),
             };
             match result {
-                Ok(()) => report.ok += 1,
+                Ok(()) => {
+                    history::set_op_undone(&conn, op.id, undo)?;
+                    // Les playlists ne sont pas des fichiers : elles ne comptent pas dans le bilan.
+                    if op.kind != "refs" {
+                        report.ok += 1;
+                    }
+                }
                 Err(f) => report.failures.push(f),
             }
         }

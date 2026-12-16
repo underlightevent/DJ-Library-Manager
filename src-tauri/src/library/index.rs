@@ -173,6 +173,14 @@ pub fn scan_root(
     let mut to_read: Vec<&Found> = Vec::new();
     let mut seen_ids: Vec<i64> = Vec::new();
     let mut placeholders: Vec<&Found> = Vec::new();
+    // Fichiers renommés ou déplacés en dehors de Noise : leur fiche suit (0.9.46).
+    let unknown: Vec<&Found> = found.iter().filter(|f| !existing.contains_key(&f.rel)).collect();
+    for f in unknown {
+        if let Some((id, old, reread)) = relink_moved(conn, mount, root.volume_id, root.id, &f.rel, f.size, f.mtime, is_cloud && f.online_only)? {
+            existing.remove(&old);
+            existing.insert(f.rel.clone(), Existing { id, size: f.size, mtime: f.mtime, status: "ok".into(), reread });
+        }
+    }
     for f in &found {
         if is_cloud && f.online_only {
             match existing.get(&f.rel) {
@@ -249,8 +257,92 @@ pub fn scan_root(
         if stats.missing > 0 {
             on_batch();
         }
+        heal_missing(conn, root.volume_id)?;
     }
     Ok(stats)
+}
+
+/// Nouveau fichier qui est en fait un morceau connu, renommé ou déplacé sur le même disque en
+/// dehors de Noise : sa fiche (playlists, historique, cadenas) est rattachée au nouvel endroit.
+/// Prudent : même taille, même date, ancien fichier disparu, un seul candidat ; si le nom a changé,
+/// le son est comparé aussi. Renvoie (fiche, ancien chemin, à relire).
+#[allow(clippy::too_many_arguments)]
+pub fn relink_moved(
+    conn: &Connection,
+    mount: &Path,
+    volume_id: i64,
+    root_id: i64,
+    rel: &str,
+    size: i64,
+    mtime: i64,
+    online_only: bool,
+) -> Result<Option<(i64, String, bool)>, AppError> {
+    let known: bool =
+        conn.query_row("SELECT EXISTS(SELECT 1 FROM tracks WHERE volume_id = ?1 AND rel_path = ?2)", params![volume_id, rel], |r| r.get(0))?;
+    if known {
+        return Ok(None);
+    }
+    let abs = volumes::join_rel(mount, rel);
+    let name = nfc(rel.rsplit('/').next().unwrap_or(rel));
+    let ext = |n: &str| n.rsplit('.').next().unwrap_or("").to_lowercase();
+    type Row = (i64, String, String, Option<String>, String);
+    let rows: Vec<Row> = conn
+        .prepare(
+            "SELECT id, rel_path, file_name, audio_hash, status FROM tracks
+             WHERE size = ?1 AND mtime = ?2 AND volume_id = ?3 AND status IN ('ok', 'missing', 'cloud')",
+        )?
+        .query_map(params![size, mtime, volume_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut gone: Vec<Row> = rows
+        .into_iter()
+        .filter(|r| ext(&r.2) == ext(&name))
+        .filter(|r| {
+            let old = volumes::join_rel(mount, &r.1);
+            // Seules les majuscules changent : pour le système, c'est le même fichier.
+            !old.exists() || (r.1.to_lowercase() == rel.to_lowercase() && std::fs::canonicalize(&old).ok() == std::fs::canonicalize(&abs).ok())
+        })
+        .collect();
+    if gone.len() > 1 {
+        gone.retain(|r| r.2 == name);
+    }
+    if gone.len() != 1 {
+        return Ok(None);
+    }
+    let (id, old_rel, old_name, hash, status) = gone.remove(0);
+    if old_name != name && !online_only {
+        if let Some(h) = &hash {
+            if crate::audio::hash::audio_stream_hash(&abs, None).ok().as_ref() != Some(h) {
+                return Ok(None);
+            }
+        }
+    }
+    let reread = status != "ok" && !online_only;
+    conn.execute(
+        "UPDATE tracks SET rel_path = ?2, file_name = ?3, root_id = ?4, status = ?5, reread = ?6 WHERE id = ?1",
+        params![id, rel, name, root_id, if online_only && status != "ok" { "cloud" } else { "ok" }, reread],
+    )?;
+    crate::rekordbox::journal(conn, id, &volumes::join_rel(mount, &old_rel), &abs);
+    log::info!("Fichier déplacé en dehors de Noise, rattaché : {old_rel} → {rel}");
+    Ok(Some((id, old_rel, reread)))
+}
+
+/// Morceaux « introuvables » d'avant la 0.9.46 dont le fichier avait été renommé : le même son est
+/// déjà dans la bibliothèque sous une autre fiche, qui reprend leurs playlists et étiquettes.
+fn heal_missing(conn: &Connection, volume_id: i64) -> Result<(), AppError> {
+    let pairs: Vec<(i64, i64)> = conn
+        .prepare(
+            "SELECT m.id, min(n.id) FROM tracks m JOIN tracks n ON n.size = m.size AND n.mtime = m.mtime AND n.volume_id = m.volume_id
+                AND n.status = 'ok' AND n.audio_hash = m.audio_hash
+             WHERE m.volume_id = ?1 AND m.status = 'missing' AND m.audio_hash IS NOT NULL
+               AND (EXISTS (SELECT 1 FROM playlist_tracks p WHERE p.track_id = m.id) OR EXISTS (SELECT 1 FROM track_user_tags u WHERE u.track_id = m.id))
+             GROUP BY m.id HAVING count(*) = 1",
+        )?
+        .query_map([volume_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (missing, found) in pairs {
+        super::refs::swap(conn, missing, found)?;
+    }
+    Ok(())
 }
 
 /// Champs dont la valeur en base prime si l'utilisateur les a verrouillés.
@@ -294,6 +386,9 @@ pub fn store(
         params![volume_id, rel],
         |r| r.get(0),
     )?;
+    if previous.is_none() {
+        super::refs::recall(conn, volume_id, rel, id)?;
+    }
     // Nouveau fichier dans un dossier d'arrivée : il entre dans l'Inbox (phase 2).
     // Un fichier illisible à son arrivée y entre dès qu'il devient lisible.
     if (previous.is_none() || was_unreadable) && res.is_ok() {
@@ -395,7 +490,9 @@ pub fn store_cloud(conn: &Connection, volume_id: i64, root_id: i64, rel: &str, s
             status = 'cloud', shared_at = NULL",
         params![volume_id, rel, file_name, root_id, size, mtime, format, stem],
     )?;
-    Ok(conn.query_row("SELECT id FROM tracks WHERE volume_id = ?1 AND rel_path = ?2", params![volume_id, rel], |r| r.get(0))?)
+    let id = conn.query_row("SELECT id FROM tracks WHERE volume_id = ?1 AND rel_path = ?2", params![volume_id, rel], |r| r.get(0))?;
+    super::refs::recall(conn, volume_id, rel, id)?;
+    Ok(id)
 }
 
 /// Morceaux d'un volume en ligne dont le hash audio reste à calculer.

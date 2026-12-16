@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { analysisRun } from "../core/djtools";
 import { Activity, FolderSearch, HeartPulse, Wrench } from "lucide-react";
 import { emptyQuery, libraryQuery, libraryRows, onEvent, pickFolder } from "../core/library";
-import type { EditReport } from "../core/edit";
+import { artistsRepairList, type ArtistFix, type EditReport } from "../core/edit";
+import { ArtistRepairDialog } from "./ArtistRepairDialog";
 import { onlineSearch } from "../core/online";
 import { healthReport, qualityAnalyze, relocateApply, relocatePreview, tracksSyncWav, type HealthReport, type Relocation } from "../core/quality";
 import type { ViewId } from "./Sidebar";
@@ -46,7 +47,12 @@ export function HealthView({ onOpen, onGo, onRename, onDone, onToast }: Props) {
   const [relocate, setRelocate] = useState<Relocation[] | null>(null);
   const nf = new Intl.NumberFormat(i18n.language);
 
-  const load = useCallback(async () => setReport(await healthReport()), []);
+  const [fixes, setFixes] = useState<ArtistFix[]>([]);
+  const [fixing, setFixing] = useState(false);
+  const load = useCallback(async () => {
+    setReport(await healthReport());
+    setFixes(await artistsRepairList().catch(() => []));
+  }, []);
   useEffect(() => {
     void load();
     return onEvent("library:changed", () => void load());
@@ -102,6 +108,13 @@ export function HealthView({ onOpen, onGo, onRename, onDone, onToast }: Props) {
         </button>
         {report.notAnalyzed > 0 && <span className="muted small">{t("health.notAnalyzed", { count: report.notAnalyzed, formatted: nf.format(report.notAnalyzed) })}</span>}
       </div>
+      {fixes.length > 0 && (
+        <div className="health-notice">
+          <span>{t("artistRepair.found", { count: fixes.length })}</span>
+          <button className="btn btn-small" onClick={() => setFixing(true)}>{t("artistRepair.see")}</button>
+        </div>
+      )}
+      {fixing && <ArtistRepairDialog items={fixes} onClose={() => setFixing(false)} onDone={(r) => { onDone(r, "edit.saved"); void load(); }} />}
       {problems === 0 && (
         <div className="empty small-empty">
           <HeartPulse size={36} strokeWidth={1.5} className="empty-icon" aria-hidden />

@@ -93,6 +93,17 @@ fn move_prefix_in_db(conn: &Connection, volume_id: i64, from: &str, to: &str) ->
          WHERE volume_id = ?1 AND (rel_path = ?2 OR substr(rel_path, 1, length(?5)) = ?5)",
         params![volume_id, from, tp, to, fp],
     )?;
+    // La quarantaine du dossier suit (0.9.46) : sinon « Vider » ou « Remettre » cherchait les fichiers
+    // à l'ancien endroit.
+    for col in ["orig_rel", "quar_rel"] {
+        conn.execute(
+            &format!(
+                "UPDATE quarantine SET {col} = ?3 || substr({col}, length(?2) + 1)
+                 WHERE volume_id = ?1 AND substr({col}, 1, length(?2)) = ?2"
+            ),
+            params![volume_id, fp, tp],
+        )?;
+    }
     Ok(())
 }
 

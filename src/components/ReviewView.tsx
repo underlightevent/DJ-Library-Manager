@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "../core/keys";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, Globe, ImagePlus, ImageOff, PenLine, Pause, Play, Search, X } from "lucide-react";
+import { Check, CheckCheck, Globe, ImagePlus, ImageOff, PenLine, Pause, Play, RotateCcw, Search, X } from "lucide-react";
 import { watchPreview } from "../core/watch";
 import { EMPTY_QUEUE, mergeQueue, type Queue } from "../core/reviewQueue";
 import { genreNearest, genresList } from "../core/genres";
@@ -14,6 +14,8 @@ import {
   sortCovers,
   withoutRepeatedCovers,
   onlineReject,
+  onlineUnreject,
+  onlineAcceptMany,
   onlineResults,
   onEventOnline,
   type Candidate,
@@ -23,6 +25,7 @@ import {
 import type { CoverData, EditReport } from "../core/edit";
 import { coverPrepare, imageData, pickImage } from "../core/edit";
 import type { TagValues } from "../core/rename";
+import { splitArtists } from "../core/artists";
 import { CropEditor } from "./CropEditor";
 import { Modal } from "./Modal";
 
@@ -80,7 +83,7 @@ export function editedCandidate(c: Candidate, edits: Record<string, string>): Ca
   const rec = out as unknown as Record<string, unknown>;
   for (const [f, raw] of Object.entries(edits)) {
     const v = raw.trim();
-    if (f === "artists") rec[f] = v ? v.split(/\s*[,;]\s*/).filter(Boolean) : [];
+    if (f === "artists") rec[f] = splitArtists(v);
     else if (f === "year") rec[f] = /^\d{4}$/.test(v) ? Number(v) : null;
     else if (f === "bpm") rec[f] = Number.isFinite(Number(v.replace(",", "."))) && v ? Number(v.replace(",", ".")) : null;
     else rec[f] = v || null;
@@ -363,9 +366,9 @@ async function resolveCover(cover: CoverPreview | "none" | null, openCrop: (src:
 /** Pochette impossible à télécharger ou à lire : rien n'est appliqué, le message est affiché. */
 class CoverError extends Error {}
 
-export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { onDone: (r: EditReport) => void; playingId: number | null; playing: boolean; onPlay: (id: number) => void; onToggle: () => void }) {
+export function ReviewView({ onDone, onToast, playingId, playing, onPlay, onToggle }: { onDone: (r: EditReport) => void; onToast: (msg: string, action?: { label: string; run: () => void }, kind?: "error") => void; playingId: number | null; playing: boolean; onPlay: (id: number) => void; onToggle: () => void }) {
   const { t, i18n } = useTranslation();
-  const [tab, setTab] = useState<"review" | "unidentified" | "auto">("review");
+  const [tab, setTab] = useState<"review" | "unidentified" | "auto" | "rejected">("review");
   const [queue, setQueue] = useState<Queue>(EMPTY_QUEUE);
   const rows = queue.rows;
   const [all, setAll] = useState<ResultRow[]>([]);
@@ -456,26 +459,50 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
   }, [row, busy, candidates, st.chosen, st.cover, st.fields, st.edits, onDone, load]);
 
   const reject = useCallback(async () => {
+    if (!row || busy || row.status === "rejected") return;
+    const id = row.trackId;
+    const name = row.current.title || row.fileName;
+    try {
+      await onlineReject(id);
+      await load();
+      onToast(t("review.rejected", { name }), { label: t("common.undo"), run: () => void onlineUnreject(id).then(load) });
+    } catch (e) {
+      setCoverError(String(e));
+    }
+  }, [row, busy, load, onToast, t]);
+
+  /** Onglet « Rejetés » : le morceau revient dans « À valider ». */
+  const unreject = async () => {
     if (!row) return;
-    await onlineReject(row.trackId);
+    const id = row.trackId;
+    await onlineUnreject(id);
+    setQueue((q) => {
+      const i = q.rows.findIndex((r) => r.trackId === id);
+      const left = q.rows.filter((r) => r.trackId !== id);
+      return { rows: left, selected: left[Math.min(i, left.length - 1)]?.trackId ?? null, held: false };
+    });
     await load();
-  }, [row, load]);
+    onToast(t("review.unrejected"));
+  };
 
   // Morceaux de la même sortie (même artiste et même album) : acceptation groupée.
   const sameRelease = row?.releaseGroup ? rows.filter((r) => r.releaseGroup === row.releaseGroup) : [];
   const acceptRelease = async () => {
     setBusy(true);
+    setCoverError(null);
     try {
-      let ok = 0;
-      for (const r of sameRelease) {
+      const items = sameRelease.flatMap((r) => {
         const c = r.candidates[0];
-        if (!c) continue;
+        if (!c) return [];
         const cover = r.coverCount === 0 ? c.covers.find((x) => x.source === "coverartarchive")?.url ?? null : null;
-        const res = await onlineAccept(r.trackId, c, defaultFields(r.current, c), cover, null);
-        ok += res.ok;
-      }
-      onDone({ batchId: null, ok, failures: [] });
+        return [{ trackId: r.trackId, candidate: c, fields: defaultFields(r.current, c), coverUrl: cover }];
+      });
+      const names = new Map(sameRelease.map((r) => [r.trackId, r.fileName]));
+      const res = await onlineAcceptMany(items);
+      onDone({ ...res, failures: res.failures.map((f) => ({ ...f, fileName: f.fileName || names.get(f.trackId) || "" })) });
       await load();
+    } catch (e) {
+      setCoverError(String(e));
     } finally {
       setBusy(false);
     }
@@ -523,7 +550,7 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
     <div className="review">
       <div className="review-head">
         <div className="segmented" role="tablist">
-          {(["review", "unidentified", "auto"] as const).map((k) => (
+          {(["review", "unidentified", "auto", "rejected"] as const).map((k) => (
             <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>
               {t(`review.tab.${k}`)}
             </button>
@@ -605,9 +632,15 @@ export function ReviewView({ onDone, playingId, playing, onPlay, onToggle }: { o
                     <CheckCheck size={16} aria-hidden /> {t("review.acceptRelease", { count: sameRelease.length })}
                   </button>
                 )}
-                <button className="btn" disabled={busy} onClick={() => void reject()} title={t("review.rejectHint")}>
-                  <X size={16} aria-hidden /> {t("review.reject")}
-                </button>
+                {row.status === "rejected" ? (
+                  <button className="btn" disabled={busy} onClick={() => void unreject()}>
+                    <RotateCcw size={16} aria-hidden /> {t("review.unreject")}
+                  </button>
+                ) : (
+                  <button className="btn" disabled={busy} onClick={() => void reject()} title={t("review.rejectHint")}>
+                    <X size={16} aria-hidden /> {t("review.reject")}
+                  </button>
+                )}
                 <button className="btn btn-primary" disabled={busy || candidates.length === 0 || st.fields.length === 0 && st.cover === "none"} onClick={() => void accept()} title={t("review.acceptHint")}>
                   <Check size={16} aria-hidden /> {t("review.accept")}
                 </button>

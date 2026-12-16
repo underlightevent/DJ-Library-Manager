@@ -4,6 +4,7 @@
  */
 export function isBrowserShortcut(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): boolean {
   const mod = e.ctrlKey || e.metaKey;
+  if (!e.key) return false; // saisie automatique du navigateur : événement sans touche
   const key = e.key.toLowerCase();
   if (key === "f5" || key === "f7" || key === "browserrefresh") return true; // rechargement, navigation au curseur
   if (mod && (key === "r" || key === "p" || key === "u" || key === "s" || key === "g" || key === "j")) return true; // recharger, imprimer, source, enregistrer, chercher, téléchargements

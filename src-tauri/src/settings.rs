@@ -40,6 +40,8 @@ const KNOWN: &[(&str, &[&str], &str)] = &[
     ("onboarding_done", &["true", "false"], "false"),
     ("table_density", &["compact", "comfortable"], "compact"),
     ("key_notation", &["camelot", "musical"], "camelot"),
+    // 0.9.46 : taille du texte (en pourcentage).
+    ("text_scale", &["90", "100", "110", "120", "130"], "100"),
     ("version_in_title", &["true", "false"], "true"),
     ("artist_in_title", &["true", "false"], "false"),
     ("artist_separator", &["comma", "ampersand", "semicolon"], "comma"),
@@ -120,6 +122,8 @@ const FREE_TEXT: &[(&str, &str)] = &[
     ("audio_headphone_output", ""),
     // 0.9.40 : remplacements des caractères interdits choisis par l'utilisateur (JSON).
     ("char_replacements", "{}"),
+    // 0.9.46 : couleurs choisies (JSON { accent, light: { bg, surface, text }, dark: {…} }).
+    ("colors", "{}"),
 ];
 const MAX_FREE_TEXT: usize = 100_000;
 

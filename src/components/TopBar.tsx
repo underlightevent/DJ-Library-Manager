@@ -17,6 +17,24 @@ export interface MoreAction {
   run: () => void;
 }
 
+/** Menu « … » rangé par thème ; une action qui n'est dans aucun groupe va dans le dernier. */
+const GROUPS: { id: string; actions: string[] }[] = [
+  { id: "tags", actions: ["clean", "parse", "swap", "copy", "paste", "tags", "languages", "latin", "dates"] },
+  { id: "analyze", actions: ["analyze", "analyze-qs", "bpmtap", "similar", "transition"] },
+  { id: "create", actions: ["remaster", "djedit", "stems", "convert"] },
+  { id: "play", actions: ["playlist-add", "import-playlist", "continuous"] },
+  { id: "files", actions: ["reveal", "export-to", "usb", "usbcheck", "cloud-free", "quarantine"] },
+  { id: "app", actions: [] },
+];
+
+function grouped(list: MoreAction[]) {
+  const known = new Set(GROUPS.flatMap((g) => g.actions));
+  return GROUPS.map((g) => ({
+    id: g.id,
+    items: g.id === "app" ? list.filter((a) => !known.has(a.id)) : g.actions.flatMap((id) => list.filter((a) => a.id === id)),
+  })).filter((g) => g.items.length > 0);
+}
+
 interface Props {
   /** Nouvelle version trouvée au démarrage (pastille cliquable), sinon null. */
   updateVersion?: string | null;
@@ -136,13 +154,13 @@ export function TopBar(p: Props) {
       />
       </div>
 
-      <button className="btn" onClick={p.onSearchOnline} disabled={p.renameDisabled} title={`${t("topbar.searchOnline")} (${p.modKey}+L)`}>
+      <button className="btn" aria-label={t("topbar.searchOnline")} onClick={p.onSearchOnline} disabled={p.renameDisabled} title={`${t("topbar.searchOnline")} (${p.modKey}+L)`}>
         <Globe size={16} aria-hidden />
-        {t("topbar.searchOnline")}
+        <span className="btn-text">{t("topbar.searchOnline")}</span>
       </button>
-      <button className="btn" onClick={p.onRename} disabled={p.renameDisabled} title={`${t("topbar.rename")} (${p.modKey}+R)`}>
+      <button className="btn" aria-label={t("topbar.rename")} onClick={p.onRename} disabled={p.renameDisabled} title={`${t("topbar.rename")} (${p.modKey}+R)`}>
         <PenLine size={16} aria-hidden />
-        {t("topbar.rename")}
+        <span className="btn-text">{t("topbar.rename")}</span>
       </button>
       <div className="popover-anchor">
         <button className="icon-btn" onClick={() => setMoreOpen((o) => !o)} aria-label={t("topbar.more")} aria-expanded={moreOpen} title={t("topbar.more")}>
@@ -151,8 +169,11 @@ export function TopBar(p: Props) {
         {moreOpen && (
           <>
             <div className="menu-backdrop" onClick={() => setMoreOpen(false)} />
-            <div className="menu popover-menu" role="menu">
-              {p.moreActions.map((a) => (
+            <div className="menu more-menu" role="menu">
+              {grouped(p.moreActions).map((g) => (
+              <div key={g.id} role="group" aria-label={t(`topbar.groups.${g.id}`)} className="menu-group">
+              <div className="menu-title">{t(`topbar.groups.${g.id}`)}</div>
+              {g.items.map((a) => (
                 <button
                   key={a.id}
                   role="menuitem"
@@ -166,6 +187,8 @@ export function TopBar(p: Props) {
                   {a.label}
                   {(a.hint ?? sc(`menu.${a.id}`)) && <kbd className="menu-kbd">{a.hint ?? sc(`menu.${a.id}`)}</kbd>}
                 </button>
+              ))}
+              </div>
               ))}
             </div>
           </>

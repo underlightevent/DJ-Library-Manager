@@ -1,3 +1,4 @@
+import { askText } from "../core/dialogs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Ban, ChevronDown, Save, X } from "lucide-react";
@@ -220,7 +221,7 @@ export function QuickFilters({ query, onChange, onToast }: Props) {
   const ratingCount = (n: number) => (facets?.rating ?? []).filter((f) => Number(f.value) >= n).reduce((s, f) => s + f.count, 0);
 
   const save = async () => {
-    const name = window.prompt(t("quickFilters.saveName"), t("quickFilters.saveDefault"));
+    const name = await askText({ title: t("quickFilters.saveName"), initial: t("quickFilters.saveDefault") });
     if (!name?.trim()) return;
     const { sort: _s, playlist: _p, ...rest } = query;
     void _s;

@@ -1,3 +1,9 @@
+import { PasteTagsDialog } from "./components/PasteTagsDialog";
+import { ArtistRepairDialog } from "./components/ArtistRepairDialog";
+import { artistsRepairList, type ArtistFix } from "./core/edit";
+import { DialogHost } from "./components/DialogHost";
+import { splitArtists, withArtist } from "./core/artists";
+import { askConfirm } from "./core/dialogs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
@@ -10,7 +16,7 @@ import {
   startupStatus,
   type StartupStatus,
 } from "./core/api";
-import { emptyQuery, latinGenerate, libraryAddRoot, libraryRows, onEvent, pickFolder, type LibraryQuery, type TrackRow } from "./core/library";
+import { emptyQuery, latinGenerate, libraryAddRoot, libraryRows, rowsFor, DETAIL_ROWS, onEvent, pickFolder, type LibraryQuery, type TrackRow } from "./core/library";
 import {
   clipboardImage,
   coverPrepare,
@@ -29,6 +35,7 @@ import {
   type EditReport,
 } from "./core/edit";
 import { useLibrary } from "./core/useLibrary";
+import { applyColors, applyTextScale, parseColors } from "./core/appearance";
 import { applyTheme, isThemeSetting, resolveTheme, systemPrefersDark, type ThemeSetting } from "./core/theme";
 import { LANGUAGES, setLanguage, type Language } from "./i18n";
 import { Sidebar, type ViewId } from "./components/Sidebar";
@@ -46,7 +53,8 @@ import { InboxView } from "./components/InboxView";
 import { CropEditor } from "./components/CropEditor";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import { emptyStatus, onlineSearch, onlineStatus, type OnlineStatus } from "./core/online";
-import { databaseExport, databaseImport, folderCreate, folderMove, reveal } from "./core/folders";
+import { databaseExport, databaseImport, dragOutTracks, dragOverOther, folderCreate, folderMove, reveal } from "./core/folders";
+import { outgoingDrop, outgoingLeave, outgoingMove, setDragOut } from "./core/dnd";
 import { CleanDialog, ParseDialog } from "./components/TagsPreviewDialog";
 import { DEFAULT_TEMPLATE, renamePreview, type CleanRules, type SavedTemplate } from "./core/rename";
 import { OtherView } from "./components/MainView";
@@ -166,7 +174,13 @@ export default function App() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  useEffect(() => applyTheme(resolved), [resolved]);
+  useEffect(() => {
+    applyTheme(resolved);
+    applyColors(parseColors(settingsValues.colors), resolved);
+  }, [resolved, settingsValues.colors]);
+  useEffect(() => {
+    if (settingsValues.text_scale) void applyTextScale(settingsValues.text_scale).catch((e) => logMessage("warn", `Taille du texte : ${String(e)}`));
+  }, [settingsValues.text_scale]);
   useEffect(() => setLanguage(language), [language]);
 
   const save = useCallback(
@@ -237,7 +251,12 @@ export default function App() {
     void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
       getCurrentWebview()
         .onDragDropEvent((e) => {
-          if (e.payload.type === "drop") onDropRef.current(e.payload.paths);
+          // Nos propres morceaux, sortis puis revenus : dépôt interne, jamais un ajout de fichiers.
+          if (e.payload.type === "leave") return outgoingLeave();
+          const { x, y } = e.payload.position.toLogical(window.devicePixelRatio);
+          if (e.payload.type !== "drop") return void outgoingMove(x, y);
+          if (outgoingDrop(x, y)) return;
+          onDropRef.current(e.payload.paths);
         })
         .then((f) => {
           if (cancelled) f();
@@ -249,6 +268,24 @@ export default function App() {
       un?.();
     };
   }, []);
+
+  // Morceaux glissés hors de la fenêtre (Explorateur, clé USB…) : le système les copie (0.9.45).
+  useEffect(() => {
+    if (!inTauri) return;
+    setDragOut({
+      isOutside: dragOverOther,
+      start: async (ids) => {
+        try {
+          const r = await dragOutTracks(ids);
+          if (r.missing) toast.show(t("table.dragOutMissing", { count: r.missing }), undefined, "error");
+        } catch (e) {
+          logMessage("warn", `Glisser vers une autre application : ${JSON.stringify(e)}`);
+          toast.show(t("table.dragOutFailed"), undefined, "error");
+        }
+      },
+    });
+    return () => setDragOut(null);
+  }, [toast, t]);
 
   // Raccourci (registre) : afficher ou masquer le panneau de détail.
   useAction("general.toggleDetail", () => setDetailOpen((o) => !o));
@@ -271,13 +308,13 @@ export default function App() {
   // Le panneau de détail charge lui-même les morceaux sélectionnés (ils peuvent être hors de l'écran).
   const [selectedRows, setSelectedRows] = useState<TrackRow[]>([]);
   useEffect(() => {
-    const wanted = [...selection].slice(0, 500);
+    const wanted = [...selection].slice(0, DETAIL_ROWS);
     if (wanted.length === 0) {
       setSelectedRows([]);
       return;
     }
     let stale = false;
-    libraryRows(wanted)
+    rowsFor(wanted, () => stale)
       .then((r) => {
         if (!stale) setSelectedRows(r);
       })
@@ -315,7 +352,10 @@ export default function App() {
           return;
         }
         setRevision((n) => n + 1);
-        if (r.report.failures.length) toast.show(describeFailures(r.report), undefined, "error");
+        // Annulé en partie : seul ce qui reste est retenté (disque rebranché, fichier libéré…).
+        const left = r.report.batchId;
+        const retry = !redo && left != null ? { label: t("common.retry"), run: () => void runHistory(false, left) } : undefined;
+        if (r.report.failures.length) toast.show(r.report.ok > 0 ? t("edit.undonePartly", { count: r.report.failures.length, reason: describeFailures(r.report) }) : describeFailures(r.report), retry, "error");
         else toast.show(redo ? t("edit.redone", { what: t(r.label) }) : t("edit.undone", { what: t(r.label) }));
       } catch (e) {
         logMessage("error", `Historique : ${JSON.stringify(e)}`);
@@ -324,6 +364,16 @@ export default function App() {
     },
     [t, toast, describeFailures],
   );
+
+  // Échec d'une action que l'écran concerné n'a pas signalé lui-même.
+  useEffect(() => {
+    const onFailed = (e: Event) => {
+      const code = (e as CustomEvent<string>).detail;
+      toast.show(t("errors.actionFailed", { reason: code ? t(`errors.${code}`, { defaultValue: "" }) : "" }).trim(), undefined, "error");
+    };
+    window.addEventListener("app:failed", onFailed);
+    return () => window.removeEventListener("app:failed", onFailed);
+  }, [t, toast]);
 
   const applyEdit = useCallback(
     async (ids: number[], changes: Changes) => {
@@ -349,13 +399,12 @@ export default function App() {
       const row = lib.rows.get(id);
       const changes: Changes = {};
       const text = value === "" ? null : value;
-      const split = (v: string) => v.split(/s*[,;]s*/).map((x) => x.trim()).filter(Boolean);
       switch (column) {
         case "title": changes.title = text; break;
         case "version": changes.version = text; break;
         case "album": changes.album = text; break;
         case "genre": changes.genre = text; break;
-        case "artists": changes.artists = split(value); break;
+        case "artists": changes.artists = splitArtists(value); break;
         case "mainArtist": {
           const others = (row?.artists ?? []).filter((a) => a !== row?.mainArtist);
           changes.artists = text ? [text, ...others.filter((a) => a !== text)] : others;
@@ -672,7 +721,9 @@ export default function App() {
         else if (n.kind === "no_output") toast.show(t("continuous.noOutput"), undefined, "error");
       }),
       onEvent("continuous:quit-confirm", () => {
-        if (window.confirm(t("continuous.quitConfirm"))) void appQuitConfirmed();
+        void askConfirm({ title: t("continuous.quitTitle"), text: t("continuous.quitConfirm"), okLabel: t("continuous.quitOk"), danger: true }).then((ok) => {
+          if (ok) void appQuitConfirmed();
+        });
       }),
       // Fichier audio ouvert depuis l'ordinateur (lecteur par défaut, « Ouvrir avec »).
       onEvent("open-files", () => void playOpenedFiles()),
@@ -707,6 +758,24 @@ export default function App() {
   const [parsePattern, setParsePattern] = useState("");
   const [cleanRules, setCleanRules] = useState<CleanRules | null>(null);
   const [copiedTags, setCopiedTags] = useState<Changes | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  // Artistes abîmés par un défaut corrigé en 0.9.46 : proposés une fois au démarrage, et dans Santé.
+  const [artistFixes, setArtistFixes] = useState<ArtistFix[] | null>(null);
+  useEffect(() => {
+    if (!inTauri) return;
+    const h = window.setTimeout(() => {
+      void artistsRepairList()
+        .then((l) => {
+          // Une seule annonce ; la liste reste ensuite dans Santé de la bibliothèque.
+          if (!l.length || localStorage.getItem("artistRepair.told")) return;
+          localStorage.setItem("artistRepair.told", "1");
+          toast.show(t("artistRepair.found", { count: l.length }), { label: t("artistRepair.see"), run: () => setArtistFixes(l) });
+        })
+        .catch(() => {});
+    }, 6000);
+    return () => window.clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     getSettings()
       .then((s) => {
@@ -737,12 +806,22 @@ export default function App() {
   );
 
   const swapArtistTitle = useCallback(async () => {
-    const items: [number, Changes][] = selectedRows.map((r) => [
+    const items: [number, Changes][] = (await rowsFor([...selection])).map((r) => [
       r.id,
       { title: r.artists.join(", ") || null, artists: r.title ? [r.title] : [] },
     ]);
     if (items.length) reportDone(await tracksEditEach(items, "history.swap"), "edit.saved");
-  }, [selectedRows, reportDone]);
+  }, [selection, reportDone]);
+
+  /** Ajoute un artiste à chaque morceau sélectionné, sans toucher à ceux qu'il a déjà. */
+  const addArtist = useCallback(
+    async (name: string) => {
+      const items = (await rowsFor([...selection]))
+        .map((r): [number, Changes] => [r.id, { artists: withArtist(r.artists, name) }]);
+      if (items.length) reportDone(await tracksEditEach(items, "history.editTags"), "edit.saved");
+    },
+    [selection, reportDone],
+  );
 
   const copyTags = useCallback(() => {
     const r = selectedRows[0];
@@ -759,7 +838,7 @@ export default function App() {
     { id: "parse", label: t("actions.parse"), disabled: selection.size === 0, run: () => setDialog("parse") },
     { id: "swap", label: t("actions.swap"), disabled: selection.size === 0, run: () => void swapArtistTitle() },
     { id: "copy", label: t("actions.copyTags"), disabled: selection.size !== 1, run: copyTags },
-    { id: "paste", label: t("actions.pasteTags"), disabled: selection.size === 0 || !copiedTags, run: () => copiedTags && void applyEdit([...selection], copiedTags) },
+    { id: "paste", label: t("actions.pasteTags"), disabled: selection.size === 0 || !copiedTags, run: () => setPasteOpen(true) },
     { id: "reveal", label: t("actions.reveal"), disabled: selection.size !== 1, run: () => void revealSelected() },
     {
       id: "cloud-free",
@@ -777,7 +856,7 @@ export default function App() {
       run: async () => {
         const ids = [...selection];
         // Alerte avant de déplacer un morceau présent dans Rekordbox.
-        const inRekordbox = selectedRows.filter((r) => r.inRekordbox).length;
+        const inRekordbox = (await rowsFor(ids)).filter((r) => r.inRekordbox).length;
         if (inRekordbox > 0) return setQuarantineAsk({ ids, inRekordbox });
         const r = await quarantineTracks(ids);
         setSelection(new Set());
@@ -803,10 +882,10 @@ export default function App() {
       id: "convert",
       label: t("actions.convertLossless"),
       disabled: !selectedRows.some((r) => ["wav", "aiff", "aif", "flac", "m4a"].includes(r.format)),
-      run: () => setConvertIds(selectedRows.filter((r) => ["wav", "aiff", "aif", "flac", "m4a"].includes(r.format)).map((r) => r.id)),
+      run: async () => setConvertIds((await rowsFor([...selection])).filter((r) => ["wav", "aiff", "aif", "flac", "m4a"].includes(r.format)).map((r) => r.id)),
     },
     // ---------- Phase 6 ----------
-    { id: "tags", label: t("actions.tags"), disabled: selection.size === 0, run: () => setTagsRows(selectedRows) },
+    { id: "tags", label: t("actions.tags"), disabled: selection.size === 0, run: async () => setTagsRows(await rowsFor([...selection])) },
     { id: "usb", label: t("actions.usbCopy"), disabled: selection.size === 0, run: () => setUsbIds([...selection]) },
     { id: "analyze", label: t("actions.analyzeAll"), disabled: selection.size === 0, run: () => setAnalyzeIds([...selection]) },
     {
@@ -954,8 +1033,16 @@ export default function App() {
 
   // Fenêtre étroite : la vue partagée s'empile automatiquement.
   const [narrow, setNarrow] = useState(() => window.innerWidth < 1280);
+  // Fenêtre très étroite (ou texte agrandi) : barre latérale réduite aux icônes.
+  const [tight, setTight] = useState(() => window.innerWidth < 900);
+  // Le détail se pose alors par-dessus l'écran : seulement s'il y a un morceau à montrer.
+  const [overlay, setOverlay] = useState(() => window.innerWidth <= 1000);
   useEffect(() => {
-    const on = () => setNarrow(window.innerWidth < 1280);
+    const on = () => {
+      setNarrow(window.innerWidth < 1280);
+      setTight(window.innerWidth < 900);
+      setOverlay(window.innerWidth <= 1000);
+    };
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
@@ -989,7 +1076,7 @@ export default function App() {
       const dup = ids.filter((id) => order.includes(id));
       let move = same;
       if (!same && dup.length) {
-        move = window.confirm(t("split.dupConfirm", { count: dup.length, name: pl.name }));
+        move = await askConfirm({ title: t("split.dupTitle"), text: t("split.dupConfirm", { count: dup.length, name: pl.name }), okLabel: t("split.dupMove"), cancelLabel: t("split.dupKeep") });
       }
       const n = await playlistInsert(pl.id, ids, at, move);
       toast.show(same ? t("split.reordered") : t("split.added", { count: n, name: pl.name }));
@@ -1331,8 +1418,8 @@ export default function App() {
   const dbError = status && !status.database_ok ? status.database_error : null;
 
   return (
-    <div className={`app ${platformClass} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
-      <Sidebar current={view === "setlist" ? "sets" : view} onSelect={setView} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount, settings: genreProps }}
+    <div className={`app ${platformClass} ${sidebarCollapsed || tight ? "sidebar-collapsed" : ""}`}>
+      <Sidebar current={view === "setlist" ? "sets" : view} onSelect={setView} collapsed={sidebarCollapsed || tight} onToggleCollapsed={() => setSidebarCollapsed((c) => !c)} tree={folderTree} badges={{ inbox: online.inbox, review: online.review, duplicates: dupCount, watch: wishCount, settings: genreProps }}
         onDropTracks={(ids) => setPlaylistDialog(ids)}
         playlists={sidePlaylists}
         openPlaylistId={query.playlist ?? null}
@@ -1480,7 +1567,7 @@ export default function App() {
           ) : view === "folders" ? (
             <FoldersView roots={lib.roots} onAddFolder={() => void addFolder()} onChanged={() => void lib.refresh()} onToast={toast.show} />
           ) : view === "review" ? (
-            <ReviewView onDone={(r) => reportDone(r, "edit.saved")} playingId={player.trackId} playing={player.playing} onPlay={(id) => void playTrack(id)} onToggle={togglePlay} />
+            <ReviewView onToast={toast.show} onDone={(r) => reportDone(r, "edit.saved")} playingId={player.trackId} playing={player.playing} onPlay={(id) => void playTrack(id)} onToggle={togglePlay} />
           ) : view === "duplicates" ? (
             <DuplicatesView
               playingId={player.trackId}
@@ -1625,6 +1712,7 @@ export default function App() {
               settings={{
                 onOpenUpdate: () => setUpdateOpen(true),
                 theme,
+                resolvedTheme: resolved,
                 onThemeChange: changeTheme,
                 language,
                 onLanguageChange: changeLanguage,
@@ -1657,7 +1745,7 @@ export default function App() {
             />
           )}
         </main>
-        {detailOpen && view !== "studio" && view !== "continuous" && (
+        {detailOpen && view !== "studio" && view !== "continuous" && (!overlay || (selection.size > 0 && (view === "library" || view === "inbox"))) && (
           <DetailPanel
             selected={selectedRows}
             selectionSize={selection.size}
@@ -1676,6 +1764,7 @@ export default function App() {
               }
               void applyEdit([...selection], c);
             }}
+            onAddArtist={(name) => void addArtist(name)}
             onLock={(f, l) => void lockFields(f, l)}
             onPickCover={() => void pickCover()}
             onPasteCover={() => void pasteCover()}
@@ -1793,6 +1882,8 @@ export default function App() {
       )}
       {playlistDialog && <AddToPlaylistDialog ids={playlistDialog} onClose={() => setPlaylistDialog(null)} onDone={(text) => toast.show(text)} />}
       {convertIds && <ConvertDialog ids={convertIds} onClose={() => setConvertIds(null)} onDone={(r) => reportDone(r, "convert.done")} />}
+      {pasteOpen && copiedTags && <PasteTagsDialog tags={copiedTags} count={selection.size} onClose={() => setPasteOpen(false)} onPaste={(c) => void applyEdit([...selection], c)} />}
+      {artistFixes && <ArtistRepairDialog items={artistFixes} onClose={() => setArtistFixes(null)} onDone={(r) => reportDone(r, "edit.saved")} />}
       {tagsRows && <TagsDialog rows={tagsRows} onClose={() => setTagsRows(null)} onToast={toast.show} />}
       {rowMenu && (
         <RowContextMenu
@@ -1934,6 +2025,7 @@ export default function App() {
       {settingsValues.task_overlay !== "false" && <TaskOverlay running={tasks.running} />}
       <BusyIndicator beside={settingsValues.task_overlay !== "false" && tasks.running.length > 0} />
       {updateOpen && <UpdateDialog initial={updateFound} onClose={() => setUpdateOpen(false)} />}
+      <DialogHost />
       <Toast toast={toast.toast} onHide={toast.hide} />
     </div>
   );

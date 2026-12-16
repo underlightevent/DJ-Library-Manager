@@ -1,3 +1,4 @@
+import { askConfirm } from "../core/dialogs";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Lock, LockOpen, Maximize2, Minimize2, Plus, Search, SkipForward, Square, X } from "lucide-react";
@@ -126,8 +127,8 @@ export function ContinuousView(p: Props) {
   const endAt = new Date(Date.now() + totalLeft).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" });
   const name = (r?: TrackRow) => (r ? `${r.mainArtist ? `${r.mainArtist} — ` : ""}${r.title ?? r.fileName}${r.version ? ` (${r.version})` : ""}` : "…");
 
-  const stop = () => {
-    if (p.locked && !window.confirm(t("continuous.stopConfirm"))) return;
+  const stop = async () => {
+    if (p.locked && !(await askConfirm({ title: t("continuous.stopTitle"), text: t("continuous.stopConfirm"), okLabel: t("continuous.stopOk"), danger: true }))) return;
     void continuousStop();
   };
   const skip = () => {

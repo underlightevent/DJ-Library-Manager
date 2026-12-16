@@ -46,6 +46,36 @@ const BAND_MS = 10;
 const BAND_COLORS = ["--wave-low", "--wave-mid", "--wave-high"] as const;
 let uidSeq = 1;
 
+/** Arrangement gardé tout seul pour chaque morceau, jusqu'à son export (0.9.46). */
+interface Draft {
+  clips: Clip[];
+  lanes: number;
+  bpm: number | null;
+  at: number;
+}
+const DRAFTS = "djedit.drafts";
+const MAX_DRAFTS = 30;
+
+function readDrafts(): Record<string, Draft> {
+  try {
+    return JSON.parse(localStorage.getItem(DRAFTS) ?? "{}") as Record<string, Draft>;
+  } catch {
+    return {};
+  }
+}
+
+function saveDraft(id: number, d: Draft | null) {
+  const all = readDrafts();
+  if (d) all[id] = d;
+  else delete all[id];
+  const kept = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_DRAFTS);
+  try {
+    localStorage.setItem(DRAFTS, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    /* mémoire pleine : le brouillon précédent reste */
+  }
+}
+
 const label = (r: TrackRow) => `${r.mainArtist ? `${r.mainArtist} – ` : ""}${r.title ?? r.fileName}${r.version ? ` (${r.version})` : ""}`;
 
 /** DJ edit en arrangeur : on choisit un extrait sur la forme d'onde du morceau (son complet ou
@@ -80,6 +110,8 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   // Bas : l'arrangement.
   const [clips, setClips] = useState<UClip[] | null>(null);
   const [lanes, setLanes] = useState(3);
+  const [restored, setRestored] = useState(false);
+  const exported = useRef(false);
   // Aimantation des déplacements dans l'arrangeur (indépendante de la sélection en haut).
   const [arrSnap, setArrSnap] = useState<"bar" | "beat" | "free">("bar");
   // Annuler / rétablir (état de l'arrangement avant chaque changement).
@@ -169,9 +201,32 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
   // Arrangement vide au départ (modèles rapides proposés) ; sélection sur les 8 premières mesures.
   useEffect(() => {
     if (!grid || clips) return;
-    setClips([]);
+    const d = readDrafts()[row.id];
+    setClips(d ? d.clips.map((c) => ({ ...c, uid: uidSeq++ })) : []);
+    if (d) {
+      setLanes(d.lanes);
+      setBpmEdit(d.bpm);
+      setRestored(true);
+    }
     setSel({ startMs: barMs(0), endMs: barMs(Math.min(8, grid.bars)) });
-  }, [grid, clips, barMs]);
+  }, [grid, clips, barMs, row.id]);
+  // Brouillon : chaque changement est gardé, fermer la fenêtre (ou Échap) ne perd plus rien.
+  useEffect(() => {
+    if (!clips || exported.current) return;
+    const id = window.setTimeout(() => saveDraft(row.id, clips.length ? { clips: clips.map(({ uid: _, ...c }) => c), lanes, bpm: bpmEdit, at: Date.now() } : null), 250);
+    return () => window.clearTimeout(id);
+  }, [clips, lanes, bpmEdit, row.id]);
+  const latest = useRef({ clips, lanes, bpmEdit });
+  latest.current = { clips, lanes, bpmEdit };
+  /** Fermeture sans exporter : l'arrangement est gardé, et on le dit. */
+  const leave = () => {
+    const { clips: cs, lanes: l, bpmEdit: b } = latest.current;
+    if (cs?.length) {
+      saveDraft(row.id, { clips: cs.map(({ uid: _, ...c }) => c), lanes: l, bpm: b, at: Date.now() });
+      onToast(t("prep.arr.draftKept"));
+    }
+    onClose();
+  };
 
   // Message « prêt » : visible quelques secondes.
   useEffect(() => {
@@ -666,14 +721,14 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
       title={t("prep.djeditTitle", { name: label(row) })}
       onClose={() => {
         stop();
-        onClose();
+        leave();
       }}
       footer={
         <>
           <span className="dje-step-chip"><span className="step-num">3</span> {t("prep.arr.guide3")}</span>
           <span className="muted small tabular">{t("prep.arr.total", { time: fmt(total), bars: nf(barsOf(total), 1) })}</span>
           <span className="spacer" />
-          <button className="btn" onClick={() => { stop(); onClose(); }}>{t("common.cancel")}</button>
+          <button className="btn" onClick={() => { stop(); leave(); }}>{t("common.close")}</button>
           <button
             className="btn btn-primary"
             disabled={busy != null || !clips?.length}
@@ -683,6 +738,8 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
                 stop();
                 if (!(await ensureStems(stemRanges(clips ?? [])))) return;
                 const r = await djeditExport(row.id, arr());
+                exported.current = true;
+                saveDraft(row.id, null);
                 onToast(t("prep.djeditDone", { name: r.fileName }));
                 onCreated(r.trackId);
                 onClose();
@@ -694,6 +751,12 @@ export function DjEditDialog({ row, onClose, onToast, onCreated }: { row: TrackR
         </>
       }
     >
+      {restored && clips && clips.length > 0 && (
+        <div className="folder-actions">
+          <span className="muted">{t("prep.arr.draftFound")}</span>
+          <button className="btn btn-small" onClick={() => { record(); setClips([]); setSelected(null); setRestored(false); }}>{t("prep.arr.draftDrop")}</button>
+        </div>
+      )}
       {st === null && (
         <div className="folder-actions">
           <span className="muted">{t("prep.notAnalyzed")}</span>

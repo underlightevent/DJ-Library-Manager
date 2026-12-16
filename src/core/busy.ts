@@ -15,6 +15,8 @@ const QUIET = new Set([
   "online_cover_previews",
   "universal_online",
   "update_check",
+  "drag_out",
+  "drag_over_other",
   "cloud_sync",
   "cloud_free",
   "tasks_list",

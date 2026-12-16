@@ -288,7 +288,10 @@ impl Library {
                 Ok(QuarantineItem {
                     id: r.get(0)?,
                     track_id: r.get(1)?,
-                    file_name: r.get(2)?,
+                    file_name: {
+                        let (n, orig): (String, String) = (r.get(2)?, r.get(5)?);
+                        if n.is_empty() { orig.rsplit('/').next().unwrap_or(&orig).to_string() } else { n }
+                    },
                     title: r.get(3)?,
                     artists: r.get(4)?,
                     orig_rel: r.get(5)?,
@@ -319,7 +322,16 @@ impl Library {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
                 })
                 .optional()?;
-            let Some((Some(tid), vol, orig, quar, reason)) = row else { continue };
+            let Some((track, vol, orig, quar, reason)) = row else { continue };
+            let Some(tid) = track else {
+                // Fiche perdue (dossier retiré de la bibliothèque avant la 0.9.46) : le fichier revient
+                // quand même à sa place.
+                match self.restore_orphan(&conn, qid, vol, &orig, &quar) {
+                    Ok(()) => report.ok += 1,
+                    Err(f) => report.failures.push(f),
+                }
+                continue;
+            };
             let before = QuarantineState { volume_id: vol, rel_path: quar, quarantined: true, reason };
             let after = QuarantineState { volume_id: vol, rel_path: orig, quarantined: false, reason: None };
             match self.apply_quarantine_state(&conn, tid, &after) {
@@ -342,6 +354,30 @@ impl Library {
         }
         self.notify_changed(true);
         Ok(report)
+    }
+
+    /// Remet à sa place un fichier de la quarantaine qui n'a plus de fiche (jamais d'écrasement).
+    fn restore_orphan(&self, conn: &Connection, qid: i64, vol: i64, orig: &str, quar: &str) -> Result<(), EditFailure> {
+        let name = orig.rsplit('/').next().unwrap_or(orig);
+        let mount = self.mounts().get(&vol).cloned().ok_or_else(|| fail(0, name, "offline", "disque déconnecté"))?;
+        let (from, to) = (volumes::join_rel(&mount, quar), volumes::join_rel(&mount, orig));
+        if to.exists() {
+            return Err(fail(0, name, "exists", format!("« {orig} » existe déjà")));
+        }
+        if !from.exists() {
+            return Err(fail(0, name, "missing", "fichier introuvable"));
+        }
+        let io = |e: std::io::Error| fail(0, name, "io", crate::tags::write::classify_io(e).to_string());
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent).map_err(io)?;
+        }
+        std::fs::rename(&from, &to).map_err(io)?;
+        if let Err(e) = conn.execute("DELETE FROM quarantine WHERE id = ?1", [qid]) {
+            let _ = std::fs::rename(&to, &from);
+            return Err(fail(0, name, "internal", e.to_string()));
+        }
+        prune_empty_dirs(&mount, quar);
+        Ok(())
     }
 
     /// Nombre et taille des fichiers qui partiraient à la corbeille (pour la confirmation).
@@ -395,7 +431,12 @@ impl Library {
             if let Some(m) = self.mounts().get(&it.volume_id) {
                 prune_empty_dirs(m, &it.quar_rel);
             }
-            report.ok += 1;
+            if it.exists {
+                report.ok += 1;
+            } else {
+                // Rien n'a été mis à la corbeille : on le dit (le fichier est peut-être ailleurs).
+                report.failures.push(fail(it.track_id.unwrap_or_default(), &it.file_name, "gone", "le fichier n'était plus dans la quarantaine"));
+            }
         }
         self.notify_changed(true);
         Ok(report)

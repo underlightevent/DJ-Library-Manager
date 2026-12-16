@@ -1,3 +1,4 @@
+import { askConfirm } from "../core/dialogs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Cloud, Folder, FolderPlus, HardDrive, RefreshCw, Trash2, Unplug } from "lucide-react";
@@ -14,12 +15,11 @@ interface Props {
 /** Dossiers de la bibliothèque. L'arborescence complète et les déplacements arrivent au lot E. */
 export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
   const { t, i18n } = useTranslation();
-  const [confirm, setConfirm] = useState<RootInfo | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
   const nf = new Intl.NumberFormat(i18n.language);
 
   const remove = async (r: RootInfo) => {
-    setConfirm(null);
+    if (!(await askConfirm({ title: t("folders.removeTitle"), text: t("folders.removeText", { path: r.path ?? r.relPath }), okLabel: t("folders.remove") }))) return;
     try {
       await libraryRemoveRoot(r.id);
       onToast(t("folders.removed"));
@@ -62,7 +62,7 @@ export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
                 {t("library.count", { count: r.trackCount, formatted: nf.format(r.trackCount) })}
               </div>
             </div>
-            <button className="icon-btn" onClick={() => setConfirm(r)} aria-label={t("folders.remove")} title={t("folders.remove")}>
+            <button className="icon-btn" onClick={() => void remove(r)} aria-label={t("folders.remove")} title={t("folders.remove")}>
               <Trash2 size={16} aria-hidden />
             </button>
           </li>
@@ -71,24 +71,6 @@ export function FoldersView({ roots, onAddFolder, onChanged, onToast }: Props) {
 
       <SharedStatus onToast={onToast} />
       {cloudOpen && <CloudFolderDialog onClose={() => setCloudOpen(false)} onAdded={onChanged} onToast={onToast} />}
-
-      {confirm && (
-        <>
-          <div className="menu-backdrop dim" />
-          <div className="dialog" role="alertdialog" aria-modal aria-labelledby="rm-title">
-            <h2 id="rm-title">{t("folders.removeTitle")}</h2>
-            <p>{t("folders.removeText", { path: confirm.path ?? confirm.relPath })}</p>
-            <div className="dialog-actions">
-              <button className="btn" onClick={() => setConfirm(null)} autoFocus>
-                {t("common.cancel")}
-              </button>
-              <button className="btn btn-primary" onClick={() => void remove(confirm)}>
-                {t("folders.remove")}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   );
 }

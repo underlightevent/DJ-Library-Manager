@@ -1,5 +1,36 @@
 # Journal des versions
 
+## 0.9.46 — Grosse mise à jour : fichiers mieux protégés, confirmations réparées, affichage et confort
+
+**Corrections importantes**
+- **Confirmations** : les questions « Voulez-vous vraiment… ? » ne s'affichaient pas dans l'application installée et la réponse était toujours « oui ». Elles s'affichent maintenant vraiment, et Échap ou Annuler arrête l'action.
+- **Artistes** : taper plusieurs artistes pouvait retirer un « s » à leur nom. C'est corrigé, et l'écran **Santé de la bibliothèque** retrouve les noms abîmés : vous voyez la liste avant / après et choisissez ce qui est corrigé (annulable).
+- **Identification par empreinte** et par code ISRC : MusicBrainz refusait toutes ces demandes. Davantage de morceaux devraient être reconnus. Ceux classés « Non identifié » peuvent être recherchés à nouveau.
+
+**Fichiers et bibliothèque mieux protégés**
+- Un fichier **renommé ou déplacé en dehors de Noise** (même disque) retrouve sa fiche, ses playlists et son historique.
+- **Retirer un dossier puis le remettre** rend leurs playlists et étiquettes à ses morceaux ; ses fichiers en Quarantaine restent récupérables.
+- **Playlists conservées** quand un morceau est converti ou remplacé par un doublon.
+- **Annuler (Ctrl+Z)** : si une partie seulement a pu être annulée (disque débranché…), Noise le dit et propose de réessayer le reste.
+- Les fichiers **en ligne seulement** (cloud) ne sont plus téléchargés par les analyses lancées sur toute la bibliothèque.
+- **Inbox** : un fichier qui n'a pas pu être rangé y reste au lieu de disparaître de la liste.
+- Une tâche interrompue par une erreur ne bloque plus les suivantes, et une action qui échoue affiche un message.
+
+**Nouveau**
+- **Copier des morceaux en les glissant** vers un dossier, le Bureau, une clé USB ou un autre logiciel : les originaux ne bougent jamais.
+- **Ajouter un artiste** à plusieurs morceaux d'un coup, sans effacer ceux déjà présents.
+- **À valider** : onglet **Rejetés** (rien n'est perdu après un refus), bouton pour annuler un rejet, et une seule annulation pour « Accepter tout l'album ».
+- **DJ Edit** : un brouillon est gardé tout seul ; fermer la fenêtre ne fait plus perdre le travail.
+- **Coller les tags** : choisissez les champs à coller.
+- **Réglages** : sommaire et recherche. **Taille du texte** de 90 à 130 %. **Couleurs** : 8 couleurs d'accent ou la vôtre, fond, panneaux et texte, avec une alerte si le texte devient illisible.
+- **Menu « … »** rangé par thème ; **Réglages** toujours visible en bas de la barre de gauche.
+
+**Affichage**
+- Petites fenêtres : plus rien ne dépasse de l'écran ; le panneau de détail se pose par-dessus le tableau au lieu de l'écraser.
+- Studio, vue partagée, À valider et générateur de set list remis d'aplomb ; plus de texte minuscule, couleurs mieux lisibles.
+- Un nom coupé s'affiche en entier au survol ; « 1 morceau », « 3 morceaux » au lieu de « morceau(x) ».
+- MusicBrainz : quand le service est occupé, Noise patiente au lieu d'insister.
+
 ## 0.9.44 — À valider : le titre en cours reste à l'écran ; clic sur le titre en lecture
 
 - **Corrigé** : quand de nouveaux titres arrivaient dans À valider, l'écran passait tout seul à un autre titre. Le titre sur lequel vous travaillez reste maintenant affiché, avec vos corrections, jusqu'à ce que vous l'acceptiez, le rejetiez ou en choisissiez un autre.

@@ -11,7 +11,9 @@
     "undo": "Annuler",
     "close": "Fermer",
     "ok": "Valider",
-    "selectAll": "Tout sélectionner"
+    "selectAll": "Tout sélectionner",
+    "delete": "Supprimer",
+    "retry": "Réessayer"
   },
   "nav": {
     "library": "Bibliothèque",
@@ -58,7 +60,15 @@
     "more": "Plus d'actions",
     "queued_one": "{{count}} en attente",
     "queued_other": "{{count}} en attente",
-    "queueHint": "Recherches en ligne en attente : elles partent dès que possible, dans le respect des limites des services."
+    "queueHint": "Recherches en ligne en attente : elles partent dès que possible, dans le respect des limites des services.",
+    "groups": {
+      "tags": "Informations du morceau",
+      "analyze": "Analyse et écoute",
+      "create": "Créer une version",
+      "play": "Playlists et lecture",
+      "files": "Fichiers",
+      "app": "Application"
+    }
   },
   "views": {
     "library": {
@@ -164,7 +174,10 @@
     "columnsMenu": "Colonnes affichées",
     "resetColumns": "Rétablir les colonnes par défaut",
     "dragTracks_one": "{{count}} morceau",
-    "dragTracks_other": "{{count}} morceaux"
+    "dragTracks_other": "{{count}} morceaux",
+    "dragOutMissing_one": "{{count}} morceau n'a pas été copié : disque débranché ou fichier introuvable.",
+    "dragOutMissing_other": "{{count}} morceaux n'ont pas été copiés : disque débranché ou fichiers introuvables.",
+    "dragOutFailed": "Copie impossible : fichiers introuvables ou disque débranché."
   },
   "columns": {
     "cover": "Pochette",
@@ -424,7 +437,34 @@
     "minCover": "Taille minimale d'une pochette",
     "minCoverHint": "En dessous de cette largeur, le tableau de bord classe la pochette « trop petite ».",
     "cloudFreeAfterPlay": "Dossiers cloud : libérer l'espace après l'écoute",
-    "cloudFreeAfterPlayHint": "Quand vous passez au morceau suivant, celui qui vient d'être écouté redevient « en ligne seulement » (OneDrive et les services compatibles sous Windows, iCloud Drive sur Mac). Le fichier reste dans le cloud et n'est jamais modifié."
+    "cloudFreeAfterPlayHint": "Quand vous passez au morceau suivant, celui qui vient d'être écouté redevient « en ligne seulement » (OneDrive et les services compatibles sous Windows, iCloud Drive sur Mac). Le fichier reste dans le cloud et n'est jamais modifié.",
+    "search": "Chercher un réglage",
+    "toc": "Sommaire des réglages",
+    "searchNone": "Aucun réglage ne correspond à « {{text}} ».",
+    "textSize": "Taille du texte",
+    "textSizeHint": "Agrandit ou réduit toute l'interface.",
+    "accent": "Couleur d'accent",
+    "accentFree": "Autre couleur",
+    "accents": {
+      "indigo": "Indigo (d'origine)",
+      "blue": "Bleu",
+      "teal": "Bleu-vert",
+      "green": "Vert",
+      "orange": "Orange",
+      "red": "Rouge",
+      "pink": "Rose",
+      "purple": "Violet"
+    },
+    "colorsLight": "Couleurs du thème clair",
+    "colorsDark": "Couleurs du thème sombre",
+    "color": {
+      "bg": "Fond",
+      "surface": "Tableaux et panneaux",
+      "text": "Texte"
+    },
+    "contrastOk": "Contraste du texte : {{ratio}} (lisible).",
+    "contrastBad": "Texte difficile à lire sur : {{where}}. Contraste {{ratio}}, il faudrait au moins {{min}}.",
+    "colorsReset": "Rétablir les couleurs par défaut"
   },
   "languages": {
     "fr": "Français",
@@ -456,7 +496,8 @@
     "keyring": "Le trousseau du système n'est pas accessible.",
     "network": "La recherche en ligne a échoué.",
     "artwork": "Cette image n'a pas pu être utilisée.",
-    "not_linked": "Le compte n'est plus lié. Reconnectez-le dans Réglages › Sorties."
+    "not_linked": "Le compte n'est plus lié. Reconnectez-le dans Réglages › Sorties.",
+    "actionFailed": "L'action n'a pas abouti. {{reason}}"
   },
   "history": {
     "editTags": "la modification des tags",
@@ -503,7 +544,9 @@
     "tagsCopied": "Tags copiés : sélectionnez d'autres morceaux puis « Coller les tags »",
     "badYear": "Année non valable (exemple : 2024).",
     "badBpm": "BPM non valable (entre 20 et 400).",
-    "coverUrlFailed": "L'image de cette adresse n'a pas pu être téléchargée."
+    "coverUrlFailed": "L'image de cette adresse n'a pas pu être téléchargée.",
+    "undonePartly_one": "Annulé en partie, {{count}} échec. {{reason}}",
+    "undonePartly_other": "Annulé en partie, {{count}} échecs. {{reason}}"
   },
   "writeErrors": {
     "read_only": "le fichier ou le disque est en lecture seule. Vérifiez qu'il n'est pas protégé en écriture.",
@@ -532,7 +575,8 @@
     "convert_not_wav": "ce n'est pas un WAV.",
     "convert_unsupported": "ce WAV ne peut pas être converti sans perte (format flottant ou inhabituel).",
     "convert_exists": "un AIFF du même nom existe déjà.",
-    "convert_offline": "le disque est déconnecté."
+    "convert_offline": "le disque est déconnecté.",
+    "gone": "le fichier n'était plus dans la quarantaine, rien n'a été mis à la corbeille (la ligne a été retirée)"
   },
   "actions": {
     "clean": "Nettoyer les tags…",
@@ -721,12 +765,14 @@
     "tab": {
       "review": "À valider",
       "unidentified": "Non identifiés",
-      "auto": "Appliqués automatiquement"
+      "auto": "Appliqués automatiquement",
+      "rejected": "Rejetés"
     },
     "empty": {
       "review": "Tout est à jour",
       "unidentified": "Aucun morceau non identifié",
-      "auto": "Aucune application automatique"
+      "auto": "Aucune application automatique",
+      "rejected": "Aucune proposition rejetée"
     },
     "emptyHint": "Sélectionnez des morceaux dans la bibliothèque puis « Rechercher en ligne » (Ctrl+L).",
     "stats": "{{total}} recherchés · {{auto}} appliqués automatiquement · {{accepted}} validés · {{review}} à valider · {{unidentified}} non identifiés · taux d'identification {{rate}} %",
@@ -775,7 +821,10 @@
     "artistsPlaceholder": "Artiste 1, Artiste 2",
     "pickCover": "Image de l'ordinateur…",
     "pickCoverHint": "Choisir une image sur l'ordinateur comme pochette (recadrage proposé si elle n'est pas carrée).",
-    "localCover": "Image choisie"
+    "localCover": "Image choisie",
+    "rejected": "Propositions rejetées : {{name}}",
+    "unreject": "Remettre à valider",
+    "unrejected": "Morceau remis dans « À valider »"
   },
   "crop": {
     "title": "Recadrer la pochette",
@@ -1660,7 +1709,8 @@
     "imported": "Historique importé : {{sessions}} soirée(s), {{plays}} nouveau(x) passage(s), {{unmatched}} morceau(x) introuvable(s) dans la bibliothèque.",
     "clear": "Effacer l'historique",
     "confirmClear": "Effacer tout l'historique de jeu importé ? Les morceaux et les fichiers ne sont pas touchés.",
-    "cleared": "Historique de jeu effacé."
+    "cleared": "Historique de jeu effacé.",
+    "clearOk": "Effacer"
   },
   "backup": {
     "title": "Sauvegarde de la bibliothèque",
@@ -2297,7 +2347,10 @@
       "stemsDone": "Pistes séparées prêtes : vous pouvez écouter.",
       "stemsFailed": "La séparation du passage a échoué.",
       "fadeInHandle": "Tirer pour allonger ou raccourcir le fondu d'entrée",
-      "fadeOutHandle": "Tirer pour allonger ou raccourcir le fondu de sortie"
+      "fadeOutHandle": "Tirer pour allonger ou raccourcir le fondu de sortie",
+      "draftKept": "Arrangement gardé : vous le retrouverez en rouvrant DJ Edit sur ce morceau.",
+      "draftFound": "Votre arrangement en cours a été retrouvé.",
+      "draftDrop": "Repartir de zéro"
     },
     "vocalsTitle": "Détecter les voix ({{count}} morceau(x))",
     "vocalsAbout": "Mesure la part de voix de chaque morceau et ajoute l'étiquette « Avec voix » ou « Instrumental ».",
@@ -2319,7 +2372,7 @@
     "lyricsInComment": "Aussi ajoutées au champ « Commentaire » du fichier (lisible dans Rekordbox).",
     "lyricsNever": "Pas encore cherchées",
     "lyricsIsInstrumental": "Morceau instrumental (sans paroles)",
-    "lyricsInstrumental": "{{count}} morceau(x) instrumental(aux).",
+    "lyricsInstrumental": "{{count}} morceau(x) sans paroles (instrumental).",
     "lyricsOffline": "Recherche des paroles impossible : pas de connexion internet.",
     "rbSetCues": "Sets : exporter les enchaînements comme repères mémoire (« Mix → … » sur le morceau qui sort, « Entrée ← … » sur celui qui entre)"
   },
@@ -3265,7 +3318,9 @@
     "import": "Importer un arbre…",
     "exported": "Arbre des genres exporté.",
     "imported": "{{count}} rattachement(s) importé(s).",
-    "badFile": "Ce fichier n'est pas un arbre de genres exporté par l'application."
+    "badFile": "Ce fichier n'est pas un arbre de genres exporté par l'application.",
+    "mergeTitle": "Fusionner les genres",
+    "mergeOk": "Fusionner"
   },
   "quickFilters": {
     "title": "Filtres rapides",
@@ -3354,7 +3409,7 @@
     "skip": "Passer",
     "stop": "Arrêter",
     "stopping": "Arrêt en fondu…",
-    "stopConfirm": "Arrêter la lecture continue ? Le son s'arrêtera avec un fondu de 3 secondes.",
+    "stopConfirm": "Le son s'arrêtera avec un fondu de 3 secondes.",
     "lockedHint": "Commandes verrouillées : tout arrêt demande une confirmation (cliquer pour déverrouiller)",
     "unlockedHint": "Commandes déverrouillées (cliquer pour verrouiller)",
     "full": "Plein écran",
@@ -3376,7 +3431,7 @@
     "skipped": "Morceau sauté avec un fondu : {{reason}}",
     "fallback": "Sortie son perdue : la lecture continue passe sur la sortie par défaut.",
     "noOutput": "Aucune sortie son disponible : la lecture continue n'a pas démarré.",
-    "quitConfirm": "La lecture continue est en cours. Quitter l'application arrêtera le son. Quitter quand même ?",
+    "quitConfirm": "La lecture continue est en cours. Quitter l'application arrêtera le son.",
     "activeTitle": "Lecture continue active",
     "activeText": "La lecture continue est en cours : ce morceau ne coupe pas la soirée. Le mettre dans la file ?",
     "settings": {
@@ -3417,7 +3472,11 @@
       "energy": "+2 énergie",
       "clash": "ton faux",
       "unknown": "ton ?"
-    }
+    },
+    "stopTitle": "Arrêter la lecture continue ?",
+    "stopOk": "Arrêter",
+    "quitTitle": "Quitter Noise ?",
+    "quitOk": "Quitter"
   },
   "natural": {
     "apply": "Rechercher avec filtres :",
@@ -3444,13 +3503,17 @@
     "sepHint": "Glisser pour régler la largeur ; double-clic : moitié-moitié",
     "wishlistHint": "La liste de téléchargement n'accepte que des résultats en ligne (recherche universelle) : on ne peut pas y déposer de morceaux.",
     "dropSmart": "Un filtre intelligent se remplit tout seul : déposez sur une playlist ou un set.",
-    "dupConfirm": "{{count}} morceau(x) sont déjà dans « {{name}} ». OK : les déplacer à l'endroit visé. Annuler : les laisser où ils sont et ajouter seulement les autres.",
     "added": "{{count}} morceau(x) ajouté(s) à « {{name}} ».",
     "reordered": "Ordre modifié.",
     "copyNotAvailable": "La copie (Alt) n'est pas encore possible : le déplacement est proposé.",
     "dropWhere": "Déposez sur une playlist, un set ou un dossier ouvert dans l'autre panneau.",
     "reorderSorted": "Le tableau est trié : retirez le tri pour voir et changer l'ordre de la playlist.",
-    "clearSort": "Retirer le tri"
+    "clearSort": "Retirer le tri",
+    "dupTitle": "Morceaux déjà présents",
+    "dupConfirm_one": "{{count}} morceau est déjà dans « {{name}} ». Le déplacer à l'endroit visé, ou le laisser où il est ?",
+    "dupConfirm_other": "{{count}} morceaux sont déjà dans « {{name}} ». Les déplacer à l'endroit visé, ou les laisser où ils sont et ajouter seulement les autres ?",
+    "dupMove": "Déplacer",
+    "dupKeep": "Laisser en place"
   },
   "plImport": {
     "title": "Importer une playlist",
@@ -3969,5 +4032,23 @@
   },
   "formats": {
     "aiffRecommended": "AIFF (recommandé)"
+  },
+  "artistRepair": {
+    "title": "Artistes à corriger",
+    "hint": "Un défaut des versions 0.9.37 à 0.9.45 retirait un « s » aux artistes tapés dans le tableau. Voici ceux que Noise a retrouvés. Décochez ce qui est juste, puis corrigez (Ctrl+Z annule).",
+    "now": "Aujourd'hui",
+    "fixed": "Après correction",
+    "apply_one": "Corriger {{count}} morceau",
+    "apply_other": "Corriger {{count}} morceaux",
+    "found_one": "{{count}} morceau a un artiste qui semble avoir perdu un « s ».",
+    "found_other": "{{count}} morceaux ont un artiste qui semble avoir perdu un « s ».",
+    "see": "Voir"
+  },
+  "pasteTags": {
+    "title_one": "Coller les tags sur {{count}} morceau",
+    "title_other": "Coller les tags sur {{count}} morceaux",
+    "hint": "Choisissez les champs à coller. Les champs vides du morceau copié n'effacent rien.",
+    "empty": "vide",
+    "apply": "Coller"
   }
 }

@@ -11,7 +11,9 @@
     "undo": "Undo",
     "close": "Close",
     "ok": "OK",
-    "selectAll": "Select all"
+    "selectAll": "Select all",
+    "delete": "Delete",
+    "retry": "Try again"
   },
   "nav": {
     "library": "Library",
@@ -58,7 +60,15 @@
     "more": "More actions",
     "queued_one": "{{count}} waiting",
     "queued_other": "{{count}} waiting",
-    "queueHint": "Online searches waiting: they run as soon as possible, within the services' limits."
+    "queueHint": "Online searches waiting: they run as soon as possible, within the services' limits.",
+    "groups": {
+      "tags": "Track information",
+      "analyze": "Analysis and listening",
+      "create": "Create a version",
+      "play": "Playlists and playback",
+      "files": "Files",
+      "app": "Application"
+    }
   },
   "views": {
     "library": {
@@ -164,7 +174,10 @@
     "columnsMenu": "Visible columns",
     "resetColumns": "Reset to default columns",
     "dragTracks_one": "{{count}} track",
-    "dragTracks_other": "{{count}} tracks"
+    "dragTracks_other": "{{count}} tracks",
+    "dragOutMissing_one": "{{count}} track was not copied: drive disconnected or file not found.",
+    "dragOutMissing_other": "{{count}} tracks were not copied: drive disconnected or files not found.",
+    "dragOutFailed": "Cannot copy: files not found or drive disconnected."
   },
   "columns": {
     "cover": "Artwork",
@@ -424,7 +437,34 @@
     "minCover": "Minimum cover size",
     "minCoverHint": "Below this width, the dashboard counts the cover as “too small”.",
     "cloudFreeAfterPlay": "Cloud folders: free up space after listening",
-    "cloudFreeAfterPlayHint": "When you move to the next track, the one just played goes back to “online only” (OneDrive and compatible services on Windows, iCloud Drive on Mac). The file stays in the cloud and is never changed."
+    "cloudFreeAfterPlayHint": "When you move to the next track, the one just played goes back to “online only” (OneDrive and compatible services on Windows, iCloud Drive on Mac). The file stays in the cloud and is never changed.",
+    "search": "Search settings",
+    "toc": "Settings contents",
+    "searchNone": "No setting matches “{{text}}”.",
+    "textSize": "Text size",
+    "textSizeHint": "Makes the whole interface larger or smaller.",
+    "accent": "Accent colour",
+    "accentFree": "Other colour",
+    "accents": {
+      "indigo": "Indigo (default)",
+      "blue": "Blue",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "purple": "Purple"
+    },
+    "colorsLight": "Light theme colours",
+    "colorsDark": "Dark theme colours",
+    "color": {
+      "bg": "Background",
+      "surface": "Tables and panels",
+      "text": "Text"
+    },
+    "contrastOk": "Text contrast: {{ratio}} (readable).",
+    "contrastBad": "Text is hard to read on: {{where}}. Contrast {{ratio}}, it should be at least {{min}}.",
+    "colorsReset": "Restore default colours"
   },
   "languages": {
     "fr": "Français",
@@ -456,7 +496,8 @@
     "keyring": "The system keychain is not accessible.",
     "network": "The online search failed.",
     "artwork": "This image could not be used.",
-    "not_linked": "The account is no longer linked. Reconnect it in Settings › Releases."
+    "not_linked": "The account is no longer linked. Reconnect it in Settings › Releases.",
+    "actionFailed": "The action did not complete. {{reason}}"
   },
   "history": {
     "editTags": "the tag change",
@@ -503,7 +544,9 @@
     "tagsCopied": "Tags copied: select other tracks, then “Paste tags”",
     "badYear": "Invalid year (for example: 2024).",
     "badBpm": "Invalid BPM (between 20 and 400).",
-    "coverUrlFailed": "The image at this address could not be downloaded."
+    "coverUrlFailed": "The image at this address could not be downloaded.",
+    "undonePartly_one": "Partly undone, {{count}} failure. {{reason}}",
+    "undonePartly_other": "Partly undone, {{count}} failures. {{reason}}"
   },
   "writeErrors": {
     "read_only": "the file or drive is read-only. Check that it is not write-protected.",
@@ -532,7 +575,8 @@
     "convert_not_wav": "it is not a WAV file.",
     "convert_unsupported": "this WAV cannot be converted losslessly (floating point or unusual format).",
     "convert_exists": "an AIFF with the same name already exists.",
-    "convert_offline": "the disk is disconnected."
+    "convert_offline": "the disk is disconnected.",
+    "gone": "the file was no longer in quarantine, nothing was sent to the recycle bin (the entry was removed)"
   },
   "actions": {
     "clean": "Clean up tags…",
@@ -721,12 +765,14 @@
     "tab": {
       "review": "To review",
       "unidentified": "Unidentified",
-      "auto": "Applied automatically"
+      "auto": "Applied automatically",
+      "rejected": "Rejected"
     },
     "empty": {
       "review": "All up to date",
       "unidentified": "No unidentified tracks",
-      "auto": "No automatic changes"
+      "auto": "No automatic changes",
+      "rejected": "No rejected suggestion"
     },
     "emptyHint": "Select tracks in the library, then “Search online” (Ctrl+L).",
     "stats": "{{total}} searched · {{auto}} applied automatically · {{accepted}} approved · {{review}} to review · {{unidentified}} unidentified · identification rate {{rate}}%",
@@ -775,7 +821,10 @@
     "artistsPlaceholder": "Artist 1, Artist 2",
     "pickCover": "Image from computer…",
     "pickCoverHint": "Pick an image on this computer as the cover (crop offered if it is not square).",
-    "localCover": "Chosen image"
+    "localCover": "Chosen image",
+    "rejected": "Suggestions rejected: {{name}}",
+    "unreject": "Send back to review",
+    "unrejected": "Track sent back to “To review”"
   },
   "crop": {
     "title": "Crop artwork",
@@ -1660,7 +1709,8 @@
     "imported": "History imported: {{sessions}} night(s), {{plays}} new play(s), {{unmatched}} track(s) not found in the library.",
     "clear": "Clear history",
     "confirmClear": "Clear the whole imported play history? Tracks and files are not touched.",
-    "cleared": "Play history cleared."
+    "cleared": "Play history cleared.",
+    "clearOk": "Clear"
   },
   "backup": {
     "title": "Library backup",
@@ -2297,7 +2347,10 @@
       "stemsDone": "Separated tracks ready: you can listen.",
       "stemsFailed": "Separating the passage failed.",
       "fadeInHandle": "Drag to lengthen or shorten the fade-in",
-      "fadeOutHandle": "Drag to lengthen or shorten the fade-out"
+      "fadeOutHandle": "Drag to lengthen or shorten the fade-out",
+      "draftKept": "Arrangement kept: you will find it when you reopen DJ Edit on this track.",
+      "draftFound": "Your arrangement in progress was restored.",
+      "draftDrop": "Start over"
     },
     "vocalsTitle": "Detect vocals ({{count}} track(s))",
     "vocalsAbout": "Measures how much voice each track has and adds the “With vocals” or “Instrumental” tag.",
@@ -2944,7 +2997,7 @@
     "others": "other computers: {{list}}",
     "alone": "no other computer yet",
     "syncNow": "Sync now",
-    "synced": "Taken from other computers: {{tracks}} track(s), {{playlists}} playlist(s) or set(s), {{tags}} tag(s), {{analyses}} analysis(es).",
+    "synced": "Taken from other computers: {{tracks}} track(s), {{playlists}} playlist(s) or set(s), {{tags}} tag(s), {{analyses}} analysis result(s).",
     "upToDate": "Shared library up to date.",
     "sharedHint": "Shared automatically every minute: track information, tags, playlists and sets, transition settings, analyses and lyrics. File tags travel with the files themselves."
   },
@@ -3265,7 +3318,9 @@
     "import": "Import a tree…",
     "exported": "Genre tree exported.",
     "imported": "{{count}} placement(s) imported.",
-    "badFile": "This file is not a genre tree exported by the app."
+    "badFile": "This file is not a genre tree exported by the app.",
+    "mergeTitle": "Merge genres",
+    "mergeOk": "Merge"
   },
   "quickFilters": {
     "title": "Quick filters",
@@ -3354,7 +3409,7 @@
     "skip": "Skip",
     "stop": "Stop",
     "stopping": "Fading out…",
-    "stopConfirm": "Stop continuous play? Sound will stop with a 3-second fade.",
+    "stopConfirm": "The sound will stop with a 3-second fade.",
     "lockedHint": "Controls locked: any stop asks for confirmation (click to unlock)",
     "unlockedHint": "Controls unlocked (click to lock)",
     "full": "Full screen",
@@ -3376,7 +3431,7 @@
     "skipped": "Track skipped with a fade: {{reason}}",
     "fallback": "Sound output lost: continuous play switched to the default output.",
     "noOutput": "No sound output available: continuous play did not start.",
-    "quitConfirm": "Continuous play is running. Quitting the app will stop the sound. Quit anyway?",
+    "quitConfirm": "Continuous playback is running. Quitting the app will stop the sound.",
     "activeTitle": "Continuous play is running",
     "activeText": "Continuous play is running: this track will not interrupt the party. Add it to the queue?",
     "settings": {
@@ -3417,7 +3472,11 @@
       "energy": "+2 energy",
       "clash": "key clash",
       "unknown": "key ?"
-    }
+    },
+    "stopTitle": "Stop continuous playback?",
+    "stopOk": "Stop",
+    "quitTitle": "Quit Noise?",
+    "quitOk": "Quit"
   },
   "natural": {
     "apply": "Search with filters:",
@@ -3444,13 +3503,17 @@
     "sepHint": "Drag to resize; double-click: half and half",
     "wishlistHint": "The download list only accepts online results (universal search): tracks cannot be dropped here.",
     "dropSmart": "A smart filter fills itself: drop onto a playlist or a set.",
-    "dupConfirm": "{{count}} track(s) are already in “{{name}}”. OK: move them to the drop point. Cancel: leave them where they are and only add the others.",
     "added": "{{count}} track(s) added to “{{name}}”.",
     "reordered": "Order changed.",
     "copyNotAvailable": "Copying (Alt) is not available yet: moving is offered.",
     "dropWhere": "Drop onto a playlist, a set or a folder open in the other panel.",
     "reorderSorted": "The table is sorted: remove the sort to see and change the playlist order.",
-    "clearSort": "Remove sort"
+    "clearSort": "Remove sort",
+    "dupTitle": "Tracks already in the list",
+    "dupConfirm_one": "{{count}} track is already in “{{name}}”. Move it to the chosen spot, or leave it where it is?",
+    "dupConfirm_other": "{{count}} tracks are already in “{{name}}”. Move them to the chosen spot, or leave them where they are and add only the others?",
+    "dupMove": "Move",
+    "dupKeep": "Leave in place"
   },
   "plImport": {
     "title": "Import a playlist",
@@ -3969,5 +4032,23 @@
   },
   "formats": {
     "aiffRecommended": "AIFF (recommended)"
+  },
+  "artistRepair": {
+    "title": "Artists to fix",
+    "hint": "A bug in versions 0.9.37 to 0.9.45 dropped an “s” from artists typed in the table. Here are the ones Noise found. Untick what is right, then fix (Ctrl+Z undoes it).",
+    "now": "Today",
+    "fixed": "After the fix",
+    "apply_one": "Fix {{count}} track",
+    "apply_other": "Fix {{count}} tracks",
+    "found_one": "{{count}} track has an artist that seems to have lost an “s”.",
+    "found_other": "{{count}} tracks have an artist that seems to have lost an “s”.",
+    "see": "View"
+  },
+  "pasteTags": {
+    "title_one": "Paste tags onto {{count}} track",
+    "title_other": "Paste tags onto {{count}} tracks",
+    "hint": "Choose the fields to paste. Empty fields of the copied track never erase anything.",
+    "empty": "empty",
+    "apply": "Paste"
   }
 }

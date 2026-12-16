@@ -318,7 +318,7 @@ pub fn find(lib: &Library, task: Option<&TaskHandle>, deep: bool) -> Result<usiz
             return Err(AppError::Cancelled);
         }
         let c = by_id[id];
-        if let Some(m) = mounts.get(&c.volume_id) {
+        if let Some(m) = mounts.get(&c.volume_id).filter(|m| crate::library::cloud::on_disk(&volumes::join_rel(m, &c.rel_path))) {
             let path = volumes::join_rel(m, &c.rel_path);
             match crate::online::fingerprint::get_or_compute(&conn, *id, &path) {
                 Ok(fp) => {
@@ -509,10 +509,15 @@ pub struct Group {
 
 pub fn list(conn: &Connection, mounts: &HashMap<i64, std::path::PathBuf>) -> Result<Vec<Group>, AppError> {
     prune(conn)?;
+    list_some(conn, mounts, None)
+}
+
+/// Groupes de doublons ; `only` : ce groupe seulement.
+fn list_some(conn: &Connection, mounts: &HashMap<i64, std::path::PathBuf>, only: Option<i64>) -> Result<Vec<Group>, AppError> {
     let order = lossless_order(crate::settings::get(conn, "duplicate_order")?.as_deref());
-    let mut st = conn.prepare("SELECT id, kind, keeper_id, keeper_manual FROM duplicate_groups ORDER BY id")?;
+    let mut st = conn.prepare("SELECT id, kind, keeper_id, keeper_manual FROM duplicate_groups WHERE ?1 IS NULL OR id = ?1 ORDER BY id")?;
     let heads = st
-        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<i64>>(2)?, r.get::<_, bool>(3)?)))?
+        .query_map([only], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<i64>>(2)?, r.get::<_, bool>(3)?)))?
         .collect::<Result<Vec<_>, _>>()?;
     let mut ms = conn.prepare(
         "SELECT m.track_id, m.similarity, coalesce(q.verdict = 'suspect', 0), q.cutoff_hz
@@ -617,7 +622,8 @@ fn present(s: &Option<String>) -> bool {
 
 /// Aperçu : ce qui sera reporté vers le fichier gardé et ce qui ira en quarantaine.
 pub fn plan(conn: &Connection, mounts: &HashMap<i64, std::path::PathBuf>, req: &ResolveRequest) -> Result<ResolvePlan, AppError> {
-    let groups = list(conn, mounts)?;
+    prune(conn)?;
+    let groups = list_some(conn, mounts, Some(req.group_id))?;
     let g = groups.into_iter().find(|g| g.id == req.group_id).ok_or_else(|| AppError::InvalidSetting("groupe introuvable".into()))?;
     let keeper_id = req.keeper_id.or(g.keeper_id).unwrap_or(g.members[0].track.id);
     let keeper = g.members.iter().find(|m| m.track.id == keeper_id).ok_or_else(|| AppError::InvalidSetting("fichier gardé absent du groupe".into()))?;
@@ -756,6 +762,10 @@ pub fn resolve(lib: &Library, reqs: &[ResolveRequest], task: Option<&TaskHandle>
         let ids: Vec<i64> = p.discard.iter().map(|d| d.0).collect();
         let q = lib.quarantine_in(&conn, &ids, "duplicate", batch)?;
         report.ok += q.ok;
+        // Le fichier gardé prend la place des fichiers écartés dans les playlists et les sets.
+        for id in ids.iter().filter(|i| !q.failures.iter().any(|f| f.track_id == **i)) {
+            crate::library::refs::swap_in(&conn, batch, *id, p.keeper_id)?;
+        }
         report.failures.extend(q.failures);
         conn.execute("DELETE FROM duplicate_groups WHERE id = ?1", [p.group_id])?;
         if let Some(t) = task {

@@ -64,3 +64,13 @@ export async function databaseImport(title: string): Promise<boolean> {
   await invoke("database_import", { path });
   return true;
 }
+
+/** Pendant un glissement : le pointeur est-il sur une autre application ? (null : inconnu) */
+export async function dragOverOther(): Promise<boolean | null> {
+  return invoke<boolean | null>("drag_over_other");
+}
+
+/** Glisse les fichiers hors de l'application : le système les copie, les originaux restent. */
+export async function dragOutTracks(ids: number[]): Promise<{ count: number; missing: number }> {
+  return invoke("drag_out", { ids });
+}

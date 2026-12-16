@@ -133,6 +133,18 @@ export async function onlineReject(trackId: number): Promise<void> {
   await invoke("online_reject", { trackId });
 }
 
+/** Remet un résultat rejeté dans « À valider ». */
+export async function onlineUnreject(trackId: number): Promise<void> {
+  if (!inTauri) return;
+  await invoke("online_unreject", { trackId });
+}
+
+/** Accepte plusieurs morceaux en un seul lot (une annulation rend tout ; échecs rapportés). */
+export async function onlineAcceptMany(items: { trackId: number; candidate: Candidate; fields: string[]; coverUrl: string | null }[]): Promise<EditReport> {
+  if (!inTauri) return { batchId: null, ok: items.length, failures: [] };
+  return invoke<EditReport>("online_accept_many", { items });
+}
+
 export async function onlineManualSearch(trackId: number, artist: string, title: string): Promise<Candidate[]> {
   if (!inTauri) return [previewRow(trackId).candidates[0]];
   return invoke<Candidate[]>("online_manual_search", { trackId, artist, title });

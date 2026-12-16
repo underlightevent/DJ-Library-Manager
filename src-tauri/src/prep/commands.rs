@@ -15,9 +15,7 @@ static STRUCTURE_RUNNING: AtomicBool = AtomicBool::new(false);
 #[tauri::command]
 pub async fn structure_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Result<bool, AppError> {
     let lib = state.library()?.clone();
-    if STRUCTURE_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&STRUCTURE_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.structure", None);
         let res = db::open_worker(lib.db_path()).and_then(|conn| structure::run(&lib, &conn, ids.as_deref(), Some(&task)));
@@ -25,7 +23,7 @@ pub async fn structure_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) ->
             Ok(_) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        STRUCTURE_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
     });
     Ok(true)
 }
@@ -281,9 +279,7 @@ pub async fn stems_status(state: State<'_, AppState>) -> Result<super::stems::St
 #[tauri::command]
 pub async fn stems_install(state: State<'_, AppState>) -> Result<bool, AppError> {
     let lib = state.library()?.clone();
-    if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&STEMS_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.stemsInstall", None);
         let res = super::stems::install(&data_dir(&lib), || task.is_cancelled(), |done, total| {
@@ -294,7 +290,7 @@ pub async fn stems_install(state: State<'_, AppState>) -> Result<bool, AppError>
             Ok(()) => task.finish(),
             Err(e) => task.fail(e),
         }
-        STEMS_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
         lib.notify_changed(true);
     });
     Ok(true)
@@ -321,9 +317,7 @@ pub async fn stems_separate(state: State<'_, AppState>, id: i64, kind: String) -
     if !super::stems::status(&data_dir(&lib)).installed {
         return Err(AppError::InvalidSetting("stems_missing".into()));
     }
-    if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&STEMS_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.stems", None);
         let res = (|| -> Result<(), AppError> {
@@ -371,7 +365,7 @@ pub async fn stems_separate(state: State<'_, AppState>, id: i64, kind: String) -
             Ok(()) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        STEMS_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
         lib.notify_changed(true);
     });
     Ok(true)
@@ -441,9 +435,7 @@ fn keep_analyses(conn: &rusqlite::Connection, id: i64) -> Result<(), AppError> {
 pub async fn lyrics_search(state: State<'_, AppState>, ids: Vec<i64>, opts: LyricsOpts) -> Result<bool, AppError> {
     let lib = state.library()?.clone();
     let online = state.online()?.clone();
-    if LYRICS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&LYRICS_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         // Ancien modèle de transcription (versions 0.9.8–0.9.9) : plus utilisé, effacé.
         let _ = std::fs::remove_dir_all(data_dir(&lib).join("lyrics"));
@@ -507,7 +499,7 @@ pub async fn lyrics_search(state: State<'_, AppState>, ids: Vec<i64>, opts: Lyri
             Ok(()) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        LYRICS_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
         lib.notify_changed(true);
         lib.emit("lyrics:report", &report);
     });
@@ -523,9 +515,7 @@ pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: S
     if !super::stems::status(&data_dir(&lib)).installed {
         return Err(AppError::InvalidSetting("stems_missing".into()));
     }
-    if STEMS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&STEMS_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.vocals", None);
         task.set_total(ids.len() as u64);
@@ -563,7 +553,7 @@ pub async fn vocals_detect(state: State<'_, AppState>, ids: Vec<i64>, yes_tag: S
             Ok(()) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        STEMS_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
         lib.notify_changed(true);
     });
     Ok(true)

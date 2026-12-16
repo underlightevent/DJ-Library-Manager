@@ -493,6 +493,19 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX studio_transitions_a ON studio_transitions(a_id);
     CREATE INDEX studio_transitions_b ON studio_transitions(b_id);",
+    // 24 — Sécurité (0.9.46) : annulation reprise opération par opération ; playlists et étiquettes
+    // retenues quand un dossier est retiré ; fichiers déplacés en dehors de Noise retrouvés.
+    "ALTER TABLE history_ops ADD COLUMN undone INTEGER NOT NULL DEFAULT 0;
+    UPDATE history_ops SET undone = 1 WHERE batch_id IN (SELECT id FROM history_batches WHERE undone != 0);
+    CREATE TABLE root_memory (
+        volume_id   INTEGER NOT NULL,
+        rel_path    TEXT NOT NULL,
+        playlist_id INTEGER REFERENCES playlists(id) ON DELETE CASCADE,
+        tag_id      INTEGER REFERENCES user_tags(id) ON DELETE CASCADE,
+        position    INTEGER
+    );
+    CREATE INDEX root_memory_path ON root_memory(volume_id, rel_path);
+    CREATE INDEX tracks_size_mtime ON tracks(size, mtime);",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

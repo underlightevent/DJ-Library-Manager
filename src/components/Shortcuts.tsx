@@ -1,3 +1,4 @@
+import { askConfirm } from "../core/dialogs";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Keyboard, RotateCcw, Upload, X } from "lucide-react";
@@ -130,7 +131,7 @@ export function ShortcutsSettings({ values, onSettingChange, onToast }: { values
         <span className="spacer" />
         <button className="btn btn-small" onClick={() => void exportProfile()}><Download size={14} aria-hidden /> {t("shortcuts.export")}</button>
         <button className="btn btn-small" onClick={() => void importProfile()}><Upload size={14} aria-hidden /> {t("shortcuts.import")}</button>
-        <button className="btn btn-small" onClick={() => window.confirm(t("shortcuts.resetAllConfirm")) && save({})}><RotateCcw size={14} aria-hidden /> {t("shortcuts.resetAll")}</button>
+        <button className="btn btn-small" onClick={() => void askConfirm({ title: t("shortcuts.resetAll"), text: t("shortcuts.resetAllConfirm") }).then((ok) => { if (ok) save({}); })}><RotateCcw size={14} aria-hidden /> {t("shortcuts.resetAll")}</button>
       </div>
       <label className="checks">
         <span>

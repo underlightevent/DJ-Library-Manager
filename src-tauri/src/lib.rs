@@ -9,6 +9,7 @@ mod audio;
 mod convert;
 mod db;
 mod diagnostics;
+mod dragout;
 mod duplicates;
 mod error;
 mod history;
@@ -674,6 +675,12 @@ async fn tracks_edit_each(state: State<'_, AppState>, items: Vec<(i64, Changes)>
     blocking(move || lib.edit_each(items, Source::Manual, &label, None)).await
 }
 
+/// Artistes ayant perdu un « s » (défaut des versions 0.9.37 à 0.9.45) : propositions, sans rien écrire.
+#[tauri::command]
+async fn artists_repair_list(state: State<'_, AppState>) -> Result<Vec<library::artist_repair::ArtistFix>, AppError> {
+    state.with_db(library::artist_repair::candidates)
+}
+
 #[tauri::command]
 async fn tracks_set_lock(state: State<'_, AppState>, ids: Vec<i64>, field: String, locked: bool) -> Result<(), AppError> {
     let lib = state.library()?.clone();
@@ -841,6 +848,30 @@ async fn reveal(app: tauri::AppHandle, state: State<'_, AppState>, id: Option<i6
     app.opener().reveal_item_in_dir(&path).map_err(|e| AppError::Io(std::io::Error::other(e.to_string())))
 }
 
+/// Pendant un glissement : le pointeur est-il sorti vers une autre application ?
+#[tauri::command]
+async fn drag_over_other() -> Option<bool> {
+    dragout::over_other_app()
+}
+
+/// Glisse les fichiers des morceaux hors de l'application : le système les copie (D-953).
+#[tauri::command]
+async fn drag_out(window: tauri::WebviewWindow, state: State<'_, AppState>, ids: Vec<i64>) -> Result<dragout::DragOut, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let conn = db::open_worker(lib.db_path())?;
+        let paths = ids.iter().map(|id| lib.track_path(&conn, *id)).collect::<Result<Vec<_>, _>>()?;
+        let (files, missing) = dragout::available(paths);
+        if files.is_empty() {
+            return Err(AppError::Offline);
+        }
+        let count = files.len();
+        dragout::run(&window, files)?;
+        Ok(dragout::DragOut { count, missing })
+    })
+    .await
+}
+
 #[tauri::command]
 async fn database_export(state: State<'_, AppState>, path: String) -> Result<(), AppError> {
     state.with_db(|c| db::export(c, std::path::Path::new(&path)))
@@ -888,7 +919,19 @@ async fn online_accept(
     cover: Option<tags::write::CoverData>,
 ) -> Result<EditReport, AppError> {
     let o = state.online()?.clone();
-    blocking(move || o.accept(track_id, &candidate, &fields, cover_url.as_deref(), cover)).await
+    blocking(move || o.accept(track_id, &candidate, &fields, cover_url.as_deref(), cover, None)).await
+}
+
+#[tauri::command]
+async fn online_accept_many(state: State<'_, AppState>, items: Vec<online::AcceptItem>) -> Result<EditReport, AppError> {
+    let o = state.online()?.clone();
+    blocking(move || o.accept_many(&items)).await
+}
+
+#[tauri::command]
+async fn online_unreject(state: State<'_, AppState>, track_id: i64) -> Result<(), AppError> {
+    let o = state.online()?.clone();
+    blocking(move || o.unreject(track_id)).await
 }
 
 #[tauri::command]
@@ -1076,7 +1119,8 @@ async fn inbox_file(state: State<'_, AppState>, ids: Vec<i64>, volume_id: i64, t
     blocking(move || {
         let r = lib.move_tracks(&ids, volume_id, &target)?;
         let conn = db::open_worker(lib.db_path())?;
-        for id in &ids {
+        // Un fichier qui n'a pas pu être déplacé reste dans l'Inbox.
+        for id in ids.iter().filter(|i| !r.failures.iter().any(|f| f.track_id == **i)) {
             conn.execute("DELETE FROM inbox_items WHERE track_id = ?1 AND state = 'done'", [id])?;
         }
         conn.execute(
@@ -1269,11 +1313,8 @@ static QUALITY_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 /// Lance la recherche des doublons en tâche de fond (empreintes calculées si besoin).
 #[tauri::command]
 async fn duplicates_find(state: State<'_, AppState>, deep: Option<bool>) -> Result<bool, AppError> {
-    use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
-    if DUPLICATES_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&DUPLICATES_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let deep = deep.unwrap_or(false);
         let task = lib.tasks.start(if deep { "tasks.duplicatesDeep" } else { "tasks.duplicates" }, None);
@@ -1282,7 +1323,7 @@ async fn duplicates_find(state: State<'_, AppState>, deep: Option<bool>) -> Resu
             Err(AppError::Cancelled) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        DUPLICATES_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
         lib.notify_changed(true);
     });
     Ok(true)
@@ -1456,18 +1497,15 @@ async fn quarantine_empty(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> 
 /// Analyse qualité en tâche de fond : tous les morceaux pas encore analysés, ou ceux demandés.
 #[tauri::command]
 async fn quality_analyze(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Result<bool, AppError> {
-    use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
-    if QUALITY_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&QUALITY_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.quality", None);
         match quality::run(&lib, ids, &task) {
             Ok(_) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        QUALITY_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
     });
     Ok(true)
 }
@@ -2310,11 +2348,8 @@ async fn usb_copy(state: State<'_, AppState>, ids: Vec<i64>, dest: String, layou
 /// Mesure du volume perçu en tâche de fond (tous les morceaux non mesurés, ou `ids`).
 #[tauri::command]
 async fn loudness_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Result<bool, AppError> {
-    use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
-    if LOUDNESS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&LOUDNESS_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.loudness", None);
         let res = db::open_worker(lib.db_path()).and_then(|conn| djtools::loudness::run(&lib, &conn, ids.as_deref(), Some(&task)));
@@ -2322,7 +2357,7 @@ async fn loudness_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Resu
             Ok(_) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        LOUDNESS_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
     });
     Ok(true)
 }
@@ -2330,11 +2365,8 @@ async fn loudness_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Resu
 /// Analyse BPM / tonalité / énergie en tâche de fond (morceaux sans BPM ou tonalité, ou `ids`).
 #[tauri::command]
 async fn analysis_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Result<bool, AppError> {
-    use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
-    if ANALYSIS_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&ANALYSIS_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.analysis", None);
         let res = db::open_worker(lib.db_path()).and_then(|conn| djtools::analysis::run(&lib, &conn, ids.as_deref(), Some(&task)));
@@ -2342,7 +2374,7 @@ async fn analysis_run(state: State<'_, AppState>, ids: Option<Vec<i64>>) -> Resu
             Ok(_) => task.finish(),
             Err(e) => task.fail(e.to_string()),
         }
-        ANALYSIS_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
     });
     Ok(true)
 }
@@ -2540,11 +2572,8 @@ async fn remaster_export(state: State<'_, AppState>, id: i64, settings: remaster
 #[tauri::command]
 async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: String, settings: Option<remaster::dsp::Settings>, format: Option<String>) -> Result<bool, AppError> {
     let format = format.unwrap_or_else(|| prep::derive::DEFAULT_FORMAT.into());
-    use std::sync::atomic::Ordering;
     let lib = state.library()?.clone();
-    if REMASTER_RUNNING.swap(true, Ordering::SeqCst) {
-        return Ok(false);
-    }
+    let Some(running) = crate::util::take(&REMASTER_RUNNING) else { return Ok(false) };
     std::thread::spawn(move || {
         let task = lib.tasks.start("tasks.remasterBatch", None);
         task.set_total(ids.len() as u64);
@@ -2582,7 +2611,7 @@ async fn remaster_batch(state: State<'_, AppState>, ids: Vec<i64>, preset: Strin
             Err(e) => task.fail(e.to_string()),
         }
         lib.notify_changed(true);
-        REMASTER_RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
     });
     Ok(true)
 }
@@ -2883,6 +2912,7 @@ pub fn run() {
             library_genres,
             tracks_edit,
             tracks_edit_each,
+            artists_repair_list,
             tracks_set_lock,
             history_list,
             history_apply,
@@ -2891,8 +2921,12 @@ pub fn run() {
             online_search,
             online_status,
             online_results,
+            drag_out,
+            drag_over_other,
             online_accept,
             online_reject,
+            online_accept_many,
+            online_unreject,
             online_manual_search,
             online_cover_previews,
             online_cover_fetch,

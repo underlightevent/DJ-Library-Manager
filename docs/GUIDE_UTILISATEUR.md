@@ -89,7 +89,7 @@ Les WAV reçoivent deux blocs de tags identiques (RIFF INFO, lu par Rekordbox, e
 ## Annuler
 
 - **Ctrl+Z** annule la dernière action, **Ctrl+Maj+Z** la rétablit. Cela marche aussi après avoir fermé et rouvert l'application.
-- Une action sur plusieurs morceaux s'annule en une fois.
+- Une action sur plusieurs morceaux s'annule en une fois. Si une partie n'a pas pu être annulée (disque débranché, fichier ouvert ailleurs), un message le dit : **Réessayer** ne refait que ce qui reste.
 
 ## Renommer les fichiers
 
@@ -184,7 +184,7 @@ Un petit dossier caché **.djlm** est créé dans le dossier de musique : il con
 - **Écouter** (à côté du nom du fichier) lance le morceau dans le lecteur du bas ; un second clic le met en pause.
 - **Corriger à la main** : la colonne « Proposé » se modifie directement (titre, version, artistes séparés par des virgules, album, année, BPM). Le **genre** se choisit dans la liste de Réglages › Genres ; le plus proche du genre trouvé en ligne est déjà choisi (ce dernier reste affiché en petit). Une valeur corrigée est cochée d'office.
 - **Quand un titre est-il appliqué automatiquement ?** Quand le score atteint le seuil des réglages (90 par défaut), ou quand le fichier porte déjà le même titre et le même artiste et que le résultat ne fait que remplir des champs vides. Une valeur existante différente part toujours dans À valider.
-- Clavier : **Entrée** accepte, **Échap** rejette, **↑ ↓** changent de morceau, **1 à 9** choisissent une proposition.
+- Clavier : **Entrée** accepte, **Échap** rejette (retrouvable dans l'onglet **Rejetés**), **↑ ↓** changent de morceau, **1 à 9** choisissent une proposition.
 - « Accepter tout l'album » accepte d'un coup tous les morceaux de la même sortie.
 - En haut : le **taux d'identification** de tout ce qui a été recherché.
 
@@ -533,6 +533,16 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
+## Nouveautés 0.9.46 : où les trouver
+
+- **Copier des morceaux vers un dossier** : sélectionnez-les dans la bibliothèque et glissez-les sur une fenêtre de l'Explorateur, le Bureau ou une clé USB. Les originaux restent en place. Application en plein écran : glissez d'abord sur l'icône de l'Explorateur dans la barre des tâches, attendez que le dossier s'affiche, puis lâchez dedans.
+- **Artistes ayant perdu un « s »** : **Santé de la bibliothèque**, encadré en haut (seulement s'il y en a) › **Voir**.
+- **Titres rejetés** : **À valider** › onglet **Rejetés**.
+- **Taille du texte et couleurs** : **Réglages › Apparence**. Les couleurs de fond, de panneaux et de texte se règlent séparément pour le thème clair et le thème sombre ; « Rétablir les couleurs par défaut » annule tout.
+- **Trouver un réglage** : champ **Chercher un réglage**, en haut de l'écran Réglages.
+- **Brouillon DJ Edit** : rouvrez DJ Edit sur le même morceau ; « Repartir de zéro » l'efface.
+- **Identification par empreinte réparée** : sélectionnez des morceaux non identifiés et relancez « Rechercher en ligne ».
+
 ## Nouveautés 0.9.44 : où les trouver
 
 - **À valider** : le titre affiché reste à l'écran même si d'autres arrivent ; les nouveaux sont ajoutés en bas de la liste.
@@ -785,7 +795,8 @@ Les morceaux écrits en cyrillique, grec, arabe, hébreu, coréen, japonais ou c
 - **Exporter l'arbre… / Importer un arbre…** (fichier JSON). Avec la bibliothèque partagée, l'arbre et vos refus suivent sur vos autres ordinateurs.
 - La taxonomie de départ est le fichier `genre_taxonomy.json` du dossier de l'application : vous pouvez la modifier (famille → genres → sous-genres).
 
-- **Apparence**, **Langue**, **Densité du tableau**, **Notation des tonalités**.
+- **Sommaire et recherche** : à gauche de l'écran Réglages, cliquez une rubrique ou tapez un mot (« pochette », « BPM »).
+- **Apparence** (thème, taille du texte, couleurs), **Langue**, **Densité du tableau**, **Notation des tonalités**.
 - **Recherche en ligne** : sources, clés AcoustID, contact, seuils, remplacement des valeurs existantes, renommage automatique, test de connexion, journal des appels.
 - **Écriture des tags** : titre écrit dans les fichiers (voir ci-dessous), décimales du BPM, une seule pochette par fichier, séparateur des artistes, taille des pochettes.
 

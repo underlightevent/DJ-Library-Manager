@@ -929,3 +929,39 @@ Demande de l'utilisateur. Le clic sélectionne le morceau et l'amène au centre 
 
 ### D-951 · Essai local avant publication
 Demande de l'utilisateur : chaque version est d'abord fabriquée en installateur Windows sur son ordinateur et essayée par lui. La mise en ligne n'a lieu qu'après son accord.
+
+### D-952 · MusicBrainz : demandes par empreinte et par ISRC refusées
+Constat dans le journal : 3 082 réponses « 400 » le 15/12 contre 1 108 réussies. La consultation d'un enregistrement demandait le complément « labels », réservé aux sorties : toute la demande était refusée, depuis la phase 2. Complément retiré. Même refus pour la page « /isrc/ » (« release-groups ») : remplacée par la recherche `recording?query=isrc:…`. Vérifié contre le vrai service. Conséquence : le label ne vient plus que de Deezer et d'iTunes quand ils le donnent (il n'arrivait déjà pas), et des morceaux peuvent désormais atteindre 90 points et être complétés automatiquement, comme prévu par le cahier des charges (champs vides seulement, annulable).
+
+### D-953 · Glisser des morceaux vers l'Explorateur
+Demande de l'utilisateur. Bibliothèque `drag` 2.1.1 (auteurs de Tauri, MIT ou Apache-2.0) ; version figée, la 2.2.0 étant sortie la veille. Seule la COPIE est proposée au système : l'original ne peut pas être déplacé, même avec la touche Maj. Le glissement interne (playlists, dossiers) est inchangé ; il est confié au système seulement quand le pointeur passe au-dessus d'une autre application (fenêtre identifiée par Windows, donc aussi quand l'Explorateur est posé par-dessus Noise ; bord de la fenêtre sur Mac). Si les morceaux reviennent sur l'application, ils sont traités comme un dépôt interne, jamais comme des fichiers à ajouter.
+
+### D-954 · Fenêtres de question de l'application
+`window.confirm` et `window.prompt` ne s'affichent pas dans l'application installée : la confirmation répondait toujours « oui ». Remplacés partout par `askConfirm` / `askText` (`src/core/dialogs.ts`). Le premier bouton, qui reçoit le focus, est toujours Annuler.
+
+### D-955 · Artistes ayant perdu un « s »
+Le séparateur saisi au clavier retirait un « s » final (0.9.37 à 0.9.45). La réparation s'appuie sur l'historique (artistes d'avant) et sur les autres morceaux, montre avant / après, et n'écrit que ce que l'utilisateur garde coché. Jamais automatique : un nom peut être juste sans « s ».
+
+### D-956 · Remplacement d'un fichier dans les playlists
+`library/refs.rs` : conversion et doublons font passer playlists, sets et étiquettes d'une fiche à l'autre, dans l'historique (annulable). Les playlists d'un dossier retiré sont retenues par chemin (`root_memory`) et rendues si le dossier revient.
+
+### D-957 · Fichier renommé ou déplacé hors de Noise
+Rattaché automatiquement seulement si : même disque, même taille, même date, ancien fichier disparu, un seul candidat ; si le nom a changé, le son est comparé. Dans le doute, rien n'est rattaché. Aucun fichier audio n'est modifié.
+
+### D-958 · Annulation partielle
+Chaque opération d'un lot retient si elle a été annulée. Un lot partiellement annulé ne rejoue que ce qui reste.
+
+### D-959 · Couleurs et taille du texte
+L'accent choisi est éclairci ou foncé juste assez pour rester lisible (contraste 4,5) ; bordures, survol et texte secondaire sont calculés à partir du fond et du texte. La taille du texte agrandit toute l'interface (zoom du moteur d'affichage, autorisation `core:webview:allow-set-webview-zoom`) : icônes et lignes suivent, ce que de simples tailles de police ne feraient pas.
+
+### D-960 · Vert et orange d'état du thème clair
+#16A34A et #D97706 (palette de départ) n'atteignent pas le contraste 4,5 en petit texte sur blanc : remplacés par #15803D et #B45309. Thème sombre inchangé. Taille minimale des textes : 11 px.
+
+### D-961 · Pluriels
+Les textes gardent « morceau(x) » dans les fichiers de traduction ; au chargement, la marque est reliée au nombre qui précède (`src/core/plurals.ts`). Évite de dédoubler une cinquantaine de textes, et traite ceux qui contiennent plusieurs nombres.
+
+### D-962 · Service en ligne occupé
+Après une réponse 429, 502, 503 ou 504, toutes les demandes vers ce service attendent (avant : seulement celle refusée, les autres continuaient et étaient refusées à leur tour). Ces refus passagers ne remplissent plus le journal ; ils restent comptés dans Réglages › Recherche en ligne.
+
+### D-963 · Publication sans essai préalable
+Pour la 0.9.46, l'utilisateur a demandé de tout publier d'un coup. La règle D-951 reste valable pour les suivantes.

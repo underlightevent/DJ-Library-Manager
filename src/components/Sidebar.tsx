@@ -169,6 +169,7 @@ export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree,
         </button>
       </div>
 
+      <div className="sidebar-scroll">
       <div className="sidebar-section">
         <div className="sidebar-section-title">{t("nav.sectionCollection")}</div>
         {COLLECTION.map(item)}
@@ -190,6 +191,7 @@ export function Sidebar({ current, onSelect, collapsed, onToggleCollapsed, tree,
           ),
         )}
         {!collapsed && tree}
+      </div>
       </div>
 
       <div className="sidebar-footer">{item({ id: "settings", icon: Settings })}</div>

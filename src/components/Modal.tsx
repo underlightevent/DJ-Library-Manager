@@ -10,6 +10,9 @@ interface Props {
   wide?: boolean;
 }
 
+/** Fenêtres ouvertes, la dernière au-dessus : elle seule réagit au clavier (Échap n'en ferme qu'une). */
+const stack: object[] = [];
+
 /** Fenêtre de dialogue dans l'application : Échap ferme, le focus reste à l'intérieur. */
 export function Modal({ title, onClose, children, footer, wide }: Props) {
   const { t } = useTranslation();
@@ -22,8 +25,12 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not(.modal-close)");
     first?.focus();
+    const me = {};
+    stack.push(me);
     const onKey = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== me || e.defaultPrevented) return;
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         close.current();
       }
@@ -43,6 +50,7 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
+      stack.splice(stack.indexOf(me), 1);
       window.removeEventListener("keydown", onKey, true);
       prev?.focus?.();
     };

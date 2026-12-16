@@ -2,6 +2,7 @@
 //! surveillance des changements faits en dehors de l'application.
 
 pub mod archives;
+pub mod artist_repair;
 pub mod edit;
 pub mod genres;
 pub mod cloud;
@@ -12,6 +13,7 @@ pub mod natural;
 pub mod plimport;
 pub mod universal;
 pub mod quarantine;
+pub mod refs;
 pub mod query;
 pub mod volumes;
 
@@ -308,7 +310,10 @@ impl Library {
     pub fn remove_root(self: &Arc<Self>, id: i64) -> Result<(), AppError> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        tx.execute("DELETE FROM tracks WHERE root_id = ?1", [id])?;
+        // Les fichiers en quarantaine gardent leur fiche (ils restent restaurables) ; les playlists et
+        // étiquettes des autres sont retenues, pour le cas où le dossier reviendrait (0.9.46).
+        refs::remember_root(&tx, id)?;
+        tx.execute("DELETE FROM tracks WHERE root_id = ?1 AND status != 'quarantined'", [id])?;
         tx.execute("DELETE FROM roots WHERE id = ?1", [id])?;
         tx.commit()?;
         self.restart_watcher();
@@ -377,6 +382,7 @@ impl Library {
         }
         let me = self.clone();
         std::thread::spawn(move || {
+            let running = crate::util::Release(&me.hashing);
             let result = (|| -> Result<(), AppError> {
                 let conn = me.conn()?;
                 let online: Vec<i64> = me.mounts().keys().copied().collect();
@@ -385,7 +391,10 @@ impl Library {
                 }
                 let list = online.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(",");
                 let total: i64 = conn.query_row(
-                    &format!("SELECT count(*) FROM tracks WHERE audio_hash IS NULL AND status = 'ok' AND volume_id IN ({list})"),
+                    &format!(
+                        "SELECT count(*) FROM tracks WHERE audio_hash IS NULL AND status = 'ok' AND volume_id IN ({list})
+                           AND (root_id IS NULL OR root_id NOT IN (SELECT id FROM roots WHERE cloud IS NOT NULL))"
+                    ),
                     [],
                     |r| r.get(0),
                 )?;
@@ -435,7 +444,7 @@ impl Library {
             if let Err(e) = result {
                 log::warn!("Calcul des hash audio interrompu : {e}");
             }
-            me.hashing.store(false, Ordering::SeqCst);
+            drop(running);
             me.notify_changed(true);
             if !me.background_paused.load(Ordering::SeqCst) {
                 me.spawn_waveforms();
@@ -452,6 +461,7 @@ impl Library {
         }
         let me = self.clone();
         std::thread::spawn(move || {
+            let running = crate::util::Release(&me.waving);
             let result = (|| -> Result<(), AppError> {
                 let conn = me.conn()?;
                 let mounts = me.mounts();
@@ -479,6 +489,10 @@ impl Library {
                     }
                     if let Some(mount) = mounts.get(&vol) {
                         let path = volumes::join_rel(mount, &rel);
+                        // Fichier cloud « en ligne seulement » : jamais téléchargé pour ça.
+                        if !cloud::on_disk(&path) {
+                            continue;
+                        }
                         match crate::audio::waveform::compute(&path) {
                             Ok(w) => crate::audio::waveform::store(&conn, id, &w)?,
                             Err(e) => log::debug!("Forme d'onde impossible pour {} : {e}", path.display()),
@@ -495,7 +509,7 @@ impl Library {
             if let Err(e) = result {
                 log::warn!("Calcul des formes d'onde interrompu : {e}");
             }
-            me.waving.store(false, Ordering::SeqCst);
+            drop(running);
         });
     }
 
@@ -540,7 +554,17 @@ impl Library {
         let (tx, rx) = mpsc::channel::<PathBuf>();
         let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             if let Ok(ev) = res {
+                // Contenu d'un dossier modifié : le fichier concerné est annoncé à part. Relire tout le
+                // dossier à chaque fois ne servait à rien (0.9.46).
+                use notify::event::{EventKind, ModifyKind};
+                let content = matches!(
+                    ev.kind,
+                    EventKind::Access(_) | EventKind::Modify(ModifyKind::Any | ModifyKind::Data(_) | ModifyKind::Metadata(_))
+                );
                 for p in ev.paths {
+                    if content && p.is_dir() {
+                        continue;
+                    }
                     let _ = tx.send(p);
                 }
             }
@@ -612,6 +636,8 @@ impl Library {
         let mounts = self.mounts();
         let roots = index::roots(&conn)?;
         let mut rescan: HashSet<i64> = HashSet::new();
+        let cloud_roots: HashSet<i64> =
+            conn.prepare("SELECT id FROM roots WHERE cloud IS NOT NULL")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         for p in paths {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
             if name.starts_with('.') || p.components().any(|c| c.as_os_str() == index::QUARANTINE_DIR || c.as_os_str() == archives::OPENED_DIR) {
@@ -635,13 +661,29 @@ impl Library {
                         rescan.insert(root.id);
                     }
                 } else if is_audio_path(&p) {
-                    let meta = std::fs::metadata(&p)?;
+                    // Disparu entre-temps : les autres fichiers du lot sont traités quand même.
+                    let Ok(meta) = std::fs::metadata(&p) else { continue };
                     let mtime = meta
                         .modified()
                         .ok()
                         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                         .map(|d| d.as_secs() as i64)
                         .unwrap_or(0);
+                    let online_only = cloud_roots.contains(&root.id) && cloud::is_online_only(&meta);
+                    let size = meta.len() as i64;
+                    index::relink_moved(&conn, &mount, root.volume_id, root.id, &rel, size, mtime, online_only)?;
+                    if online_only {
+                        // Fichier cloud pas encore sur l'ordinateur : pas ouvert (il serait téléchargé).
+                        let known: bool = conn.query_row(
+                            "SELECT EXISTS(SELECT 1 FROM tracks WHERE volume_id = ?1 AND rel_path = ?2 AND size = ?3 AND mtime = ?4 AND status != 'missing')",
+                            params![root.volume_id, rel, size, mtime],
+                            |r| r.get(0),
+                        )?;
+                        if !known {
+                            index::store_cloud(&conn, root.volume_id, root.id, &rel, size, mtime)?;
+                        }
+                        continue;
+                    }
                     let res = crate::tags::read::read_file(&p, &exceptions);
                     index::store(&conn, root.volume_id, Some(root.id), &rel, meta.len() as i64, mtime, res)?;
                 }

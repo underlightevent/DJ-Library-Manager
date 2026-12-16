@@ -677,12 +677,11 @@ fn convert_one(
         let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
         let info = crate::tags::read::read_file(&dst, exceptions);
         let new_id = index::store(conn, vol, root_id, &aiff_rel, meta.len() as i64, mtime, info)?;
-        // Le nouveau fichier reprend les cadenas et les playlists du WAV.
+        // Le nouveau fichier reprend les cadenas du WAV (et ses playlists, plus bas).
         conn.execute(
             "INSERT OR REPLACE INTO field_state (track_id, field, locked, source) SELECT ?2, field, locked, source FROM field_state WHERE track_id = ?1",
             params![id, new_id],
         )?;
-        conn.execute("UPDATE OR IGNORE playlist_tracks SET track_id = ?2 WHERE track_id = ?1", params![id, new_id])?;
         // Le WAV d'origine part en quarantaine (restaurable)…
         let q = lib.quarantine_in(conn, &[id], "convert", batch)?;
         if q.ok == 0 {
@@ -697,9 +696,18 @@ fn convert_one(
         let before = QuarantineState { volume_id: vol, rel_path: qrel, quarantined: true, reason: Some("convert".into()) };
         let after = QuarantineState { volume_id: vol, rel_path: aiff_rel.clone(), quarantined: false, reason: None };
         history::record(conn, batch, "quarantine", Some(new_id), &serde_json::to_string(&before).unwrap_or_default(), &serde_json::to_string(&after).unwrap_or_default())?;
+        crate::library::refs::swap_in(conn, batch, id, new_id)?;
         Ok(())
     })();
-    res.map_err(|e| fail(id, &name, "internal", e.to_string()))
+    res.map_err(|e| {
+        // L'original est resté en place : le fichier que l'on vient de créer est retiré, pour ne pas
+        // laisser les deux côte à côte (0.9.46).
+        if src.is_file() {
+            let _ = conn.execute("DELETE FROM tracks WHERE volume_id = ?1 AND rel_path = ?2", params![vol, aiff_rel]);
+            let _ = std::fs::remove_file(&dst);
+        }
+        fail(id, &name, "internal", e.to_string())
+    })
 }
 
 #[cfg(test)]

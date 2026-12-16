@@ -37,20 +37,29 @@ pub struct BatchInfo {
     pub created_at: i64,
     pub undone: bool,
     pub count: i64,
+    /// Lot annulé en partie : opérations qui n'ont pas pu l'être (à réessayer).
+    pub left: i64,
 }
 
 #[derive(Debug, Clone)]
 pub struct OpRow {
-    #[allow(dead_code)] // gardé pour le journal et les diagnostics
     pub id: i64,
     pub kind: String,
     pub track_id: Option<i64>,
     pub before: String,
     pub after: String,
+    pub undone: bool,
 }
 
 pub fn begin_batch(conn: &Connection, label: &str, detail: Option<&str>) -> Result<i64, AppError> {
     // Une nouvelle action efface la possibilité de rétablir les actions annulées.
+    // Un lot annulé en partie est mis de côté (2) : ce qui reste peut encore être annulé depuis
+    // l'historique, sans bloquer « Annuler » sur les actions suivantes.
+    conn.execute("DELETE FROM history_ops WHERE undone = 1 AND batch_id IN (SELECT id FROM history_batches WHERE undone = 1)", [])?;
+    conn.execute(
+        "UPDATE history_batches SET undone = 2 WHERE undone = 1 AND EXISTS (SELECT 1 FROM history_ops o WHERE o.batch_id = history_batches.id)",
+        [],
+    )?;
     conn.execute("DELETE FROM history_batches WHERE undone = 1", [])?;
     conn.execute("INSERT INTO history_batches (label, detail) VALUES (?1, ?2)", params![label, detail])?;
     Ok(conn.last_insert_rowid())
@@ -93,7 +102,8 @@ pub fn get_blob(conn: &Connection, hash: &str) -> Result<Option<CoverData>, AppE
 
 pub fn list(conn: &Connection, limit: i64) -> Result<Vec<BatchInfo>, AppError> {
     let mut st = conn.prepare(
-        "SELECT b.id, b.label, b.detail, b.created_at, b.undone, (SELECT count(*) FROM history_ops o WHERE o.batch_id = b.id)
+        "SELECT b.id, b.label, b.detail, b.created_at, b.undone, (SELECT count(*) FROM history_ops o WHERE o.batch_id = b.id),
+                CASE WHEN b.undone = 0 THEN 0 ELSE (SELECT count(*) FROM history_ops o WHERE o.batch_id = b.id AND o.undone = 0) END
          FROM history_batches b ORDER BY b.id DESC LIMIT ?1",
     )?;
     let rows = st
@@ -105,6 +115,7 @@ pub fn list(conn: &Connection, limit: i64) -> Result<Vec<BatchInfo>, AppError> {
                 created_at: r.get(3)?,
                 undone: r.get(4)?,
                 count: r.get(5)?,
+                left: r.get(6)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -112,9 +123,9 @@ pub fn list(conn: &Connection, limit: i64) -> Result<Vec<BatchInfo>, AppError> {
 }
 
 pub fn ops(conn: &Connection, batch: i64) -> Result<Vec<OpRow>, AppError> {
-    let mut st = conn.prepare("SELECT id, kind, track_id, before, after FROM history_ops WHERE batch_id = ?1 ORDER BY id")?;
+    let mut st = conn.prepare("SELECT id, kind, track_id, before, after, undone FROM history_ops WHERE batch_id = ?1 ORDER BY id")?;
     let rows = st
-        .query_map([batch], |r| Ok(OpRow { id: r.get(0)?, kind: r.get(1)?, track_id: r.get(2)?, before: r.get(3)?, after: r.get(4)? }))?
+        .query_map([batch], |r| Ok(OpRow { id: r.get(0)?, kind: r.get(1)?, track_id: r.get(2)?, before: r.get(3)?, after: r.get(4)?, undone: r.get(5)? }))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -131,6 +142,11 @@ pub fn next_redoable(conn: &Connection) -> Result<Option<i64>, AppError> {
 
 pub fn set_undone(conn: &Connection, batch: i64, undone: bool) -> Result<(), AppError> {
     conn.execute("UPDATE history_batches SET undone = ?2 WHERE id = ?1", params![batch, undone])?;
+    Ok(())
+}
+
+pub fn set_op_undone(conn: &Connection, op: i64, undone: bool) -> Result<(), AppError> {
+    conn.execute("UPDATE history_ops SET undone = ?2 WHERE id = ?1", params![op, undone])?;
     Ok(())
 }
 
@@ -167,6 +183,9 @@ mod tests {
         let b = begin_batch(&conn, "history.editTags", None).unwrap();
         record(&conn, b, "tags", Some(1), "{}", "{}").unwrap();
         assert_eq!(last_undoable(&conn).unwrap(), Some(b));
+        for o in ops(&conn, b).unwrap() {
+            set_op_undone(&conn, o.id, true).unwrap();
+        }
         set_undone(&conn, b, true).unwrap();
         assert_eq!(last_undoable(&conn).unwrap(), Some(a));
         assert_eq!(next_redoable(&conn).unwrap(), Some(b));

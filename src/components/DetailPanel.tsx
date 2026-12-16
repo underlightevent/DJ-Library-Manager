@@ -119,6 +119,8 @@ interface Props {
   keyNotation: "camelot" | "musical";
   genres: string[];
   onEdit: (changes: Changes) => void;
+  /** Ajoute un artiste à chaque morceau sélectionné (les leurs sont gardés). */
+  onAddArtist: (name: string) => void;
   onLock: (field: EditableField, locked: boolean) => void;
   onPickCover: () => void;
   onPasteCover: () => void;
@@ -413,10 +415,11 @@ function ArtistTag(p: { name: string; index: number; onMove: (from: number, to: 
   );
 }
 
-function ArtistsField({ rows, onCommit, onLock }: { rows: TrackRow[]; onCommit: (a: string[]) => void; onLock: Props["onLock"] }) {
+function ArtistsField({ rows, partial, onAdd, onCommit, onLock }: { rows: TrackRow[]; partial: boolean; onAdd: (name: string) => void; onCommit: (a: string[]) => void; onLock: Props["onLock"] }) {
   const { t } = useTranslation();
   const value = common(rows, (r) => r.artists);
-  const artists = value === MIXED ? null : value;
+  // Sélection plus grande que les fiches lues : les autres morceaux peuvent différer.
+  const artists = value === MIXED || partial ? null : value;
   const [adding, setAdding] = useState("");
   const commit = (next: string[]) => onCommit(next);
   const move = (from: number, to: number) => {
@@ -442,7 +445,7 @@ function ArtistsField({ rows, onCommit, onLock }: { rows: TrackRow[]; onCommit: 
           onKeyDown={(e) => {
             if (e.key === "Enter" && adding.trim()) {
               e.preventDefault();
-              commit([...(artists ?? []), adding.trim()]);
+              onAdd(adding.trim());
               setAdding("");
             }
           }}
@@ -584,7 +587,7 @@ export function DetailPanel(p: Props) {
       <fieldset className="edit-form" disabled={offline}>
         <TextField field="title" rows={rows} value={common(rows, (r) => r.title)} onCommit={(v) => edit({ title: v })} onLock={p.onLock} />
         <TextField field="version" rows={rows} value={common(rows, (r) => r.version)} onCommit={(v) => edit({ version: v })} onLock={p.onLock} />
-        <ArtistsField rows={rows} onCommit={(a) => edit({ artists: a })} onLock={p.onLock} />
+        <ArtistsField rows={rows} partial={p.selectionSize > rows.length} onAdd={p.onAddArtist} onCommit={(a) => edit({ artists: a })} onLock={p.onLock} />
         {single && <LatinLine row={single} />}
         {single && <LanguagesLine row={single} />}
         <TextField field="album" rows={rows} value={common(rows, (r) => r.album)} onCommit={(v) => edit({ album: v })} onLock={p.onLock} />

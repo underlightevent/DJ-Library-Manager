@@ -652,7 +652,7 @@ export function StudioView({ pair, keyNotation, onToast }: { pair: [number, numb
               <span>{x.aTitle} → {x.bTitle}</span>
               <span className="muted">{"★".repeat(x.rating)} {x.comment}</span>
               <button className="sx-btn small" onClick={() => void studioOpen(x.id).then(async () => setPeaks({ a: await studioWaveform("a"), b: await studioWaveform("b") })).catch(err)}>{t("studio.open")}</button>
-              <button className="sx-btn small" onClick={() => void exportOne(x)}><Download size={12} aria-hidden /> WAV</button>
+              <button className="sx-btn small" onClick={() => void exportOne(x)}><Download size={12} aria-hidden /> AIFF</button>
             </div>
           ))}
         </details>

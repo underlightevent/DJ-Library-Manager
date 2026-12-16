@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { askConfirm } from "../core/dialogs";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { consumeDragClick, startDrag, useDropTarget } from "../core/dnd";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, ChevronRight, CornerLeftUp, Download, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import {
@@ -25,6 +27,27 @@ type Toast = (msg: string, action?: { label: string; run: () => void }, kind?: "
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Ligne de l'arbre : se glisse, et reçoit un autre genre (glisser-déposer interne : celui du
+ * système ne marche pas dans la fenêtre sous Windows). */
+function GenreRow({ name, level, onMove, children }: { name: string; level: number; onMove: (genre: string) => void; children: ReactNode }) {
+  const ref = useDropTarget<HTMLDivElement>("genre", (p) => p.kind === "genre" && onMove(p.name));
+  return (
+    <div
+      ref={ref}
+      className="genre-row"
+      style={{ paddingLeft: 8 + level * 20 }}
+      onMouseDown={(e) => {
+        if (!(e.target as HTMLElement).closest("button, input")) startDrag(e, () => ({ kind: "genre", name }), () => name);
+      }}
+      onClickCapture={(e) => {
+        if (consumeDragClick()) e.stopPropagation();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** Réglages › Genres : l'arbre des genres (famille, genre, sous-genre), les propositions de
  * rattachement à valider, le renommage et la fusion (tags corrigés, annulable). */
 export function GenresSettings({ onToast }: { onToast: Toast }) {
@@ -35,7 +58,6 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
   const [editing, setEditing] = useState<{ old: string; value: string; apply: boolean } | null>(null);
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [dragOver, setDragOver] = useState<string | null>(null);
   const nf = new Intl.NumberFormat(i18n.language);
   const refresh = () => {
     void genreTree().then(setNodes).catch(() => {});
@@ -72,7 +94,7 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
     const target = nodes.find((n) => fold(n.name) === fold(editing.value.trim()) && n.name !== editing.old);
     const source = nodes.find((n) => n.name === editing.old);
     // Fusion : aperçu du nombre de morceaux corrigés avant d'écrire.
-    if (target && !window.confirm(t("genreTree.mergeConfirm", { from: editing.old, to: target.name, count: source?.count ?? 0 }))) return;
+    if (target && !(await askConfirm({ title: t("genreTree.mergeTitle"), text: t("genreTree.mergeConfirm", { from: editing.old, to: target.name, count: source?.count ?? 0 }), okLabel: t("genreTree.mergeOk") }))) return;
     const n = await genreRename(editing.old, editing.value, editing.apply);
     onToast(editing.apply ? t("genres.renamedApplied", { count: n }) : t("genres.renamed"));
     setEditing(null);
@@ -116,25 +138,23 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
     }
   };
 
-  const drag = (name: string) => (e: DragEvent) => {
-    e.dataTransfer.setData("application/x-genre", name);
-    e.dataTransfer.effectAllowed = "move";
+  /** Suppression ; « Annuler » rend aussi le genre à sa famille et lui rend ses sous-genres. */
+  const remove = async (n: GenreNode) => {
+    const kids = (children.get(fold(n.name)) ?? []).map((k) => k.name);
+    try {
+      await genreDelete(n.name);
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    refresh();
+    const restore = async () => {
+      const name = await genreAdd(n.name);
+      if (n.parent) await genreSetParent(name, n.parent);
+      for (const k of kids) await genreSetParent(k, name);
+    };
+    onToast(t("genres.deleted", { name: n.name }), { label: t("common.undo"), run: () => void restore().catch(fail).finally(refresh) });
   };
-  const dropOn = (parent: string | null) => ({
-    onDragOver: (e: DragEvent) => {
-      if (!e.dataTransfer.types.includes("application/x-genre")) return;
-      e.preventDefault();
-      setDragOver(parent ?? "");
-    },
-    onDragLeave: () => setDragOver(null),
-    onDrop: (e: DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setDragOver(null);
-      const g = e.dataTransfer.getData("application/x-genre");
-      if (g) void move(g, parent);
-    },
-  });
 
   const filtering = filter.trim() !== "";
   const matches = (n: GenreNode): boolean => fold(n.name).includes(fold(filter)) || (children.get(fold(n.name)) ?? []).some(matches);
@@ -158,13 +178,7 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
             <button className="icon-btn" onClick={() => setEditing(null)} aria-label={t("common.cancel")} title={t("common.cancel")}><X size={16} aria-hidden /></button>
           </div>
         ) : (
-          <div
-            className={`genre-row${dragOver === n.name ? " drop-target" : ""}`}
-            style={{ paddingLeft: 8 + level * 20 }}
-            draggable
-            onDragStart={drag(n.name)}
-            {...dropOn(n.name)}
-          >
+          <GenreRow name={n.name} level={level} onMove={(g) => void move(g, n.name)}>
             {kids.length > 0 ? (
               <button
                 className="icon-btn"
@@ -192,16 +206,13 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
             <button className="icon-btn" onClick={() => setEditing({ old: n.name, value: n.name, apply: true })} aria-label={t("genres.rename")} title={t("genreTree.renameHint")}><Pencil size={14} aria-hidden /></button>
             <button
               className="icon-btn"
-              onClick={() => {
-                void genreDelete(n.name).then(refresh);
-                onToast(t("genres.deleted", { name: n.name }), { label: t("common.undo"), run: () => void genreAdd(n.name).then(refresh) });
-              }}
+              onClick={() => void remove(n)}
               aria-label={t("genres.delete")}
               title={t("genres.deleteHint")}
             >
               <Trash2 size={14} aria-hidden />
             </button>
-          </div>
+          </GenreRow>
         )}
         {kids.length > 0 && isOpen && <ul role="group">{kids.map((k) => row(k, level + 1))}</ul>}
       </li>
@@ -209,6 +220,7 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
   };
 
   const roots = children.get("") ?? [];
+  const top = useDropTarget<HTMLUListElement>("genre", (p) => p.kind === "genre" && void move(p.name, null));
   return (
     <section>
       <h2>{t("genres.title")}</h2>
@@ -255,7 +267,7 @@ export function GenresSettings({ onToast }: { onToast: Toast }) {
         <button className="btn btn-small" onClick={() => void importTree()}><Upload size={14} aria-hidden /> {t("genreTree.import")}</button>
       </div>
       <p className="hint small">{t("genreTree.dragHint")}</p>
-      <ul className={`genre-list genre-tree${dragOver === "" ? " drop-target" : ""}`} role="tree" aria-label={t("genres.title")} {...dropOn(null)}>
+      <ul ref={top} className="genre-list genre-tree" role="tree" aria-label={t("genres.title")}>
         {roots.map((n) => row(n, 0))}
       </ul>
       {nodes.length === 0 && <p className="muted small">{t("genres.empty")}</p>}

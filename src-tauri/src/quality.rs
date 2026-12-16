@@ -240,6 +240,9 @@ pub fn run(lib: &Arc<Library>, ids: Option<Vec<i64>>, task: &TaskHandle) -> Resu
         }
         let Some(m) = mounts.get(&vol) else { continue };
         let path = volumes::join_rel(m, &rel);
+        if wanted.is_none() && !crate::library::cloud::on_disk(&path) {
+            continue; // fichier cloud « en ligne seulement » : pas de téléchargement
+        }
         task.detail(rel.rsplit('/').next().unwrap_or(&rel).to_string());
         match analyze(&path, &format, codec.as_deref(), bitrate, Some(task)) {
             Ok(a) => {
@@ -731,20 +734,23 @@ mod tests {
     fn fichier_deplace_hors_application_retrouve() {
         let dir = tempfile::tempdir().unwrap();
         let music = dir.path().join("musique");
-        std::fs::create_dir_all(music.join("rangement")).unwrap();
+        // Hors des dossiers suivis : le rattachement automatique (0.9.46) ne peut pas le voir.
+        let away = dir.path().join("rangement");
+        std::fs::create_dir_all(&music).unwrap();
+        std::fs::create_dir_all(&away).unwrap();
         let a = testdata::write(&music, "a.wav", &testdata::wav_bytes(1));
         let (lib, ids) = crate::library::edit::tests_support::library_on(&dir, &music);
         let id = ids[0];
         let conn = crate::db::open_worker(lib.db_path()).unwrap();
         crate::library::edit::set_locks(&conn, id, &["title"], &["title".to_string()], "manual").unwrap();
         // Déplacé dans l'Explorateur, puis réindexé : l'ancienne fiche est « manquante ».
-        std::fs::rename(&a, music.join("rangement").join("a.wav")).unwrap();
+        std::fs::rename(&a, away.join("a.wav")).unwrap();
         let root = crate::library::index::roots(&conn).unwrap().remove(0);
         let mut c2 = crate::db::open_worker(lib.db_path()).unwrap();
         crate::library::index::scan_root(&mut c2, &root, &lib.mounts()[&root.volume_id], &[], None, &|| {}).unwrap();
         let n: i64 = conn.query_row("SELECT count(*) FROM tracks", [], |r| r.get(0)).unwrap();
-        assert_eq!(n, 2);
-        let found = relocate_preview(&lib, &music.join("rangement"), None).unwrap();
+        assert_eq!(n, 1);
+        let found = relocate_preview(&lib, &away, None).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].method, "name_size");
         assert_eq!(relocate_apply(&lib, &found).unwrap(), 1);

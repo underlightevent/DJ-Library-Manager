@@ -1,3 +1,4 @@
+import { askConfirm, askText } from "../core/dialogs";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { startDrag, useDropTarget } from "../core/dnd";
 import { useTranslation } from "react-i18next";
@@ -236,7 +237,7 @@ export function SetsView({ pool, selection, keyNotation, values, onPlay, onToast
                 </span>
                 <span className="spacer" />
                 <button className="icon-btn" title={t("sets.rename")} aria-label={t("sets.rename")} onClick={async () => {
-                  const n = window.prompt(t("sets.rename"), set.name);
+                  const n = await askText({ title: t("sets.rename"), initial: set.name });
                   if (n && n.trim()) {
                     await playlistUpdate(set.id, n.trim(), null);
                     await loadSets();
@@ -245,7 +246,7 @@ export function SetsView({ pool, selection, keyNotation, values, onPlay, onToast
                   <Pencil size={16} aria-hidden />
                 </button>
                 <button className="icon-btn" title={t("sets.delete")} aria-label={t("sets.delete")} onClick={async () => {
-                  if (!window.confirm(t("sets.confirmDelete", { name: set.name }))) return;
+                  if (!(await askConfirm({ title: t("sets.delete"), text: t("sets.confirmDelete", { name: set.name }), okLabel: t("common.delete"), danger: true }))) return;
                   await playlistDelete(set.id);
                   await loadSets();
                 }}>

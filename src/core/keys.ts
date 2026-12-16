@@ -15,7 +15,7 @@ const NAMED: Record<string, string> = { " ": "Space", Spacebar: "Space", Esc: "E
 
 /** Combinaison d'un appui clavier (null : modificateur seul). */
 export function comboFromEvent(e: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">, mac = IS_MAC): string | null {
-  if (MODIFIER_KEYS.has(e.key)) return null;
+  if (!e.key || MODIFIER_KEYS.has(e.key)) return null;
   let key = NAMED[e.key] ?? e.key;
   let shift = e.shiftKey;
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code ?? "");

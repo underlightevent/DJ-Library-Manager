@@ -1,3 +1,4 @@
+import { askConfirm } from "../core/dialogs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Activity, CalendarX, Download, FolderOpen, HardDriveDownload, History, ListMusic, Sparkles, Trash2, Usb, Waves } from "lucide-react";
@@ -79,7 +80,7 @@ export function ToolsSettings({ values, onSettingChange, onToast }: Props) {
           className="btn btn-small"
           disabled={busy != null}
           onClick={async () => {
-            if (!window.confirm(t("plays.confirmClear"))) return;
+            if (!(await askConfirm({ title: t("plays.clear"), text: t("plays.confirmClear"), okLabel: t("plays.clearOk"), danger: true }))) return;
             await historyClear().catch(() => {});
             onToast(t("plays.cleared"));
           }}

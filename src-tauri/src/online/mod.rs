@@ -301,6 +301,16 @@ impl BatchSummary {
     }
 }
 
+/// Un morceau de « Accepter toute la sortie ».
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AcceptItem {
+    pub track_id: i64,
+    pub candidate: Candidate,
+    pub fields: Vec<String>,
+    pub cover_url: Option<String>,
+}
+
 impl Online {
     pub fn new(lib: Arc<Library>, data_dir: PathBuf, app: Option<AppHandle>) -> Arc<Online> {
         let http = Http::new(lib.db_path().to_path_buf());
@@ -827,6 +837,7 @@ impl Online {
         fields: &[String],
         cover_url: Option<&str>,
         cover: Option<crate::tags::write::CoverData>,
+        batch: Option<i64>,
     ) -> Result<EditReport, AppError> {
         let conn = self.conn()?;
         let s = load_settings(&conn);
@@ -841,7 +852,13 @@ impl Online {
                 changes.cover = Some(Some(cover));
             }
         }
-        let r = self.lib.edit_each(vec![(id, changes)], Source::Manual, "history.online", None)?;
+        let r = match batch {
+            Some(b) => self.lib.edit_each_in(&conn, vec![(id, changes)], Source::Manual, b, None)?,
+            None => self.lib.edit_each(vec![(id, changes)], Source::Manual, "history.online", None)?,
+        };
+        if !r.failures.is_empty() {
+            return Ok(r); // rien n'a été écrit : le morceau reste à valider
+        }
         conn.execute("UPDATE online_results SET status = 'accepted', updated_at = unixepoch() WHERE track_id = ?1", [id])?;
         if t.inbox {
             conn.execute("UPDATE inbox_items SET state = 'done' WHERE track_id = ?1", [id])?;
@@ -849,6 +866,43 @@ impl Online {
         }
         self.notify_status();
         Ok(r)
+    }
+
+    /// « Accepter toute la sortie » : un seul lot d'historique (une annulation rend tout), et les
+    /// échecs sont rapportés morceau par morceau.
+    pub fn accept_many(&self, items: &[AcceptItem]) -> Result<EditReport, AppError> {
+        let conn = self.conn()?;
+        let batch = crate::history::begin_batch(&conn, "history.online", None)?;
+        let mut report = EditReport { batch_id: Some(batch), ..Default::default() };
+        for it in items {
+            match self.accept(it.track_id, &it.candidate, &it.fields, it.cover_url.as_deref(), None, Some(batch)) {
+                Ok(r) => {
+                    report.ok += r.ok;
+                    report.failures.extend(r.failures);
+                }
+                Err(e) => report.failures.push(crate::library::edit::EditFailure {
+                    track_id: it.track_id,
+                    file_name: String::new(),
+                    code: "internal".into(),
+                    message: e.to_string(),
+                }),
+            }
+        }
+        if crate::history::drop_if_empty(&conn, batch)? {
+            report.batch_id = None;
+        }
+        Ok(report)
+    }
+
+    /// Remet un résultat rejeté dans la liste à valider.
+    pub fn unreject(&self, id: i64) -> Result<(), AppError> {
+        self.conn()?.execute(
+            "UPDATE online_results SET status = CASE WHEN candidates IN ('', '[]') THEN 'unidentified' ELSE 'review' END, updated_at = unixepoch()
+             WHERE track_id = ?1 AND status = 'rejected'",
+            [id],
+        )?;
+        self.notify_status();
+        Ok(())
     }
 
     pub fn reject(&self, id: i64) -> Result<(), AppError> {

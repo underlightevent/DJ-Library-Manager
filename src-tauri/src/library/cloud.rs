@@ -72,6 +72,11 @@ pub fn is_online_only(meta: &std::fs::Metadata) -> bool {
     }
 }
 
+/// Le fichier est sur l'ordinateur : le lire ne provoque aucun téléchargement.
+pub fn on_disk(path: &Path) -> bool {
+    std::fs::metadata(path).map(|m| !is_online_only(&m)).unwrap_or(true)
+}
+
 /// « Libérer de l'espace » (0.9.40) : demande au service cloud de remettre le fichier « en
 /// ligne seulement ». Seuls les attributs du fichier changent (Windows : « non épinglé »,
 /// comme le menu de l'Explorateur) ; le contenu n'est jamais ouvert ni modifié. Le service

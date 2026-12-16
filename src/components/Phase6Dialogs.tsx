@@ -1,3 +1,4 @@
+import { askConfirm } from "../core/dialogs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -72,7 +73,7 @@ export function TagsDialog({ rows, onClose, onToast }: { rows: TrackRow[]; onClo
   };
 
   const remove = async (g: UserTag) => {
-    if (!window.confirm(t("tags.confirmDelete", { name: g.name, count: g.count }))) return;
+    if (!(await askConfirm({ title: t("tags.delete"), text: t("tags.confirmDelete", { name: g.name, count: g.count }), okLabel: t("common.delete"), danger: true }))) return;
     await tagDelete(g.id);
     await load();
   };

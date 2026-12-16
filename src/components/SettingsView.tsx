@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ClipboardCopy, Monitor, Moon, RefreshCw, Sun } from "lucide-react";
 import { diagnosticReport, logMessage } from "../core/api";
-import type { ThemeSetting } from "../core/theme";
+import type { ResolvedTheme, ThemeSetting } from "../core/theme";
 import { LANGUAGES, type Language } from "../i18n";
 import { OnlineSettings } from "./OnlineSettings";
 import { RekordboxSettings } from "./RekordboxSettings";
@@ -17,6 +17,8 @@ import { ContinuousSettings } from "./ContinuousSettings";
 import { openDefaultApps } from "../core/player";
 import { IS_MAC } from "../core/keys";
 import { ExtrasSettings } from "./ExtrasSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { SettingsNav } from "./SettingsNav";
 
 /** Lecteur par défaut des fichiers audio de l'ordinateur. */
 function DefaultPlayerSettings({ onToast }: { onToast: (m: string) => void }) {
@@ -46,6 +48,8 @@ function DefaultPlayerSettings({ onToast }: { onToast: (m: string) => void }) {
 export interface SettingsProps {
   theme: ThemeSetting;
   onThemeChange: (t: ThemeSetting) => void;
+  /** Thème réellement affiché (« Suivre le système » résolu). */
+  resolvedTheme: ResolvedTheme;
   language: Language;
   onLanguageChange: (l: Language) => void;
   density: "compact" | "comfortable";
@@ -111,7 +115,7 @@ export function SettingsView(p: SettingsProps) {
   };
 
   return (
-    <div className="settings">
+    <SettingsNav>
       <h1>{t("settings.title")}</h1>
 
       <section>
@@ -127,6 +131,7 @@ export function SettingsView(p: SettingsProps) {
             { id: "system", label: t("settings.themeSystem"), icon: <Monitor size={16} aria-hidden /> },
           ]}
         />
+        <AppearanceSettings values={p.values} theme={p.resolvedTheme} onSettingChange={p.onSettingChange} />
       </section>
 
       <section>
@@ -313,6 +318,6 @@ export function SettingsView(p: SettingsProps) {
         </button>
         <p className="about tabular">{t("settings.about", { version: p.version })}</p>
       </section>
-    </div>
+    </SettingsNav>
   );
 }

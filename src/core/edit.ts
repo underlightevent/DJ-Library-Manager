@@ -164,3 +164,16 @@ export async function titleFormatApply(): Promise<EditReport> {
   if (!inTauri) return { batchId: null, ok: 1234, failures: [] };
   return invoke<EditReport>("title_format_apply");
 }
+
+export interface ArtistFix {
+  id: number;
+  fileName: string;
+  current: string[];
+  proposed: string[];
+}
+
+/** Artistes ayant perdu un « s » à cause d'un défaut corrigé en 0.9.46 (rien n'est écrit). */
+export async function artistsRepairList(): Promise<ArtistFix[]> {
+  if (!inTauri) return [{ id: 1, fileName: "Kungs - This Girl.mp3", current: ["Kung", "Cookin' On 3 Burners"], proposed: ["Kungs", "Cookin' On 3 Burners"] }];
+  return invoke<ArtistFix[]>("artists_repair_list");
+}

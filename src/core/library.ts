@@ -424,3 +424,13 @@ export function onEvent<T>(name: string, handler: (payload: T) => void): () => v
     un?.();
   };
 }
+
+/** Morceaux lus pour le panneau de détail ; les actions, elles, lisent toute la sélection. */
+export const DETAIL_ROWS = 5000;
+
+/** Fiches de tous ces morceaux, par paquets (le cœur en rend 1 000 au plus par demande). */
+export async function rowsFor(ids: number[], stale: () => boolean = () => false): Promise<TrackRow[]> {
+  const out: TrackRow[] = [];
+  for (let i = 0; i < ids.length && !stale(); i += 1000) out.push(...(await libraryRows(ids.slice(i, i + 1000))));
+  return out;
+}

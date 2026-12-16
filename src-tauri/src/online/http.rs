@@ -86,7 +86,8 @@ impl Http {
                 params![now_ms(), source, status, started.elapsed().as_millis() as i64, cached],
             );
         }
-        if !cached {
+        // Service occupé (429, 503…) : reprise prévue, pas une ligne de journal par refus.
+        if !cached && !matches!(status, 429 | 502 | 503 | 504) {
             log::info!(target: "online", "{source} → {status} ({} ms)", started.elapsed().as_millis());
         }
     }
@@ -104,6 +105,16 @@ impl Http {
         };
         if !wait.is_zero() {
             std::thread::sleep(wait);
+        }
+    }
+
+    /// Service occupé : plus aucune demande vers lui avant `pause` (toutes les tâches attendent,
+    /// au lieu d'insister chacune de son côté et d'être refusées à leur tour).
+    fn hold_off(&self, source: &str, pause: Duration) {
+        if let Ok(mut map) = self.last_call.lock() {
+            let until = Instant::now() + pause;
+            let t = map.entry(source.to_string()).or_insert(until);
+            *t = (*t).max(until);
         }
     }
 
@@ -243,9 +254,10 @@ impl Http {
                         .and_then(|v| v.trim().parse::<u64>().ok())
                         .map(Duration::from_secs);
                     if attempt == 4 {
+                        log::info!(target: "online", "{source} : occupé après 5 essais (code {status})");
                         return Err(NetError::Unavailable(source.into()));
                     }
-                    std::thread::sleep(retry_after.unwrap_or(delay).min(Duration::from_secs(60)));
+                    self.hold_off(source, retry_after.unwrap_or(delay).min(Duration::from_secs(60)));
                     delay *= 2;
                 }
                 _ => {

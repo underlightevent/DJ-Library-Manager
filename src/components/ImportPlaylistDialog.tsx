@@ -1,3 +1,4 @@
+import { askText } from "../core/dialogs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "../core/invoke";
@@ -162,7 +163,7 @@ export function ImportPlaylistDialog({ initialUrl, initialAccount, onClose, onTo
     onToast(t("plImport.addedWishlist", { count: n }));
   };
   const toPlaylist = async () => {
-    const name = window.prompt(t("plImport.playlistName"), res?.name || t("plImport.defaultName"));
+    const name = await askText({ title: t("plImport.playlistName"), initial: res?.name || t("plImport.defaultName") });
     if (!name?.trim()) return;
     const ids = present.map((i) => i.match.trackId!);
     const pid = await playlistCreate(name.trim(), null, ids);

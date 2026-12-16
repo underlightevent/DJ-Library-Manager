@@ -70,7 +70,8 @@ pub fn run(lib: &Library, conn: &Connection, ids: Option<&[i64]>, task: Option<&
         if task.map(|t| t.is_cancelled()).unwrap_or(false) {
             break;
         }
-        if let Some(m) = mounts.get(vol) {
+        // Fichier cloud « en ligne seulement » : analysé seulement si l'utilisateur l'a choisi.
+        if let Some(m) = mounts.get(vol).filter(|m| ids.is_some() || crate::library::cloud::on_disk(&volumes::join_rel(m, rel))) {
             let res = measure(&volumes::join_rel(m, rel));
             let (lufs, peak) = match res {
                 Ok(l) => (Some(l.lufs), Some(l.peak_db)),

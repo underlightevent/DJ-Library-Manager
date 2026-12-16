@@ -1,6 +1,6 @@
 [package]
 name = "dj-library-manager"
-version = "0.9.44"
+version = "0.9.46"
 description = "Noise : gestionnaire de bibliothèque audio pour DJ"
 authors = ["Underlight Événementiel"]
 edition = "2021"
@@ -59,7 +59,11 @@ flacenc = "0.5.1"
 audio2mp3-core = "0.2.0"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Power"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
+
+# Glisser des morceaux vers l'Explorateur ou le Finder (copie seulement, D-953).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+drag = "=2.1.1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

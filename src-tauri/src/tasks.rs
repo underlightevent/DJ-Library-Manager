@@ -121,6 +121,18 @@ pub struct TaskHandle {
     tasks: Arc<Tasks>,
 }
 
+/// Tâche interrompue par un plantage : signalée en erreur au lieu de rester « en cours ».
+impl Drop for TaskHandle {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.tasks.update(self.id, true, |i| {
+                i.state = TaskState::Error;
+                i.error = Some("arrêt inattendu".into());
+            });
+        }
+    }
+}
+
 impl TaskHandle {
     pub fn cancel_flag(&self) -> &AtomicBool {
         &self.cancel

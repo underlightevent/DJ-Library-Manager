@@ -240,7 +240,9 @@ pub fn copy_to(lib: &Library, conn: &Connection, ids: &[i64], dest: &Path, layou
         Layout::Playlist => dest.join(safe_name(name)),
         _ => dest.to_path_buf(),
     };
-    let mut used: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    // Comparés sans majuscules : pour une clé USB, « Titre.mp3 » et « titre.mp3 » sont le même fichier.
+    let low = |p: &Path| crate::tags::text::nfc(&p.to_string_lossy()).to_lowercase();
+    let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut items = Vec::new();
     let mut entries = Vec::new();
     for s in src {
@@ -249,16 +251,16 @@ pub fn copy_to(lib: &Library, conn: &Connection, ids: &[i64], dest: &Path, layou
             _ => base.join(&s.file_name),
         };
         // Deux fichiers de même nom à plat : le second est renommé « (2) ».
-        if used.contains(&d) {
+        if used.contains(&low(&d)) {
             let stem = d.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
             let ext = d.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
             let mut n = 2;
-            while used.contains(&d) {
+            while used.contains(&low(&d)) {
                 d = d.with_file_name(format!("{stem} ({n}){ext}"));
                 n += 1;
             }
         }
-        used.insert(d.clone());
+        used.insert(low(&d));
         entries.push((s.id, d.clone()));
         items.push((s.path, d));
     }
@@ -325,6 +327,23 @@ mod tests {
 
         // Destination à l'intérieur de la bibliothèque : refusée.
         assert!(backup(&lib, &conn, &music, None).is_err());
+    }
+
+    #[test]
+    fn copie_a_plat_noms_differant_par_les_majuscules() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("musique");
+        std::fs::create_dir_all(music.join("A")).unwrap();
+        std::fs::create_dir_all(music.join("B")).unwrap();
+        testdata::write(&music.join("A"), "Titre.wav", &testdata::wav_bytes(1));
+        testdata::write(&music.join("B"), "titre.wav", &testdata::wav_bytes(2));
+        let key = dir.path().join("cle");
+        std::fs::create_dir_all(&key).unwrap();
+        let (lib, ids) = library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let r = copy_to(&lib, &conn, &ids, &key, Layout::Flat, "Soirée", false, None).unwrap();
+        assert_eq!(r.copied, 2);
+        assert_eq!(std::fs::read_dir(&key).unwrap().count(), 2, "aucun fichier ne remplace l'autre");
     }
 
     #[test]
