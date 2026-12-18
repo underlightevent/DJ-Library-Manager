@@ -965,3 +965,10 @@ Après une réponse 429, 502, 503 ou 504, toutes les demandes vers ce service at
 
 ### D-963 · Publication sans essai préalable
 Pour la 0.9.46, l'utilisateur a demandé de tout publier d'un coup. La règle D-951 reste valable pour les suivantes.
+
+### D-964 · Réparation automatique des tags abîmés avant modification
+Sur 3 266 titres, 14 MP3 refusaient toute modification (mode strict de lofty) : date d'encodage TDEN écrite « 2014-12-10 17:33:33 » au lieu de « 2014-12-10T17:33:33 » (11), ou UFID sans propriétaire, contenant un numéro Beatport « track-… » (3). Quand la relecture stricte échoue, l'écriture répare le tag **dans la copie de travail seulement** : une date dont le seul défaut est l'espace est corrigée sur place (même longueur), un UFID sans propriétaire est remplacé par du remplissage ; puis la relecture stricte est refaite. Les contrôles habituels (relecture, empreinte du son) restent faits avant de remplacer l'original. Le commentaire actuel est lu de la même façon, en mémoire. L'outil D-607 suit les mêmes règles.
+Limites : les MP3 étant réécrits en ID3v2.3 (cahier des charges), TDEN, propre à l'ID3v2.4, n'y est pas gardé, comme pour toute modification d'un MP3 ; l'annulation d'une modification remet les valeurs des champs, pas la date d'encodage ni l'UFID retiré. Essai sur des copies des 14 fichiers : tous modifiables, son identique, autres tags identiques.
+
+### D-965 · « Ouvrir dans… » en boutons
+La liste déroulante native des résultats en ligne ne pouvait pas s'ouvrir : la fenêtre de recherche bloque les clics souris pour garder le curseur dans le champ, et se referme quand le champ le perd. Remplacée par un bouton qui déplie une rangée de boutons (un par site), utilisables sans quitter le champ. Les liens d'Apple Music en « itunes.apple.com » sont aussi acceptés. Avec la demande de l'utilisateur de publier directement, comme D-963.

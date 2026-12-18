@@ -5228,8 +5228,14 @@ section > .folder-actions > .text-input {
   flex: none;
 }
 .u-shop {
-  width: 120px;
-  font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.u-shops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 6px 6px 52px;
 }
 .u-foot {
   margin: var(--space-2) 0 0;

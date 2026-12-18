@@ -313,6 +313,7 @@ pub fn allowed_url(url: &str) -> bool {
         "https://www.junodownload.com/",
         "https://www.traxsource.com/",
         "https://music.apple.com/",
+        "https://itunes.apple.com/",
         "https://www.deezer.com/",
         "https://musicbrainz.org/",
         "https://www.discogs.com/",

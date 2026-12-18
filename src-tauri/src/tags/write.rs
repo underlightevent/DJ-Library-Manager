@@ -326,6 +326,43 @@ fn lofty_err(e: lofty::error::FileParseError) -> WriteError {
     WriteError::UnsafeTags(e.to_string())
 }
 
+fn lofty_err_ref(e: &lofty::error::FileParseError) -> WriteError {
+    WriteError::UnsafeTags(e.to_string())
+}
+
+/// Répare (sur place, même longueur) le tag ID3v2 placé au début de `b`. `true` si réparé.
+fn repair_leading_id3_bytes(b: &mut [u8]) -> bool {
+    if b.len() < 10 || &b[..3] != b"ID3" {
+        return false;
+    }
+    let len = 10 + b[6..10].iter().fold(0usize, |a, x| (a << 7) | (*x as usize & 0x7f));
+    if len > b.len() {
+        return false;
+    }
+    match repaired_id3(&b[..len]) {
+        Some(fixed) if fixed.len() == len => {
+            b[..len].copy_from_slice(&fixed);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Même chose dans le fichier temporaire `f` (copie de travail). `true` si réparé.
+fn repair_leading_id3(f: &mut File) -> bool {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    let mut head = [0u8; 10];
+    if f.seek(SeekFrom::Start(0)).is_err() || f.read_exact(&mut head).is_err() || &head[..3] != b"ID3" {
+        return false;
+    }
+    let len = 10 + head[6..10].iter().fold(0usize, |a, x| (a << 7) | (*x as usize & 0x7f));
+    let mut tag = vec![0u8; len];
+    if f.seek(SeekFrom::Start(0)).is_err() || f.read_exact(&mut tag).is_err() || !repair_leading_id3_bytes(&mut tag) {
+        return false;
+    }
+    f.seek(SeekFrom::Start(0)).is_ok() && f.write_all(&tag).is_ok() && f.flush().is_ok()
+}
+
 fn lofty_write_err(e: impl std::fmt::Display) -> WriteError {
     WriteError::Io(std::io::Error::other(e.to_string()))
 }
@@ -489,7 +526,25 @@ fn apply_id3(tag: &mut Id3v2Tag, t: &TrackTags, c: &Changes, s: &WriteSettings) 
 
 /// Lit un bloc ID3 brut (contenu d'un bloc « id3 » de WAV/AIFF) en mode strict,
 /// en le plaçant dans un WAV minimal en mémoire.
+/// Tag ID3v2 `raw` (en-tête compris) dont les seuls défauts sont réparables sans risque
+/// (date mal écrite, UFID sans propriétaire) : version réparée, de même longueur.
+fn repaired_id3(raw: &[u8]) -> Option<Vec<u8>> {
+    let (fixed, frames) = crate::djtools::dates::repair_bytes(raw)?;
+    log::info!("Tag ID3 réparé avant écriture (trames {frames:?})");
+    Some(fixed)
+}
+
 fn parse_id3_block(raw: &[u8]) -> Result<Id3v2Tag, WriteError> {
+    match parse_id3_block_strict(raw) {
+        Ok(t) => Ok(t),
+        Err(e) => match repaired_id3(raw) {
+            Some(fixed) => parse_id3_block_strict(&fixed).map_err(|_| e),
+            None => Err(e),
+        },
+    }
+}
+
+fn parse_id3_block_strict(raw: &[u8]) -> Result<Id3v2Tag, WriteError> {
     let fmt: [u8; 16] = [1, 0, 2, 0, 0x44, 0xac, 0, 0, 0x10, 0xb1, 2, 0, 4, 0, 16, 0];
     let mut w = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
     w.extend(16u32.to_le_bytes());
@@ -685,7 +740,15 @@ fn write_into_temp_inner(path: &Path, tmp: &Path, t: &TrackTags, c: &Changes, s:
         "mp3" => {
             fs::copy(path, tmp)?;
             let mut f = OpenOptions::new().read(true).write(true).open(tmp)?;
-            let mut file = match MpegFile::read_from(&mut f, parse_opts()) {
+            let mut file = match MpegFile::read_from(&mut f, parse_opts()).or_else(|e| {
+                // Date mal écrite ou UFID sans propriétaire : réparés dans la copie (même
+                // longueur), puis relus en mode strict. L'original n'est pas touché.
+                if repair_leading_id3(&mut f) && rewind(&mut f).is_ok() {
+                    MpegFile::read_from(&mut f, parse_opts()).map_err(|_| e)
+                } else {
+                    Err(e)
+                }
+            }) {
                 Ok(file) => file,
                 Err(e) => {
                     // Tag de fin (APE) abîmé : le fichier est lu sans ses tags, l'ID3v2 à part
@@ -903,7 +966,17 @@ pub fn read_comment(path: &Path) -> Result<Option<String>, WriteError> {
         }
         "mp3" => {
             let mut f = File::open(path)?;
-            let file = MpegFile::read_from(&mut f, parse_opts()).map_err(lofty_err)?;
+            let file = match MpegFile::read_from(&mut f, parse_opts()) {
+                Ok(file) => file,
+                Err(e) => {
+                    // Même réparation que pour l'écriture, faite en mémoire seulement.
+                    let mut b = super::read::salvage_bytes(path, false).ok_or_else(|| lofty_err_ref(&e))?;
+                    if !repair_leading_id3_bytes(&mut b) {
+                        return Err(lofty_err(e));
+                    }
+                    MpegFile::read_from(&mut Cursor::new(b), parse_opts()).map_err(|_| lofty_err(e))?
+                }
+            };
             file.id3v2().and_then(|t| t.comment().map(|c| c.to_string()))
         }
         "flac" => {

@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.9.47 — Tags qui refusaient d'être modifiés, « Ouvrir dans… » réparé
+
+**Correction**
+- Certains MP3 affichaient « ses tags actuels ne peuvent pas être relus sans risque » et ne pouvaient pas être modifiés, ni dans Noise ni dans l'Explorateur de fichiers. En cause : une date d'encodage mal écrite (une espace à la place du « T ») ou un numéro Beatport sans propriétaire. Noise répare maintenant ces deux défauts tout seul au moment de la modification. Le son et les autres informations ne changent pas, et c'est toujours vérifié avant de remplacer le fichier.
+- L'outil **Réparer les tags abîmés…** (anciennement « Réparer les dates abîmées… ») corrige ces dates au lieu de les retirer, et retire aussi ces numéros sans propriétaire.
+- **Recherche** : sur les résultats en ligne, **Ouvrir dans…** ne faisait rien (la fenêtre de recherche se refermait ou bloquait le choix). Un clic déplie maintenant les sites (Deezer ou Apple Music, Beatport, Bandcamp, Juno, Traxsource) ; un clic sur l'un d'eux l'ouvre dans le navigateur.
+
 ## 0.9.46 — Grosse mise à jour : fichiers mieux protégés, confirmations réparées, affichage et confort
 
 **Corrections importantes**

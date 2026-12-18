@@ -1,7 +1,7 @@
 {
   "name": "noise",
   "private": true,
-  "version": "0.9.46",
+  "version": "0.9.47",
   "description": "Noise : gestionnaire de bibliothèque audio pour DJ",
   "author": "Underlight Événementiel",
   "type": "module",

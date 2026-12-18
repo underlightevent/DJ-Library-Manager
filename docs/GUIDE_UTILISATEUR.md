@@ -460,7 +460,7 @@ Sélectionnez des morceaux puis **… › Étiquettes…** : cliquez sur une ét
 - **Copie vers une clé USB** : sélectionnez des morceaux (ou ouvrez un set) puis **… › Copier vers une clé USB…** : choisissez la clé, le rangement (un dossier au nom de la playlist, tout à la racine, ou l'arborescence d'origine) et, si vous voulez, une playlist M3U8 sur la clé.
 - **Volume perçu (LUFS)** : **Mesurer les morceaux pas encore mesurés** (ou **… › Analyser…**, case « Volume perçu », sur une sélection). Colonne **Volume (LUFS)** et compteurs « très fort » / « faible ». Le son n'est jamais modifié.
 - **Analyse BPM, tonalité et énergie** : pour les morceaux sans BPM ou sans tonalité. **Analyser…** puis **Voir les résultats et les écrire…** : seules les valeurs manquantes sont écrites, Ctrl+Z annule. Le BPM est très fiable ; la tonalité est exacte environ 6 fois sur 10 (compatible pour le mixage 3 fois sur 4) : Rekordbox reste la référence. Colonne **Énergie** (1 à 10, estimation).
-- **Dates abîmées** : **Chercher les dates abîmées…** répare les fichiers dont une date mal formée bloquait la modification des tags (même taille de fichier, son et autres tags intacts, Ctrl+Z possible).
+- **Tags abîmés** : **Chercher les tags abîmés…** répare les fichiers dont une date mal formée ou un numéro sans propriétaire (souvent Beatport) bloquait la modification des tags (même taille de fichier, son et autres tags intacts, Ctrl+Z possible). Quand vous modifiez un de ces fichiers, cette réparation se fait toute seule.
 
 Autres ajouts : colonne **Vignette** (pochettes miniatures, clic droit sur les en-têtes), et glisser des morceaux du tableau sur **Playlists** ou **Sets** dans la barre latérale pour les y ajouter.
 
@@ -532,6 +532,11 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Doublons** : **Recherche approfondie** compare le son, même sans tags.
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
+
+## Nouveautés 0.9.47 : où les trouver
+
+- **Ouvrir un titre en ligne sur un site** : tapez dans la recherche, puis sur un résultat **En ligne**, cliquez **Ouvrir dans…** et choisissez le site.
+- **Titres dont les tags ne se modifiaient pas** (date mal écrite, numéro Beatport) : la réparation se fait toute seule quand vous les modifiez ; pour plusieurs titres d'un coup : menu **…** › **Réparer les tags abîmés…**.
 
 ## Nouveautés 0.9.46 : où les trouver
 
@@ -812,7 +817,7 @@ Dans l'application, le titre, la version et l'artiste restent séparés : seul l
 - **Doublons et qualité** : ordre des formats sans perte pour choisir le fichier à garder, seuil du débit faible.
 - **Rekordbox** : import du XML, mode protégé, liste « À recharger », journal des chemins, export XML (voir [Rekordbox](#rekordbox)).
 - **Mises à jour** : vérification au démarrage, « Vérifier maintenant ».
-- **Outils du DJ** : historique de jeu, sauvegarde, volume perçu, analyse BPM et tonalité, dates abîmées (voir [Outils du DJ](#outils-du-dj-réglages)).
+- **Outils du DJ** : historique de jeu, sauvegarde, volume perçu, analyse BPM et tonalité, tags abîmés (voir [Outils du DJ](#outils-du-dj-réglages)).
 - **Sorties** : sources des classements et des nouveautés, extraits, site d'ouverture, labels favoris, compte Spotify (voir [Sorties](#sorties)).
 - **Base de données** : une copie est faite chaque jour (7 gardées). « Exporter la base… » pour en garder une copie où vous voulez ; « Importer une base… » la remettra en place au prochain démarrage.
 - **Signaler un problème** : copie un rapport à coller dans votre message.

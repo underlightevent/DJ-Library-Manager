@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ListPlus, Play, WifiOff } from "lucide-react";
+import { ExternalLink, ListPlus, Play, WifiOff } from "lucide-react";
 import { invoke } from "../core/invoke";
 import { inTauri } from "../core/api";
 import { libraryRows, type TrackRow } from "../core/library";
@@ -99,6 +99,8 @@ export function UniversalSearch(p: Props) {
   const [loadingOnline, setLoadingOnline] = useState(false);
   const [active, setActive] = useState(0);
   const [added, setAdded] = useState<Set<string>>(new Set());
+  /** Résultat en ligne dont la liste des sites (« Ouvrir dans… ») est dépliée. */
+  const [shopsFor, setShopsFor] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const text = p.text.trim();
   const { i18n } = useTranslation();
@@ -291,8 +293,16 @@ export function UniversalSearch(p: Props) {
         {online.map((h) => {
           const i = nextIdx();
           const inList = added.has(h.key) || h.item.inWishlist;
+          // Liste de boutons plutôt qu'une liste déroulante : celle-ci prenait le curseur du
+          // champ de recherche, ce qui refermait la fenêtre avant le choix (et le clic était bloqué).
+          const links = [
+            ...(h.item.sourceUrl ? [{ label: h.item.source === "itunes" ? "Apple Music" : "Deezer", url: h.item.sourceUrl }] : []),
+            ...h.shops.map((s) => ({ label: s.shop[0].toUpperCase() + s.shop.slice(1), url: s.url })),
+          ];
+          const shopsOpen = shopsFor === h.key;
           return (
-            <div key={h.key} data-idx={i} className={`u-row u-online${i === active ? " active" : ""}`} role="option" aria-selected={i === active}>
+            <Fragment key={h.key}>
+            <div data-idx={i} className={`u-row u-online${i === active ? " active" : ""}`} role="option" aria-selected={i === active}>
               {h.item.coverUrl ? <img className="u-cover" src={h.item.coverUrl} alt="" loading="lazy" /> : <span className="u-cover" />}
               <span className="u-main">
                 <span className="u-title">{h.item.title}{h.item.version ? ` (${h.item.version})` : ""}</span>
@@ -308,21 +318,29 @@ export function UniversalSearch(p: Props) {
               <button className="btn btn-small" disabled={inList} onClick={() => void addWish(h)} title={`${t("universal.addWishlist")} (${sc("search.addWishlist")})`}>
                 <ListPlus size={14} aria-hidden /> {inList ? t("universal.inWishlist") : t("universal.addWishlistShort")}
               </button>
-              {h.shops.length > 0 && (
-                <select
-                  className="text-input u-shop"
-                  aria-label={t("universal.openStore")}
-                  value=""
-                  onChange={(e) => e.target.value && void watchOpenUrl(e.target.value)}
-                >
-                  <option value="">{t("universal.openStore")}</option>
-                  {h.item.sourceUrl && <option value={h.item.sourceUrl}>{h.item.source === "itunes" ? "Apple Music" : "Deezer"}</option>}
-                  {h.shops.map((s) => (
-                    <option key={s.shop} value={s.url}>{s.shop[0].toUpperCase() + s.shop.slice(1)}</option>
-                  ))}
-                </select>
+              {links.length > 0 && (
+                <button className="btn btn-small u-shop" aria-expanded={shopsOpen} onClick={() => setShopsFor(shopsOpen ? null : h.key)}>
+                  <ExternalLink size={14} aria-hidden /> {t("universal.openStore")}
+                </button>
               )}
             </div>
+            {shopsOpen && (
+              <div className="u-shops" role="group" aria-label={t("universal.openStore")}>
+                {links.map((l) => (
+                  <button
+                    key={l.url}
+                    className="btn btn-small"
+                    onClick={() => {
+                      setShopsFor(null);
+                      watchOpenUrl(l.url).catch(() => p.onToast(t("universal.openFailed"), undefined, "error"));
+                    }}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            </Fragment>
           );
         })}
       </section>
