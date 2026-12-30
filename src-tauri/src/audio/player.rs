@@ -182,6 +182,7 @@ pub struct External {
 }
 
 /// Ce qu'il faut lire : un fichier, ou un son gardé en mémoire (avec son extension).
+#[derive(Clone)]
 pub enum Src {
     Path(PathBuf),
     Bytes(Vec<u8>, String),
@@ -262,7 +263,9 @@ impl Source for LoopSource {
 
 enum Cmd {
     Load { track_id: Option<i64>, src: Src, duration_ms: u64, autoplay: bool, external: Option<External>, live: Option<LiveHandle> },
-    Play,
+    /// Reprend la lecture. Morceau terminé : il repart du début (`path` : son chemin actuel,
+    /// s'il a été renommé ou déplacé pendant l'écoute).
+    Play(Option<PathBuf>),
     Pause,
     Seek(u64),
     Volume(f32),
@@ -318,7 +321,11 @@ impl PlayerHandle {
         });
     }
     pub fn play(&self) {
-        let _ = self.tx.send(Cmd::Play);
+        let _ = self.tx.send(Cmd::Play(None));
+    }
+    /// Lecture d'un morceau de la bibliothèque déjà terminé, à son emplacement actuel.
+    pub fn replay(&self, path: Option<PathBuf>) {
+        let _ = self.tx.send(Cmd::Play(path));
     }
     pub fn pause(&self) {
         let _ = self.tx.send(Cmd::Pause);
@@ -359,12 +366,25 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
         f(&mut s);
         s.clone()
     };
+    // Dernier son chargé : gardé pour le relancer une fois terminé (Play, ou clic sur l'onde).
+    let mut last: Option<Cmd> = None;
+    let mut todo: std::collections::VecDeque<Cmd> = Default::default();
     loop {
         let playing = player.as_ref().map(|p| !p.is_paused() && !p.empty()).unwrap_or(false);
         let timeout = if playing { Duration::from_millis(200) } else { Duration::from_secs(3600) };
-        match rx.recv_timeout(timeout) {
+        // Suite d'une relance : elle n'en déclenche pas une autre (fichier devenu illisible).
+        let follow_up = !todo.is_empty();
+        let next = match todo.pop_front() {
+            Some(c) => Ok(c),
+            None => rx.recv_timeout(timeout),
+        };
+        match next {
             Ok(cmd) => match cmd {
                 Cmd::Load { track_id, src, duration_ms, autoplay, external, live } => {
+                    last = match &src {
+                        Src::Loop(..) => None, // sans fin : jamais terminée
+                        _ => Some(Cmd::Load { track_id, src: src.clone(), duration_ms, autoplay: true, external: external.clone(), live: live.clone() }),
+                    };
                     // Lecture continue active : la salle lui est réservée ; casque ou rien.
                     let want = match super::route::secondary_output() {
                         Ok(w) => w,
@@ -479,12 +499,18 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                         }
                     }
                 }
-                Cmd::Play => {
-                    if let Some(p) = &player {
-                        if !p.empty() {
+                Cmd::Play(path) => {
+                    if player.as_ref().is_some_and(|p| !p.empty()) {
+                        if let Some(p) = &player {
                             p.play();
-                            emit(&set(&|s| s.playing = true));
                         }
+                        emit(&set(&|s| s.playing = true));
+                    } else if let Some(mut again) = last.take() {
+                        // Terminé : la file du lecteur est vide, le son est rechargé depuis le début.
+                        if let (Cmd::Load { src: src @ Src::Path(_), .. }, Some(p)) = (&mut again, path) {
+                            *src = Src::Path(p);
+                        }
+                        todo.push_back(again);
                     }
                 }
                 Cmd::Pause => {
@@ -498,7 +524,13 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                     }));
                 }
                 Cmd::Seek(ms) => {
-                    if let Some(p) = &player {
+                    if player.as_ref().is_none_or(|p| p.empty()) {
+                        // Terminé : un clic sur l'onde relance le morceau à cet endroit.
+                        if let Some(again) = last.take().filter(|_| !follow_up) {
+                            todo.push_back(again);
+                            todo.push_back(Cmd::Seek(ms));
+                        }
+                    } else if let Some(p) = &player {
                         if let Err(e) = p.try_seek(Duration::from_millis(ms)) {
                             log::warn!("Déplacement impossible : {e}");
                         }
@@ -513,6 +545,7 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
                     emit(&set(&|s| s.volume = v));
                 }
                 Cmd::Stop => {
+                    last = None;
                     if let Some(p) = &player {
                         p.clear();
                     }
@@ -545,6 +578,51 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, app: Option<AppHandle>
             }
             Err(RecvTimeoutError::Disconnected) => return,
         }
+    }
+}
+
+#[cfg(test)]
+mod replay_tests {
+    use super::*;
+
+    /// Vraie sortie son nécessaire (volume à zéro) : à lancer à la main.
+    #[test]
+    #[ignore]
+    fn morceau_termine_relance() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = crate::testdata::write(dir.path(), "a.mp3", &crate::testdata::mp3_bytes());
+        let h = PlayerHandle::spawn(None);
+        let wait = |ended: bool| {
+            for _ in 0..100 {
+                std::thread::sleep(Duration::from_millis(50));
+                if h.snapshot().ended == ended && (ended || h.snapshot().playing) {
+                    return true;
+                }
+            }
+            false
+        };
+        h.set_volume(0.0);
+        h.load(7, p.clone(), 1000, true);
+        assert!(wait(true), "fin du morceau");
+        assert_eq!(h.snapshot().track_id, Some(7), "il reste affiché");
+        h.play();
+        assert!(wait(false), "Play le relance");
+        assert!(wait(true));
+        // Renommé après la fin : relancé à son nouvel emplacement, par Play puis par l'onde.
+        let q = dir.path().join("b.mp3");
+        std::fs::rename(&p, &q).unwrap();
+        h.replay(Some(q.clone()));
+        assert!(wait(false));
+        assert!(wait(true));
+        h.seek(100);
+        assert!(wait(false), "un clic sur l'onde le relance");
+        assert!(wait(true));
+        // Fichier disparu : une erreur, pas de boucle.
+        std::fs::remove_file(&q).unwrap();
+        h.seek(100);
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(h.snapshot().error.as_deref(), Some("unreadable"));
+        assert!(!h.snapshot().playing);
     }
 }
 

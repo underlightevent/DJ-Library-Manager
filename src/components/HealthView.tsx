@@ -5,7 +5,7 @@ import { Activity, FolderSearch, HeartPulse, Wrench } from "lucide-react";
 import { emptyQuery, libraryQuery, libraryRows, onEvent, pickFolder } from "../core/library";
 import { artistsRepairList, type ArtistFix, type EditReport } from "../core/edit";
 import { ArtistRepairDialog } from "./ArtistRepairDialog";
-import { onlineSearch } from "../core/online";
+import { onlineSearch, searchMessage } from "../core/online";
 import { healthReport, qualityAnalyze, relocateApply, relocatePreview, tracksSyncWav, type HealthReport, type Relocation } from "../core/quality";
 import type { ViewId } from "./Sidebar";
 import { Modal } from "./Modal";
@@ -77,8 +77,9 @@ export function HealthView({ onOpen, onGo, onRename, onDone, onToast }: Props) {
       return onToast(started ? t("analysis.startedHealth") : t("analysis.already"), { label: t("analysis.openReview"), run: () => onGo("settings") });
     }
     if (kind === "online") {
-      await onlineSearch(ids);
-      onToast(t("health.onlineQueued", { count: ids.length }), { label: t("online.view"), run: () => onGo("review") });
+      const r = await onlineSearch(ids);
+      if (r.queued === 0) return onToast(searchMessage(t, r));
+      onToast(r.skipped ? searchMessage(t, r) : t("health.onlineQueued", { count: r.queued }), { label: t("online.view"), run: () => onGo("review") });
     } else if (kind === "rename") {
       onRename(ids);
     } else if (kind === "sync") {

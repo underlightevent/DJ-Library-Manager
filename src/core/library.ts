@@ -48,6 +48,8 @@ export interface LibraryQuery {
   formatsNot?: string[];
   hasCover?: boolean;
   suspect?: boolean | null;
+  /** Complétés en ligne et validés (vrai), ou pas encore (faux). */
+  onlineDone?: boolean | null;
   addedDays?: number | null;
   notPlayedDays?: number | null;
   artists?: string[];
@@ -90,6 +92,7 @@ export function quickFiltersActive(q: LibraryQuery): boolean {
     q.formatsNot?.length ||
     q.hasCover ||
     q.suspect != null ||
+    q.onlineDone != null ||
     q.addedDays != null ||
     q.notPlayedDays != null ||
     q.artists?.length ||
@@ -111,6 +114,7 @@ export const clearedQuickFilters: Partial<LibraryQuery> = {
   formatsNot: [],
   hasCover: false,
   suspect: null,
+  onlineDone: null,
   addedDays: null,
   notPlayedDays: null,
   artists: [],
@@ -188,6 +192,8 @@ export interface TrackRow {
   languages: string[];
   /** Date d'ajout (secondes). */
   addedAt: number | null;
+  /** Complété par la recherche en ligne et validé : plus relu en lot. */
+  onlineDone: boolean;
 }
 
 export interface RootInfo {
@@ -266,6 +272,7 @@ const previewRows: TrackRow[] = Array.from({ length: previewCount }, (_, i) => (
   latinSource: null,
   languages: i % 3 === 0 ? ["fr"] : i % 3 === 1 ? ["en"] : [],
   addedAt: 1_760_000_000 + i * 3600,
+  onlineDone: i % 4 === 1,
 }));
 // Aperçu : un morceau en cyrillique, pour voir le nom latin.
 if (previewRows[4]) Object.assign(previewRows[4], { title: "Группа крови", mainArtist: "Кино", artists: ["Кино"], latin: "Kino – Gruppa krovi", latinSource: "auto" });
@@ -278,6 +285,7 @@ export async function libraryQuery(query: LibraryQuery): Promise<number[]> {
         (!s || `${r.title} ${r.mainArtist} ${r.genre}`.toLowerCase().includes(s)) &&
         (query.formats.length === 0 || query.formats.includes(r.format)) &&
         (!query.noCover || r.coverCount === 0) &&
+        (query.onlineDone == null || r.onlineDone === query.onlineDone) &&
         r.rating >= query.minRating &&
         (!query.years || ((query.years.min == null || (r.year ?? 0) >= query.years.min) && (query.years.max == null || (r.year ?? 0) <= query.years.max))) &&
         (!query.genres?.length || query.genres.some((g) => r.genre?.toLowerCase().includes(g.toLowerCase()))) &&

@@ -351,6 +351,13 @@ export function QuickFilters({ query, onChange, onToast }: Props) {
         </div>
       </Pop>
 
+      <Pop label={query.onlineDone != null ? t(query.onlineDone ? "quickFilters.onlineDone" : "quickFilters.onlineTodo") : t("columns.onlineDone")} active={query.onlineDone != null} onClear={() => onChange({ onlineDone: null })}>
+        <ul className="qf-values compact">
+          <li><button className="link-btn" aria-pressed={query.onlineDone === false} onClick={() => onChange({ onlineDone: false })}>{t("quickFilters.onlineTodo")}</button></li>
+          <li><button className="link-btn" aria-pressed={query.onlineDone === true} onClick={() => onChange({ onlineDone: true })}>{t("quickFilters.onlineDone")}</button></li>
+        </ul>
+      </Pop>
+
       <Pop label={query.addedDays != null ? t("quickFilters.addedLabel", { n: query.addedDays }) : t("quickFilters.added")} active={query.addedDays != null} onClear={() => onChange({ addedDays: null })}>
         <ul className="qf-values compact">
           {[1, 7, 30, 90, 365].map((d) => (

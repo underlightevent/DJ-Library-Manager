@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ListEnd, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
+import { ListEnd, Music, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Users, Volume1, Volume2, VolumeX } from "lucide-react";
 import type { TrackRow } from "../core/library";
 import type { PlayerState } from "../core/player";
 import { waveform } from "../core/player";
@@ -51,6 +51,10 @@ interface Props {
   onRepeat: () => void;
   onShuffle: () => void;
   onAutoNext: () => void;
+  /** Titres similaires : la suite vient de cette liste (artiste, genre, année). */
+  similar: boolean;
+  /** Absent : bouton grisé (extrait, lecture continue…). */
+  onSimilar?: () => void;
   /** Outil BPM (taper en rythme) pour le morceau en lecture. */
   onBpmTap: () => void;
   /** Clic sur le titre ou la pochette : montre le morceau dans la bibliothèque. */
@@ -160,7 +164,7 @@ function Waveform({ trackId, seekable, position, duration, onSeek }: { trackId: 
   );
 }
 
-export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, onBpmTap, onShowTrack, onSeek, onVolume, keyNotation }: Props) {
+export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRepeat, onShuffle, onAutoNext, similar, onSimilar, onBpmTap, onShowTrack, onSeek, onVolume, keyNotation }: Props) {
   const { t, i18n } = useTranslation();
   const [cover, setCover] = useState<string | null>(null);
   const [showVolume, setShowVolume] = useState(false);
@@ -230,6 +234,9 @@ export function PlayerBar({ state, track, onToggle, onPrev, onNext, modes, onRep
         </button>
       </div>
       <div className="player-modes">
+        <button className={`icon-btn${similar ? " active" : ""}`} onClick={onSimilar} disabled={!onSimilar} aria-pressed={similar} aria-label={t("player.similar")} title={t(similar ? "player.similarOn" : "player.similarOff")}>
+          <Users size={17} aria-hidden />
+        </button>
         <button className="btn btn-small bpm-open" onClick={onBpmTap} disabled={state.trackId == null} title={t("bpmTap.open")}>
           BPM
         </button>

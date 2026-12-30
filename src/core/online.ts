@@ -1,8 +1,10 @@
 /** Recherche en ligne : file de recherche, résultats à valider, recherche manuelle, clés. */
+import type { TFunction } from "i18next";
 import { invoke } from "./invoke";
 import { inTauri } from "./api";
 import type { CoverData, EditReport } from "./edit";
 import type { TagValues } from "./rename";
+import { libraryRows } from "./library";
 export { onEvent as onEventOnline } from "./library";
 
 export interface CoverCandidate {
@@ -73,9 +75,23 @@ export const emptyStatus: OnlineStatus = { queued: 0, offline: false, busy: fals
 export const ONLINE_FIELDS = ["title", "version", "artists", "album", "year", "genre", "bpm", "key"] as const;
 export type OnlineField = (typeof ONLINE_FIELDS)[number];
 
-export async function onlineSearch(ids: number[]): Promise<void> {
-  if (!inTauri) return;
-  await invoke("online_search", { ids });
+/** Demande une recherche. Les titres déjà complétés et validés ne sont pas relus, sauf si la
+ * demande porte sur un seul titre (recherche voulue à la main sur ce titre). */
+export async function onlineSearch(ids: number[]): Promise<{ queued: number; skipped: number }> {
+  const force = ids.length === 1;
+  if (!inTauri) {
+    const done = force ? 0 : (await libraryRows(ids)).filter((r) => r.onlineDone).length;
+    return { queued: ids.length - done, skipped: done };
+  }
+  return invoke("online_search", { ids, force });
+}
+
+/** Message affiché après une demande de recherche. */
+export function searchMessage(t: TFunction, r: { queued: number; skipped: number }): string {
+  const skipped = r.skipped > 0 ? t("online.skipped", { count: r.skipped }) : "";
+  if (r.queued === 0) return skipped;
+  const queued = navigator.onLine ? t("online.queued", { count: r.queued }) : t("online.queuedOffline", { count: r.queued });
+  return skipped ? `${queued}. ${skipped}` : queued;
 }
 
 export async function onlineStatus(): Promise<OnlineStatus> {

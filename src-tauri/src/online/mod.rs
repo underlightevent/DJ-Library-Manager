@@ -278,6 +278,14 @@ pub struct Online {
     batch: Mutex<BatchSummary>,
 }
 
+/// Réponse à une demande de recherche : mis en file, et déjà complétés (pas relus).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Queued {
+    pub queued: usize,
+    pub skipped: usize,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchSummary {
@@ -394,16 +402,23 @@ impl Online {
         }
     }
 
-    /// Ajoute des morceaux à la file de recherche.
-    pub fn enqueue(&self, ids: &[i64]) -> Result<(), AppError> {
+    /// Ajoute des morceaux à la file de recherche. Ceux déjà complétés en ligne et validés ne sont
+    /// pas relus, sauf `force` (recherche demandée à la main sur un titre précis).
+    pub fn enqueue(&self, ids: &[i64], force: bool) -> Result<Queued, AppError> {
         let c = self.conn()?;
+        let mut out = Queued::default();
         for id in ids {
+            if !force && is_done(&c, *id)? {
+                out.skipped += 1;
+                continue;
+            }
+            out.queued += 1;
             c.execute("INSERT OR IGNORE INTO online_queue (track_id) VALUES (?1)", [id])?;
             c.execute("INSERT INTO online_results (track_id, status) VALUES (?1, 'pending') ON CONFLICT(track_id) DO UPDATE SET status = 'pending'", [id])?;
         }
         self.wake_up();
         self.notify_status();
-        Ok(())
+        Ok(out)
     }
 
     pub fn wake_up(&self) {
@@ -706,6 +721,9 @@ impl Online {
                 best.as_ref().map(|b| b.score_detail.join(" · "))
             ],
         )?;
+        if status == "auto" {
+            set_done(&conn, id, true)?;
+        }
         if t.inbox {
             let state = if status == "auto" { "done" } else { status };
             conn.execute("UPDATE inbox_items SET state = ?2 WHERE track_id = ?1", params![id, state])?;
@@ -860,6 +878,7 @@ impl Online {
             return Ok(r); // rien n'a été écrit : le morceau reste à valider
         }
         conn.execute("UPDATE online_results SET status = 'accepted', updated_at = unixepoch() WHERE track_id = ?1", [id])?;
+        set_done(&conn, id, true)?;
         if t.inbox {
             conn.execute("UPDATE inbox_items SET state = 'done' WHERE track_id = ?1", [id])?;
             self.after_inbox_apply(&conn, id, &s);
@@ -1082,9 +1101,43 @@ pub struct CoverPreview {
     pub preview: String,
 }
 
+/// Titre déjà complété par la recherche en ligne et validé ?
+pub fn is_done(conn: &Connection, id: i64) -> Result<bool, AppError> {
+    Ok(conn.query_row("SELECT EXISTS (SELECT 1 FROM online_results WHERE track_id = ?1 AND done_at IS NOT NULL)", [id], |r| r.get(0))?)
+}
+
+/// Pose ou retire la marque « complété en ligne » (validation manuelle comprise, même sans
+/// recherche préalable dans la file).
+pub fn set_done(conn: &Connection, id: i64, done: bool) -> Result<(), AppError> {
+    if done {
+        conn.execute(
+            "INSERT INTO online_results (track_id, status, done_at) VALUES (?1, 'accepted', unixepoch())
+             ON CONFLICT(track_id) DO UPDATE SET done_at = excluded.done_at",
+            [id],
+        )?;
+    } else {
+        conn.execute("UPDATE online_results SET done_at = NULL WHERE track_id = ?1", [id])?;
+    }
+    Ok(())
+}
+
+/// Un fichier converti (`to`) garde la marque de l'original : mêmes informations, pas à relire.
+pub fn copy_done(conn: &Connection, from: i64, to: i64) -> Result<(), AppError> {
+    if is_done(conn, from)? {
+        set_done(conn, to, true)?;
+        conn.execute("UPDATE online_results SET status = 'accepted' WHERE track_id = ?1", [to])?;
+        conn.execute("DELETE FROM online_queue WHERE track_id = ?1", [to])?;
+        conn.execute("UPDATE inbox_items SET state = 'done' WHERE track_id = ?1", [to])?;
+    }
+    Ok(())
+}
+
 /// Nouveaux fichiers d'un dossier d'arrivée : inscrits dans l'Inbox et mis en file de recherche.
 pub fn register_inbox(conn: &Connection, track_id: i64) -> Result<(), AppError> {
     conn.execute("INSERT OR IGNORE INTO inbox_items (track_id) VALUES (?1)", [track_id])?;
+    if is_done(conn, track_id)? {
+        return Ok(());
+    }
     conn.execute("INSERT OR IGNORE INTO online_queue (track_id) VALUES (?1)", [track_id])?;
     conn.execute(
         "INSERT INTO online_results (track_id, status) VALUES (?1, 'pending') ON CONFLICT(track_id) DO NOTHING",
@@ -1232,12 +1285,62 @@ mod tests {
         // Le fichier de test dure 1 s : on lui donne la durée du vrai morceau (5 min 20).
         crate::db::open_worker(lib.db_path()).unwrap().execute("UPDATE tracks SET duration_ms = 320000", []).unwrap();
         let online = Online::new(lib, dir.path().to_path_buf(), None);
-        online.enqueue(&ids).unwrap();
+        online.enqueue(&ids, true).unwrap();
         let status = online.identify(ids[0]).unwrap_or_else(|e| panic!("{e:?}"));
         let rows = online.results("all", 10).unwrap();
         eprintln!("état : {status} ; meilleur : {:?}", rows[0].candidates.first().map(|c| (&c.title, &c.artists, c.score, &c.score_detail)));
         assert_eq!(status, "review", "sans empreinte, une bonne correspondance doit aller dans À valider");
         assert!(!rows[0].candidates.is_empty());
+    }
+
+    #[test]
+    fn titre_complete_pas_relu_sauf_a_la_main() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("m");
+        std::fs::create_dir_all(&music).unwrap();
+        for n in ["a", "b"] {
+            crate::testdata::write(&music, &format!("{n}.mp3"), &crate::testdata::mp3_bytes());
+        }
+        let (lib, ids) = crate::library::edit::tests_support::library_on(&dir, &music);
+        let conn = crate::db::open_worker(lib.db_path()).unwrap();
+        let online = Online::new(lib.clone(), dir.path().to_path_buf(), None);
+        let badge = |id: i64| crate::library::query::rows(&conn, &[id], &lib.mounts()).unwrap()[0].online_done;
+        let queued = || conn.query_row("SELECT count(*) FROM online_queue", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert!(!badge(ids[0]));
+
+        // Validation d'un résultat : badge, et plus de relecture en lot.
+        let mut c = cand("deezer", "Titre", "Artiste", None);
+        c.album = Some("Album".into());
+        let r = online.accept(ids[0], &c, &["title".into(), "album".into()], None, None, None).unwrap();
+        assert!(badge(ids[0]) && !badge(ids[1]));
+        assert_eq!(online.enqueue(&ids, false).unwrap(), Queued { queued: 1, skipped: 1 });
+        assert_eq!(queued(), 1);
+
+        // Filtre et tri de la colonne « En ligne ».
+        let ask = |online_done: Option<bool>, desc: bool| {
+            let sort = vec![crate::library::query::SortKey { field: "onlineDone".into(), desc }];
+            crate::library::query::ids(&conn, &crate::library::query::Query { online_done, sort, ..Default::default() }).unwrap()
+        };
+        assert_eq!(ask(Some(true), false), [ids[0]]);
+        assert_eq!(ask(Some(false), false), [ids[1]]);
+        assert_eq!(ask(None, false), [ids[1], ids[0]], "non validés d'abord");
+        assert_eq!(ask(None, true), [ids[0], ids[1]]);
+
+        // Annuler la validation retire le badge, la rétablir le remet.
+        lib.apply_history(r.batch_id.unwrap(), true).unwrap();
+        assert!(!badge(ids[0]));
+        lib.apply_history(r.batch_id.unwrap(), false).unwrap();
+        assert!(badge(ids[0]));
+
+        // Demande à la main sur ce titre : relu, et le badge reste pendant la recherche.
+        assert_eq!(online.enqueue(&ids[..1], true).unwrap(), Queued { queued: 1, skipped: 0 });
+        assert_eq!(queued(), 2);
+        assert!(badge(ids[0]));
+
+        // Fichier converti : la marque suit.
+        copy_done(&conn, ids[0], ids[1]).unwrap();
+        assert!(badge(ids[1]));
+        assert_eq!(queued(), 1);
     }
 
     #[test]

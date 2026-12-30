@@ -972,3 +972,12 @@ Limites : les MP3 étant réécrits en ID3v2.3 (cahier des charges), TDEN, propr
 
 ### D-965 · « Ouvrir dans… » en boutons
 La liste déroulante native des résultats en ligne ne pouvait pas s'ouvrir : la fenêtre de recherche bloque les clics souris pour garder le curseur dans le champ, et se referme quand le champ le perd. Remplacée par un bouton qui déplie une rangée de boutons (un par site), utilisables sans quitter le champ. Les liens d'Apple Music en « itunes.apple.com » sont aussi acceptés. Avec la demande de l'utilisateur de publier directement, comme D-963.
+
+### D-966 · Relancer un titre terminé
+À la fin d'un titre, la file du moteur audio est vide : « Lecture » n'avait plus rien à reprendre. Le dernier son chargé est gardé et rechargé par Lecture ou par un clic sur l'onde. Le chemin d'un morceau de la bibliothèque est relu à ce moment-là, car il a pu être renommé ou déplacé.
+
+### D-967 · Bouton « Titres similaires » du lecteur
+Seulement l'artiste (45 %), le genre (35 %) et l'année (20 %), comme demandé ; la fenêtre « Similaires » du détail garde ses critères de mix (tempo, tonalité, son). Il faut un artiste en commun, ou un genre identique ou voisin dans l'arbre des genres. Un titre du même artiste sur trois, pour ne pas écouter que lui ; un même titre n'est proposé qu'une fois ; disques branchés seulement. La liste s'enchaîne même si « Lecture à la suite » est désactivée. Lancer un titre hors de la liste rend la suite au tableau.
+
+### D-968 · Marque « complété en ligne »
+Date `done_at` dans `online_results` (migration 25), à part de l'état : une nouvelle recherche ne l'efface pas. Posée quand un résultat est appliqué automatiquement en entier ou validé à la main ; un titre encore « À valider » ne l'a pas. Retirée et remise par Annuler / Rétablir ; suit un fichier converti. Une demande sur un seul titre compte comme manuelle et le relit ; une demande sur plusieurs titres (bibliothèque, Inbox, Santé) saute les titres marqués et le dit. Le badge a sa propre colonne « En ligne », triable, avec un filtre rapide validés / non validés (demande de l'utilisateur). « Non validé » regroupe les titres jamais recherchés, à valider, rejetés et non identifiés. Une colonne nouvelle prend sa place habituelle dans un tableau déjà personnalisé, au lieu d'aller à la fin, souvent hors de l'écran.

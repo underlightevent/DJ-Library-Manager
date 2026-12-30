@@ -52,7 +52,7 @@ import { setNowPlaying } from "./core/nowPlaying";
 import { InboxView } from "./components/InboxView";
 import { CropEditor } from "./components/CropEditor";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
-import { emptyStatus, onlineSearch, onlineStatus, type OnlineStatus } from "./core/online";
+import { emptyStatus, onlineSearch, onlineStatus, searchMessage, type OnlineStatus } from "./core/online";
 import { databaseExport, databaseImport, dragOutTracks, dragOverOther, folderCreate, folderMove, reveal } from "./core/folders";
 import { outgoingDrop, outgoingLeave, outgoingMove, setDragOut } from "./core/dnd";
 import { CleanDialog, ParseDialog } from "./components/TagsPreviewDialog";
@@ -100,7 +100,7 @@ import { DjEditDialog } from "./components/DjEditDialog";
 import { RowContextMenu } from "./components/RowContextMenu";
 import { HelpView } from "./components/HelpView";
 import { BpmTapDialog } from "./components/BpmTapDialog";
-import { transitionPlay, type LyricsReport } from "./core/prep";
+import { similarPlay, transitionPlay, type LyricsReport } from "./core/prep";
 import { SetsView } from "./components/SetsView";
 import { StatsView } from "./components/StatsView";
 import { RemasterView } from "./components/RemasterView";
@@ -486,8 +486,7 @@ export default function App() {
       toast.show(t("edit.selectFirst"));
       return;
     }
-    await onlineSearch(ids);
-    toast.show(navigator.onLine ? t("online.queued", { count: ids.length }) : t("online.queuedOffline", { count: ids.length }));
+    toast.show(searchMessage(t, await onlineSearch(ids)));
   }, [selection, toast, t]);
 
   const setCoverFrom = useCallback(
@@ -1192,14 +1191,22 @@ export default function App() {
   };
 
   /** Morceau voisin dans l'ordre du tableau (le morceau en cours, sinon la sélection). */
+  /** « Titres similaires » : cette liste remplace le tableau pour la suite de la lecture. */
+  const [similarQueue, setSimilarQueue] = useState<number[] | null>(null);
+  // Un autre son est lancé (titre hors de la liste, extrait…) : retour à la liste affichée.
+  useEffect(() => {
+    if (similarQueue && (player.trackId == null || !similarQueue.includes(player.trackId))) setSimilarQueue(null);
+  }, [player.trackId, similarQueue]);
+  const playIds = similarQueue ?? lib.ids;
+
   const neighbour = useCallback(
     (delta: number): number | null => {
       const ref = player.trackId ?? [...selection][0];
-      const i = ref == null ? -1 : lib.ids.indexOf(ref);
+      const i = ref == null ? -1 : playIds.indexOf(ref);
       const j = i + delta;
-      return j >= 0 && j < lib.ids.length ? lib.ids[j] : null;
+      return j >= 0 && j < playIds.length ? playIds[j] : null;
     },
-    [player.trackId, selection, lib.ids],
+    [player.trackId, selection, playIds],
   );
 
   // ---------- Extraits de l'écran Sorties, lus dans le même lecteur ----------
@@ -1266,7 +1273,7 @@ export default function App() {
   /** Morceau suivant selon les modes ; null = fin de la liste. */
   const nextId = useCallback(
     (delta: number): number | null => {
-      const ids = lib.ids;
+      const ids = playIds;
       if (ids.length === 0) return null;
       if (modes.shuffle) {
         if (delta < 0) {
@@ -1291,8 +1298,31 @@ export default function App() {
       // « Répéter tout » : après le dernier, le premier (et inversement).
       return delta > 0 ? ids[0] : ids[ids.length - 1];
     },
-    [lib.ids, modes.shuffle, modes.repeat, neighbour, player.trackId],
+    [playIds, modes.shuffle, modes.repeat, neighbour, player.trackId],
   );
+
+  /** Bouton « Titres similaires » du lecteur : les joue tout de suite ; un second appui rend la
+   * suite à la liste affichée, sans couper le titre en cours. */
+  const playSimilar = useCallback(async () => {
+    const seed = player.trackId;
+    if (seed == null) return;
+    if (similarQueue) {
+      setSimilarQueue(null);
+      toast.show(t("player.similarStopped"));
+      return;
+    }
+    const ids = await similarPlay(seed).catch((e) => {
+      logMessage("warn", `Titres similaires : ${JSON.stringify(e)}`);
+      return null;
+    });
+    if (ids == null) return toast.show(t("errors.internal"), undefined, "error");
+    if (ids.length === 0) return toast.show(t("player.similarNone"));
+    // Le titre de départ reste en tête : « précédent » y revient.
+    setSimilarQueue([seed, ...ids]);
+    shufflePlayed.current = new Set([seed]);
+    toast.show(t("player.similarStarted", { count: ids.length }));
+    void playTrack(ids[0]);
+  }, [player.trackId, similarQueue, toast, t, playTrack]);
 
   /** Précédent / suivant : dans la liste des extraits, sinon dans le tableau. */
   const step = useCallback(
@@ -1312,13 +1342,13 @@ export default function App() {
       if (modes.repeat === "one") {
         if (player.external) stepPreview(0);
         else if (player.trackId != null) void playTrack(player.trackId);
-      } else if (modes.autoNext || modes.repeat === "all") {
+      } else if (modes.autoNext || modes.repeat === "all" || similarQueue) {
         step(1);
       }
     } else if (!player.ended) {
       endedRef.current = false;
     }
-  }, [player.ended, step, modes.repeat, modes.autoNext, player.external, player.trackId, stepPreview, playTrack]);
+  }, [player.ended, step, modes.repeat, modes.autoNext, similarQueue, player.external, player.trackId, stepPreview, playTrack]);
 
   // Raccourcis du lecteur (registre d'actions ; inactifs quand une fenêtre est ouverte).
   const hasTrack = player.trackId != null || !!player.external;
@@ -1687,6 +1717,7 @@ export default function App() {
             />
           ) : view === "inbox" ? (
             <InboxView
+              onToast={(m) => toast.show(m)}
               roots={lib.roots}
               lastTarget={settingsValues.inbox_last_target ?? ""}
               autoTarget={settingsValues.inbox_auto_target ?? ""}
@@ -1872,6 +1903,8 @@ export default function App() {
           setMode("player_shuffle", modes.shuffle ? "false" : "true");
         }}
         onAutoNext={() => setMode("player_autonext", modes.autoNext ? "false" : "true")}
+        similar={similarQueue != null}
+        onSimilar={player.trackId != null && !player.external && !cont.active ? () => void playSimilar() : undefined}
         onBpmTap={() => setBpmTapOpen(true)}
         onShowTrack={showPlaying}
         onSeek={(ms) => playerCommand("seek", ms)}

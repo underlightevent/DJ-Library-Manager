@@ -340,6 +340,8 @@ impl Library {
         if undo {
             ops.reverse();
         }
+        // Validation d'une recherche en ligne : la marque « complété en ligne » suit l'annulation.
+        let online = history::batch_label(&conn, batch)?.is_some_and(|(l, _)| l == "history.online");
         let mut report = EditReport { batch_id: Some(batch), ..Default::default() };
         for op in ops {
             let state_json = if undo { &op.before } else { &op.after };
@@ -363,6 +365,9 @@ impl Library {
             match result {
                 Ok(()) => {
                     history::set_op_undone(&conn, op.id, undo)?;
+                    if let (true, "tags", Some(id)) = (online, op.kind.as_str(), op.track_id) {
+                        crate::online::set_done(&conn, id, !undo)?;
+                    }
                     // Les playlists ne sont pas des fichiers : elles ne comptent pas dans le bilan.
                     if op.kind != "refs" {
                         report.ok += 1;

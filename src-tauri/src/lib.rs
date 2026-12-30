@@ -893,8 +893,8 @@ impl AppState {
 }
 
 #[tauri::command]
-async fn online_search(state: State<'_, AppState>, ids: Vec<i64>) -> Result<(), AppError> {
-    state.online()?.enqueue(&ids)
+async fn online_search(state: State<'_, AppState>, ids: Vec<i64>, force: bool) -> Result<online::Queued, AppError> {
+    state.online()?.enqueue(&ids, force)
 }
 
 #[tauri::command]
@@ -1185,6 +1185,16 @@ fn open_default_apps() -> bool {
 }
 
 #[tauri::command]
+async fn similar_play(state: State<'_, AppState>, id: i64) -> Result<Vec<i64>, AppError> {
+    let lib = state.library()?.clone();
+    blocking(move || {
+        let online: Vec<i64> = lib.mounts().keys().copied().collect();
+        prep::similar::play_list(&db::open_worker(lib.db_path())?, id, &online, 40)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn player_load(state: State<'_, AppState>, id: i64, autoplay: bool) -> Result<(), AppError> {
     let lib = state.library()?.clone();
     let player = state.player.clone();
@@ -1202,7 +1212,15 @@ async fn player_load(state: State<'_, AppState>, id: i64, autoplay: bool) -> Res
 fn player_command(state: State<'_, AppState>, action: String, value: Option<f64>) {
     let p = &state.player;
     match action.as_str() {
-        "play" => p.play(),
+        "play" => {
+            // Morceau terminé : relu à son emplacement actuel (il a pu être renommé entre-temps).
+            let snap = p.snapshot();
+            let path = snap.track_id.filter(|_| snap.ended).and_then(|id| {
+                let lib = state.library().ok()?;
+                lib.track_path(&db::open_worker(lib.db_path()).ok()?, id).ok().flatten()
+            });
+            p.replay(path)
+        }
         "pause" => p.pause(),
         "stop" => p.stop(),
         "seek" => p.seek(value.unwrap_or(0.0).max(0.0) as u64),
@@ -3018,6 +3036,7 @@ pub fn run() {
             prep::commands::silence_listen,
             prep::commands::silence_apply,
             prep::commands::similar_tracks,
+            similar_play,
             prep::commands::set_generate,
             prep::commands::setlist_generate,
             prep::commands::setlist_analyze,

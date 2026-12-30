@@ -22,6 +22,7 @@ const QUIET = new Set([
   "tasks_list",
   "task_cancel",
   "similar_tracks",
+  "similar_play",
 ]);
 
 /** Premier motif qui convient : du plus précis au plus général. */

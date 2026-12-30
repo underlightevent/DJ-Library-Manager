@@ -533,6 +533,12 @@ Au démarrage, l'application demande aussi à GitHub le numéro de la dernière 
 - **Export MP3 320 kbit/s** : dans le choix du format de Remaster et de la conversion.
 - **Outil Structure** : tableau **Changements de tempo** (ajouter au curseur, écouter, supprimer).
 
+## Nouveautés 0.9.48 : où les trouver
+
+- **Relancer un titre terminé** : il reste affiché dans le lecteur ; appuyez sur **Lecture** ou sur Espace.
+- **Titres similaires** : bouton avec deux personnes, à gauche de **BPM** dans le lecteur. Même artiste, genre identique ou voisin, année proche. Cliquez à nouveau pour revenir à la liste affichée ; lancer vous-même un autre titre y revient aussi.
+- **Complété en ligne** : petit globe vert dans la colonne **En ligne** de la bibliothèque (un tiret : pas encore validé), et badge dans le détail. Cliquez sur le titre de la colonne pour trier ; le filtre **En ligne → Non validés en ligne** ne montre que ceux qui restent à faire. Pour relancer la recherche sur un de ces titres, sélectionnez-le **seul** puis **Rechercher en ligne**.
+
 ## Nouveautés 0.9.47 : où les trouver
 
 - **Ouvrir un titre en ligne sur un site** : tapez dans la recherche, puis sur un résultat **En ligne**, cliquez **Ouvrir dans…** et choisissez le site.

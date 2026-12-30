@@ -188,6 +188,12 @@ export async function similarTracks(id: number, limit = 30): Promise<Similar[]> 
   return invoke<Similar[]>("similar_tracks", { id, limit });
 }
 
+/** Bouton « Titres similaires » du lecteur : même artiste, genre et année proches. */
+export async function similarPlay(id: number): Promise<number[]> {
+  if (!inTauri) return Array.from({ length: 12 }, (_, i) => ((id + 7 + i * 7) % 90) + 1).filter((x) => x !== id);
+  return invoke<number[]>("similar_play", { id });
+}
+
 export async function setGenerate(name: string, plan: SetPlan): Promise<[number, number]> {
   if (!inTauri) return [1, Math.round(plan.minutes / 5)];
   return invoke<[number, number]>("set_generate", { name, plan });

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.48 — Relancer un titre terminé, titres similaires, badge « complété en ligne »
+
+- **Lecteur** : un titre terminé reste affiché, et **Lecture** (ou Espace) le relance depuis le début. Avant, le bouton ne faisait rien. Un clic sur la forme d'onde le relance à cet endroit.
+- **Titres similaires** : nouveau bouton du lecteur. Il joue tout de suite, à la suite, jusqu'à 40 titres proches de celui en cours, d'après l'artiste, le genre (et les genres voisins) et l'année. Un second clic revient à la liste affichée.
+- **Badge « Complété en ligne »** : un titre complété par la recherche en ligne et validé (automatiquement ou par vous) porte un petit globe vert dans la nouvelle colonne **En ligne** de la bibliothèque et dans son détail. La colonne se trie, et le filtre **En ligne** montre d'un clic les titres non validés. Il n'est plus relu quand la recherche porte sur plusieurs titres ; sélectionné seul, il l'est. Annuler la validation (Ctrl+Z) retire le badge. Les titres déjà validés avant cette version le reçoivent aussi.
+
 ## 0.9.47 — Tags qui refusaient d'être modifiés, « Ouvrir dans… » réparé
 
 **Correction**

@@ -134,6 +134,114 @@ pub fn similar(conn: &Connection, id: i64, limit: usize) -> Result<Vec<Similar>,
 }
 
 // =====================================================================
+// Bouton « Titres similaires » du lecteur
+// =====================================================================
+
+/// Morceaux à écouter après `id`, d'après l'artiste, le genre et l'année seulement (demande de
+/// l'utilisateur ; `similar` compare aussi tempo, tonalité et son, pour mixer).
+/// Il faut au moins un artiste en commun ou un genre identique ou voisin (arbre des genres).
+/// Un même titre n'est proposé qu'une fois, et les morceaux du même artiste sont répartis.
+/// `volumes` : disques branchés.
+pub fn play_list(conn: &Connection, id: i64, volumes: &[i64], limit: usize) -> Result<Vec<i64>, AppError> {
+    use crate::library::genres;
+    use crate::tags::text::comparable;
+
+    struct T {
+        id: i64,
+        song: Option<String>,
+        artists: Vec<String>,
+        genre: String,
+        year: Option<i64>,
+        rating: i64,
+        volume: i64,
+    }
+    let mut names: std::collections::HashMap<i64, Vec<String>> = Default::default();
+    {
+        let mut st = conn.prepare("SELECT track_id, name FROM track_artists ORDER BY track_id, position")?;
+        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+            let (t, n) = r?;
+            let n = comparable(&n);
+            if !n.is_empty() {
+                names.entry(t).or_default().push(n);
+            }
+        }
+    }
+    let mut st = conn.prepare("SELECT id, title, genre, year, rating, volume_id FROM tracks WHERE status = 'ok' OR id = ?1")?;
+    let all: Vec<T> = st
+        .query_map([id], |r| {
+            let id: i64 = r.get(0)?;
+            let artists = names.get(&id).cloned().unwrap_or_default();
+            let title = comparable(&r.get::<_, Option<String>>(1)?.unwrap_or_default());
+            Ok(T {
+                id,
+                song: Some(format!("{}|{title}", artists.first().map(String::as_str).unwrap_or(""))).filter(|_| !title.is_empty()),
+                artists,
+                genre: r.get::<_, Option<String>>(2)?.unwrap_or_default().trim().to_lowercase(),
+                year: r.get::<_, Option<i64>>(3)?.filter(|y| *y > 0),
+                rating: r.get(4)?,
+                volume: r.get(5)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    let Some(seed) = all.iter().find(|t| t.id == id) else { return Ok(Vec::new()) };
+
+    // Genres voisins : sous-genres, genre parent et ses autres sous-genres.
+    let tree = genres::tree(conn);
+    let mut near: HashSet<String> = HashSet::new();
+    if !seed.genre.is_empty() {
+        near.extend(genres::descendants(&tree, &seed.genre).iter().map(|g| g.to_lowercase()));
+        if let Some((_, parent)) = tree.iter().find(|(c, _)| c.to_lowercase() == seed.genre) {
+            near.insert(parent.to_lowercase());
+            near.extend(genres::descendants(&tree, parent).iter().map(|g| g.to_lowercase()));
+        }
+    }
+    let mut found: Vec<(f64, bool, &T)> = all
+        .iter()
+        .filter(|t| t.id != id && volumes.contains(&t.volume))
+        .filter_map(|t| {
+            let artist = if seed.artists.first().is_some_and(|a| t.artists.first() == Some(a)) {
+                1.0
+            } else if t.artists.iter().any(|a| seed.artists.contains(a)) {
+                0.8
+            } else {
+                0.0
+            };
+            let genre = if t.genre.is_empty() || seed.genre.is_empty() {
+                0.0
+            } else if t.genre == seed.genre {
+                1.0
+            } else if near.contains(&t.genre) {
+                0.6
+            } else {
+                0.0
+            };
+            if artist == 0.0 && genre == 0.0 {
+                return None;
+            }
+            let year = match (seed.year, t.year) {
+                (Some(a), Some(b)) => (1.0 - (a - b).abs() as f64 / 10.0).max(0.0),
+                _ => 0.3,
+            };
+            Some((0.45 * artist + 0.35 * genre + 0.20 * year, artist > 0.0, t))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.2.rating.cmp(&a.2.rating)).then(a.2.id.cmp(&b.2.id)));
+    let mut songs: HashSet<&str> = seed.song.as_deref().into_iter().collect();
+    found.retain(|(_, _, t)| t.song.as_deref().is_none_or(|s| songs.insert(s)));
+
+    // Un morceau du même artiste, puis deux d'autres artistes, et ainsi de suite.
+    let (same, others): (Vec<_>, Vec<_>) = found.into_iter().partition(|f| f.1);
+    let (mut same, mut others) = (same.into_iter(), others.into_iter());
+    let mut out = Vec::new();
+    while out.len() < limit {
+        let next = if out.len() % 3 == 0 { same.next().or_else(|| others.next()) } else { others.next().or_else(|| same.next()) };
+        let Some((_, _, t)) = next else { break };
+        out.push(t.id);
+    }
+    Ok(out)
+}
+
+// =====================================================================
 // Générateur de set
 // =====================================================================
 
@@ -221,6 +329,36 @@ mod tests {
 
     fn p(id: i64, bpm: f64, key: &str, energy: i64) -> Profile {
         Profile { id, bpm: Some(bpm), key: Some(key.into()), energy: Some(energy), genre: Some("House".into()), duration_ms: 300_000, timbre: None }
+    }
+
+    #[test]
+    fn titres_similaires_du_lecteur() {
+        let mut c = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&mut c).unwrap();
+        c.execute_batch("INSERT INTO volumes (id, uid, label) VALUES (1, 'u', 'D'), (2, 'v', 'E')").unwrap();
+        let add = |id: i64, vol: i64, title: &str, artist: &str, genre: &str, year: i64| {
+            c.execute(
+                "INSERT INTO tracks (id, volume_id, rel_path, file_name, size, mtime, format, status, title, main_artist, genre, year)
+                 VALUES (?1, ?2, ?1 || '.mp3', 'x.mp3', 1, 1, 'mp3', 'ok', ?3, ?4, ?5, ?6)",
+                rusqlite::params![id, vol, title, artist, genre, year],
+            )
+            .unwrap();
+            c.execute("INSERT INTO track_artists (track_id, name, position) VALUES (?1, ?2, 0)", rusqlite::params![id, artist]).unwrap();
+        };
+        add(1, 1, "Départ", "A", "Deep House", 2015);
+        add(2, 1, "Autre titre", "A", "Pop", 2014); // même artiste
+        add(3, 1, "Même genre ancien", "B", "deep house", 1995);
+        add(4, 1, "Même genre même année", "C", "Deep House", 2015);
+        add(5, 1, "Rien à voir", "D", "Rap", 2015);
+        add(6, 1, "départ", "A", "Deep House", 2015); // même titre, autre fichier
+        add(7, 2, "Disque débranché", "A", "Deep House", 2015);
+        add(8, 1, "Genre voisin", "E", "Tech House", 2015);
+        c.execute("INSERT INTO genres (name) VALUES ('House'), ('Deep House'), ('Tech House')", []).unwrap();
+        crate::library::genres::set_parent(&c, "Deep House", Some("House")).unwrap();
+        crate::library::genres::set_parent(&c, "Tech House", Some("House")).unwrap();
+        assert_eq!(play_list(&c, 1, &[1], 40).unwrap(), [2, 4, 8, 3]);
+        assert_eq!(play_list(&c, 1, &[1], 2).unwrap(), [2, 4]);
+        assert!(play_list(&c, 5, &[1], 40).unwrap().is_empty(), "aucun artiste ni genre en commun");
     }
 
     #[test]

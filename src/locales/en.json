@@ -180,6 +180,7 @@
     "dragOutFailed": "Cannot copy: files not found or drive disconnected."
   },
   "columns": {
+    "onlineDone": "Online",
     "cover": "Artwork",
     "rating": "Rating",
     "mainArtist": "Main artist",
@@ -220,7 +221,10 @@
     "label": "Label"
   },
   "badges": {
+    "onlineTodo": "Not completed online and approved yet",
     "offline": "Drive {{disk}} disconnected: track is read-only",
+    "onlineDone": "Completed by the online search and approved: it will not be searched again unless you relaunch the search on this track alone",
+    "onlineDoneShort": "Completed online",
     "offlineShort": "Offline",
     "missing": "File not found: deleted or moved outside the application",
     "missingShort": "Missing",
@@ -239,6 +243,7 @@
     "title": "Details",
     "empty": "No track selected.",
     "hint": "Select a track to see and edit its information.",
+    "onlineDoneHint": "Not searched again unless relaunched on this track.",
     "multiple_one": "{{count}} track selected.",
     "multiple_other": "{{count}} tracks selected.",
     "multipleHint": "Editing several tracks at once is coming very soon.",
@@ -368,6 +373,13 @@
       "all": "Repeat: whole list",
       "one": "Repeat: this track"
     },
+    "similar": "Similar tracks",
+    "similarOff": "Play similar tracks (artist, genre, year)",
+    "similarOn": "Playing similar tracks: click to go back to the displayed list",
+    "similarStarted_one": "{{count}} similar track up next",
+    "similarStarted_other": "{{count}} similar tracks up next",
+    "similarStopped": "Back to the displayed list after this track",
+    "similarNone": "No similar track: an artist or genre must be shared with other tracks.",
     "autoNext": "Continuous play",
     "autoNextOn": "Continuous play: the next track starts at the end",
     "autoNextOff": "Continuous play: off (stops at the end of the track)",
@@ -745,6 +757,8 @@
   "online": {
     "queued_one": "{{count}} track added to the online search",
     "queued_other": "{{count}} tracks added to the online search",
+    "skipped_one": "{{count}} track already completed is not searched again (select it alone to search again)",
+    "skipped_other": "{{count}} tracks already completed are not searched again (select a single one to search again)",
     "queuedOffline_one": "Offline: the search for {{count}} track will run when the network is back",
     "queuedOffline_other": "Offline: the search for {{count}} tracks will run when the network is back",
     "caughtUp_one": "Connection restored: {{count}} pending search was done",
@@ -3323,6 +3337,8 @@
     "mergeOk": "Merge"
   },
   "quickFilters": {
+    "onlineTodo": "Not approved online",
+    "onlineDone": "Approved online",
     "title": "Quick filters",
     "year": "Year",
     "decade": "{{d}}s",

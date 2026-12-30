@@ -506,6 +506,10 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX root_memory_path ON root_memory(volume_id, rel_path);
     CREATE INDEX tracks_size_mtime ON tracks(size, mtime);",
+    // 25 — Titres complétés par la recherche en ligne et validés (badge, plus relus en lot).
+    // Colonne à part de l'état : une nouvelle recherche demandée à la main ne l'efface pas.
+    "ALTER TABLE online_results ADD COLUMN done_at INTEGER;
+    UPDATE online_results SET done_at = updated_at WHERE status IN ('auto', 'accepted');",
 ];
 
 /// Ouvre une connexion supplémentaire (tâches de fond). La base doit déjà exister et être migrée.

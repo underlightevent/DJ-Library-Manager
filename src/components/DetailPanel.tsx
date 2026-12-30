@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardPaste, Disc3, Globe, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
+import { ClipboardPaste, Disc3, Globe, GlobeCheck, ImagePlus, Info, Lock, LockOpen, Scissors, Sparkles, Star, Trash2, Users, X } from "lucide-react";
 import { LYRICS_LANGS, langName, lyricsGet, lyricsSearch, structureGet, type Lyrics, type Structure } from "../core/prep";
 import { SectionsBar } from "./PrepDialogs";
 import { LanguagesLine } from "./LanguagesEdit";
@@ -580,6 +580,12 @@ export function DetailPanel(p: Props) {
             </p>
           )}
         </div>
+      )}
+      {single?.onlineDone && (
+        <p className="detail-done">
+          <span className="badge badge-done"><GlobeCheck size={12} aria-hidden /> {t("badges.onlineDoneShort")}</span>
+          <span className="small muted">{t("detail.onlineDoneHint")}</span>
+        </p>
       )}
       {single?.status === "cloud" && <p className="note-info small">{t("badges.cloud")}</p>}
       {single?.status === "unreadable" && <p className="note-info text-error">{single.error ?? t("badges.unreadable")}</p>}

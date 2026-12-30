@@ -697,6 +697,7 @@ fn convert_one(
         let after = QuarantineState { volume_id: vol, rel_path: aiff_rel.clone(), quarantined: false, reason: None };
         history::record(conn, batch, "quarantine", Some(new_id), &serde_json::to_string(&before).unwrap_or_default(), &serde_json::to_string(&after).unwrap_or_default())?;
         crate::library::refs::swap_in(conn, batch, id, new_id)?;
+        crate::online::copy_done(conn, id, new_id)?;
         Ok(())
     })();
     res.map_err(|e| {

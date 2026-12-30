@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { AlertTriangle, Lock, Unplug } from "lucide-react";
+import { AlertTriangle, GlobeCheck, Lock, Unplug } from "lucide-react";
 import type { TrackRow } from "../../core/library";
 import { formatBpm, formatDuration, formatKey, formatQuality, isLowBitrate } from "../../core/format";
 import { trackCover } from "../../core/edit";
@@ -130,6 +130,20 @@ export const COLUMNS: ColumnDef[] = [
     render: (r, { t }) =>
       r.coverCount > 0 ? <CoverThumb row={r} /> : <span className="cover-dot missing" title={t("badges.noCover")} aria-label={t("badges.noCover")} />,
   },
+  {
+    id: "onlineDone",
+    sortField: "onlineDone",
+    width: 76,
+    align: "center",
+    defaultVisible: true,
+    // Complété par la recherche en ligne et validé ; un tiret sinon.
+    render: (r, { t }) =>
+      r.onlineDone ? (
+        <span className="done-mark" role="img" title={t("badges.onlineDone")} aria-label={t("badges.onlineDoneShort")}><GlobeCheck size={15} aria-hidden /></span>
+      ) : (
+        <span className="muted" title={t("badges.onlineTodo")}>–</span>
+      ),
+  },
   { id: "rating", sortField: "rating", width: 84, defaultVisible: true, render: (r) => <Stars value={r.rating} /> },
   { id: "mainArtist", sortField: "mainArtist", width: 180, defaultVisible: true, render: (r) => r.mainArtist ?? "" },
   { id: "title", sortField: "title", width: 240, defaultVisible: true, render: (r) => r.title ?? r.fileName },
@@ -191,8 +205,13 @@ export function loadColumnState(key = STORAGE_KEY): ColumnState[] {
     const saved = JSON.parse(raw) as ColumnState[];
     // La colonne « Vignette » (0.7.0) est fusionnée dans « Pochette », assez large pour l'image.
     const known = saved.filter((s) => COLUMNS.some((c) => c.id === s.id)).map((s) => (s.id === "cover" && s.width < 44 ? { ...s, width: 44 } : s));
-    // Colonnes ajoutées dans une version plus récente : ajoutées à la fin.
-    for (const d of defaults) if (!known.some((k) => k.id === d.id)) known.push(d);
+    // Colonnes ajoutées dans une version plus récente : à leur place habituelle, après leur voisine
+    // (à la fin du tableau, elles seraient souvent hors de l'écran).
+    defaults.forEach((d, i) => {
+      if (known.some((k) => k.id === d.id)) return;
+      const before = i > 0 ? known.findIndex((k) => k.id === defaults[i - 1].id) : -1;
+      known.splice(before + 1, 0, d);
+    });
     return known;
   } catch {
     return defaults;

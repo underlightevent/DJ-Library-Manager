@@ -53,6 +53,8 @@ pub struct Query {
     pub has_cover: bool,
     /// Qualité suspecte (vrai) ou non suspecte (faux).
     pub suspect: Option<bool>,
+    /// Complétés en ligne et validés (vrai), ou pas encore (faux).
+    pub online_done: Option<bool>,
     /// Ajoutés ces N derniers jours.
     pub added_days: Option<i64>,
     /// Pas joués depuis N jours.
@@ -99,6 +101,7 @@ fn sort_column(field: &str) -> Option<&'static str> {
         "lastPlayed" => "(SELECT max(played_at) FROM plays p WHERE p.track_id = t.id)",
         "lufs" => "(SELECT lufs FROM loudness l WHERE l.track_id = t.id)",
         "energy" => "(SELECT energy FROM analysis a WHERE a.track_id = t.id)",
+        "onlineDone" => "(SELECT count(*) FROM online_results o WHERE o.track_id = t.id AND o.done_at IS NOT NULL)",
         _ => return None,
     })
 }
@@ -322,6 +325,10 @@ pub fn conditions(conn: &Connection, q: &Query, skip: &str) -> Result<Cond, AppE
         Some(false) => wheres.push("t.id NOT IN (SELECT track_id FROM quality WHERE verdict IN ('suspect', 'corrupt'))".into()),
         None => {}
     }
+    if let Some(done) = q.online_done {
+        let not = if done { "" } else { "NOT " };
+        wheres.push(format!("t.id {not}IN (SELECT track_id FROM online_results WHERE done_at IS NOT NULL)"));
+    }
     if let Some(d) = q.added_days {
         wheres.push(format!("coalesce(t.added_at, 0) >= unixepoch() - {} * 86400", d.max(0)));
     }
@@ -531,6 +538,8 @@ pub struct TrackRow {
     pub languages: Vec<String>,
     /// Date d'ajout à la bibliothèque (secondes).
     pub added_at: Option<i64>,
+    /// Complété par la recherche en ligne et validé (badge ; plus relu en lot).
+    pub online_done: bool,
 }
 
 /// Langues d'un morceau, saisies à la main ou en lot (jamais devinées) : « set » remplace,
@@ -583,7 +592,8 @@ pub fn rows(conn: &Connection, ids: &[i64], mounts: &HashMap<i64, PathBuf>) -> R
                 (SELECT max(played_at) FROM plays p WHERE p.track_id = t.id),
                 (SELECT lufs FROM loudness l WHERE l.track_id = t.id),
                 (SELECT energy FROM analysis a WHERE a.track_id = t.id),
-                t.latin, t.latin_source, t.languages, t.added_at
+                t.latin, t.latin_source, t.languages, t.added_at,
+                EXISTS (SELECT 1 FROM online_results o WHERE o.track_id = t.id AND o.done_at IS NOT NULL)
          FROM tracks t JOIN volumes v ON v.id = t.volume_id WHERE t.id IN ({marks})"
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -635,6 +645,7 @@ pub fn rows(conn: &Connection, ids: &[i64], mounts: &HashMap<i64, PathBuf>) -> R
             latin_source: r.get(34)?,
             languages: r.get::<_, Option<String>>(35)?.map(|l| l.split(',').filter(|x| !x.is_empty()).map(String::from).collect()).unwrap_or_default(),
             added_at: r.get(36)?,
+            online_done: r.get(37)?,
         })
     })?;
     for row in iter {

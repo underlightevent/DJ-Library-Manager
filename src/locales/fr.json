@@ -180,6 +180,7 @@
     "dragOutFailed": "Copie impossible : fichiers introuvables ou disque débranché."
   },
   "columns": {
+    "onlineDone": "En ligne",
     "cover": "Pochette",
     "rating": "Note",
     "mainArtist": "Artiste principal",
@@ -220,7 +221,10 @@
     "label": "Label"
   },
   "badges": {
+    "onlineTodo": "Pas encore complété en ligne et validé",
     "offline": "Disque {{disk}} déconnecté : morceau en lecture seule",
+    "onlineDone": "Complété par la recherche en ligne et validé : il ne sera plus relu, sauf si vous relancez la recherche sur ce titre seul",
+    "onlineDoneShort": "Complété en ligne",
     "offlineShort": "Hors ligne",
     "missing": "Fichier introuvable : supprimé ou déplacé hors de l'application",
     "missingShort": "Manquant",
@@ -239,6 +243,7 @@
     "title": "Détail",
     "empty": "Aucun morceau sélectionné.",
     "hint": "Sélectionnez un morceau pour voir et modifier ses informations.",
+    "onlineDoneHint": "Plus relu, sauf recherche relancée sur ce titre.",
     "multiple_one": "{{count}} morceau sélectionné.",
     "multiple_other": "{{count}} morceaux sélectionnés.",
     "multipleHint": "La modification de plusieurs morceaux à la fois arrive très bientôt.",
@@ -368,6 +373,13 @@
       "all": "Répétition : toute la liste",
       "one": "Répétition : ce morceau en boucle"
     },
+    "similar": "Titres similaires",
+    "similarOff": "Jouer les titres similaires (artiste, genre, année)",
+    "similarOn": "Titres similaires en cours : cliquez pour revenir à la liste affichée",
+    "similarStarted_one": "{{count}} titre similaire à la suite",
+    "similarStarted_other": "{{count}} titres similaires à la suite",
+    "similarStopped": "Retour à la liste affichée après ce titre",
+    "similarNone": "Aucun titre similaire : il faut un artiste ou un genre en commun avec d'autres titres.",
     "autoNext": "Lecture à la suite",
     "autoNextOn": "Lecture à la suite : le morceau suivant démarre à la fin",
     "autoNextOff": "Lecture à la suite : désactivée (arrêt à la fin du morceau)",
@@ -745,6 +757,8 @@
   "online": {
     "queued_one": "{{count}} morceau ajouté à la recherche en ligne",
     "queued_other": "{{count}} morceaux ajoutés à la recherche en ligne",
+    "skipped_one": "{{count}} titre déjà complété n'est pas relu (sélectionnez-le seul pour relancer sa recherche)",
+    "skipped_other": "{{count}} titres déjà complétés ne sont pas relus (sélectionnez-en un seul pour relancer sa recherche)",
     "queuedOffline_one": "Hors ligne : la recherche de {{count}} morceau partira au retour du réseau",
     "queuedOffline_other": "Hors ligne : la recherche de {{count}} morceaux partira au retour du réseau",
     "caughtUp_one": "Connexion retrouvée : {{count}} recherche en attente a été faite",
@@ -3323,6 +3337,8 @@
     "mergeOk": "Fusionner"
   },
   "quickFilters": {
+    "onlineTodo": "Non validés en ligne",
+    "onlineDone": "Validés en ligne",
     "title": "Filtres rapides",
     "year": "Année",
     "decade": "{{d}}s",

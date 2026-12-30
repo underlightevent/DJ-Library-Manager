@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderInput, Info, RefreshCw } from "lucide-react";
 import { libraryRows, type RootInfo, type TrackRow } from "../core/library";
-import { inboxFile, inboxList, onEventOnline, onlineSearch } from "../core/online";
+import { inboxFile, inboxList, onEventOnline, onlineSearch, searchMessage } from "../core/online";
 import type { EditReport } from "../core/edit";
 import { FolderTree, type FolderTarget } from "./FolderTree";
 import { Modal } from "./Modal";
 
 interface Props {
+  onToast: (text: string) => void;
   roots: RootInfo[];
   lastTarget: string;
   /** Règle « après validation, déplacer vers » : « disque|dossier », vide = désactivée. */
@@ -18,7 +19,7 @@ interface Props {
 }
 
 /** Inbox : nouveaux fichiers du dossier d'arrivée, traités automatiquement, puis rangés à la main. */
-export function InboxView({ roots, lastTarget, autoTarget, onAutoTarget, onAddInbox, onDone }: Props) {
+export function InboxView({ roots, lastTarget, autoTarget, onAutoTarget, onAddInbox, onDone, onToast }: Props) {
   const { t } = useTranslation();
   const [items, setItems] = useState<{ row: TrackRow; state: string; verdict: string | null }[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -76,7 +77,7 @@ export function InboxView({ roots, lastTarget, autoTarget, onAutoTarget, onAddIn
       <p className="note-info"><Info size={14} aria-hidden /> {t("inbox.rekordboxTip")}</p>
       <p className="hint small">{t("inbox.qualityAuto")} {t("inbox.zipHint")}</p>
       <div className="folder-actions">
-        <button className="btn" disabled={selected.size === 0} onClick={() => void onlineSearch([...selected])}>
+        <button className="btn" disabled={selected.size === 0} onClick={() => void onlineSearch([...selected]).then((r) => onToast(searchMessage(t, r)))}>
           <RefreshCw size={16} aria-hidden /> {t("inbox.searchAgain")}
         </button>
         <button className="btn btn-primary" disabled={chosen.length === 0} onClick={() => setPicking("file")}>
